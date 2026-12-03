@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type Car, type Market, LOW, TRANS, ago, ageDays, carName, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
@@ -87,8 +88,10 @@ export function specLine(c: Car): string[] {
 export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market; rate: number; i?: number; seen?: boolean }) {
   const fresh = ageDays(c.d) < 1;
   const pc = c.pc ?? c.ph.length;
+  const router = useRouter();
+  const warm = () => router.prefetch(`/car/${c.id}/`);  // подгружаем страницу при наведении или касании — открытие мгновенное
   return (
-    <Link href={`/car/${c.id}/`} prefetch={false} className={`card ${seen ? "seen" : ""}`} style={{ ["--i" as string]: i % 12 }}>
+    <Link href={`/car/${c.id}/`} prefetch={false} onPointerEnter={warm} onTouchStart={warm} className={`card ${seen ? "seen" : ""}`} style={{ ["--i" as string]: i % 12 }}>
       <div className="ph">
         <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} />
         <div className="top-l">{fresh && <span className="tag new">новое</span>}{seen && <span className="tag">просмотрено</span>}</div>

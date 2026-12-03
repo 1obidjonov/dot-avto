@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { type Car, FUEL, TRANS, ago, fmt, fmtKm } from "@/lib/data";
+import { type Car, FUEL, TRANS, ago, fmt, fmtKm, plural } from "@/lib/data";
 
 export type Market = { median: number; diff: number; count: number } | null;
 
@@ -31,7 +31,7 @@ export function CarCard({ c, m }: { c: Car; m: Market }) {
   return (
     <Link href={`/car/${c.id}/`} className="card">
       <div className="ph">
-        {c.ph[0] ? <img src={c.ph[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        {c.ph[0] ? <div className="img" role="img" aria-label={c.t} style={{ backgroundImage: `url("${c.ph[0]}")` }} />
           : <div className="noph lbl">нет фото</div>}
         {(c.pc ?? c.ph.length) > 1 && <span className="cnt">{c.pc ?? c.ph.length} фото</span>}
       </div>
@@ -42,7 +42,8 @@ export function CarCard({ c, m }: { c: Car; m: Market }) {
         </div>
         <MarketMark m={m} />
         <Specs c={c} />
-        <div className="meta"><span>{[c.ct ?? c.rg].filter(Boolean).join("")}</span><span>{ago(c.d)}</span></div>
+        <div className="meta"><span>{[c.ct ?? c.rg].filter(Boolean).join("")}</span>
+          <span>{c.n > 1 ? `${c.n} ${plural(c.n, "канал", "канала", "каналов")} · ` : ""}{ago(c.d)}</span></div>
       </div>
     </Link>
   );

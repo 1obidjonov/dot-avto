@@ -71,8 +71,9 @@ select.inp { cursor: pointer; }
 .grid { display: grid; gap: var(--space-stack); grid-template-columns: 1fr; }
 .card { display: grid; grid-template-rows: auto 1fr; overflow: hidden; border-radius: var(--radius-panel); background: var(--card); --line: var(--ghost); }
 .ph { position: relative; aspect-ratio: 4 / 3; background: var(--line); overflow: hidden; }
-.ph img, .gallery img { color: transparent; }
-.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* фото — фоном: протухшая ссылка CDN даёт пустой серый блок, а не значок битой картинки */
+.img { background: var(--line) center / cover no-repeat; }
+.ph .img { width: 100%; height: 100%; }
 .ph .cnt { position: absolute; right: 10px; bottom: 10px; padding: 4px 8px; border-radius: 10px; background: var(--bg); font: 11px/1 var(--font-mono); }
 .noph { display: grid; place-items: center; height: 100%; }
 .body { display: grid; gap: 8px; align-content: start; padding: 16px var(--space-panel) 18px; }
@@ -98,7 +99,7 @@ select.inp { cursor: pointer; }
 /* карточка машины */
 .car { display: grid; gap: var(--space-stack); padding-top: 8px; }
 .gallery { display: grid; grid-auto-flow: column; grid-auto-columns: 88%; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: var(--radius-panel); }
-.gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-panel); scroll-snap-align: start; background: var(--line); }
+.gallery .img { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-panel); scroll-snap-align: start; }
 .text { white-space: pre-wrap; font-size: 15px; line-height: 1.55; }
 .empty { padding: 48px 0; text-align: center; }
 .more { display: flex; justify-content: center; margin-top: 20px; }

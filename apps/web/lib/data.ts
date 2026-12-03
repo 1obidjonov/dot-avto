@@ -5,7 +5,13 @@ export type Car = {
   y: number | null; km: number | null; p: number | null; pn: string | null;
   f: string | null; tr: string | null; e: number | null; pt: string | null;
   rg: string | null; ct: string | null; ph: string[]; pc?: number; d: string | null; tx: string; n: number;
+  fd?: string | null;  // первое появление машины в любом канале
+  also?: { src: string; url: string; p: number | null; d: string | null }[];  // та же машина в других каналах
 };
+
+/** «1 канал», «3 канала», «5 каналов». */
+export const plural = (n: number, one: string, few: string, many: string) =>
+  n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 export type Data = { updated: string; sold7?: number; items: Car[] };
 
 export const FUEL: Record<string, string> = {

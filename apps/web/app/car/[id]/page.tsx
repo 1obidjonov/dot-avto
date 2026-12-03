@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { type Data, FUEL, TRANS, ago, fmt, fmtKm, marketIndex } from "@/lib/data";
+import { type Data, FUEL, TRANS, ago, ageDays, fmt, fmtKm, marketIndex, plural } from "@/lib/data";
 import { CarCard, MarketBar, MarketMark } from "../../ui";
 
 // Файл читается один раз на процесс сборки, а не на каждую страницу.
@@ -41,12 +41,12 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
       <div className="wide"><Link href="/" className="lbl">← все машины</Link></div>
       {c.ph.length > 0 && (
         <div className="gallery wide">
-          {c.ph.map((src, i) => <img key={i} src={src} alt="" referrerPolicy="no-referrer" />)}
+          {c.ph.map((src, i) => <div key={i} className="img" role="img" aria-label={`${c.t}, фото ${i + 1}`} style={{ backgroundImage: `url("${src}")` }} />)}
         </div>
       )}
 
       <section className="panel">
-        <span className="lbl">{ago(c.d)}</span>
+        <span className="lbl">{ago(c.d)}{c.fd && ageDays(c.fd) >= 2 ? ` · в продаже ${Math.floor(ageDays(c.fd))} ${plural(Math.floor(ageDays(c.fd)), "день", "дня", "дней")}` : ""}</span>
         <h1 className="h" style={{ marginTop: 10 }}>{c.t}</h1>
         <div className="num" style={{ marginTop: 18 }}>{c.p ? fmt(c.p) : "—"}<span className="unit"> $ {c.pn ?? ""}</span></div>
         {m && (<>
@@ -62,9 +62,12 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
       <section className="panel">
         <span className="lbl">текст объявления</span>
         <p className="text">{c.tx}</p>
-        <div className="row"><span className="lbl">источник</span>
-          <a href={c.url} target="_blank" rel="noopener" className="mono">t.me/{c.src} ↗</a></div>
-        {c.n > 1 && <p className="sm dim">Это же объявление ещё в {c.n - 1} канал(ах).</p>}
+        <span className="lbl" style={{ marginTop: 16 }}>{c.also?.length ? `${c.also.length + 1} ${plural(c.also.length + 1, "объявление", "объявления", "объявлений")} в ${c.n} ${plural(c.n, "канале", "каналах", "каналах")}` : "источник"}</span>
+        {[{ src: c.src, url: c.url, p: c.p, d: c.d }, ...(c.also ?? [])].map((a) => (
+          <div className="row" key={a.url}>
+            <a href={a.url} target="_blank" rel="noopener" className="mono">t.me/{a.src} ↗</a>
+            <span className="sm dim">{a.p ? `${fmt(a.p)} $ · ` : ""}{ago(a.d)}</span>
+          </div>))}
         <p className="sm dim">Контакты продавца — в оригинальном объявлении.</p>
       </section>
 

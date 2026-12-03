@@ -91,6 +91,7 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
     status = d.pop("status", None) or "active"  # active | sold (пост отредактирован: «СОТИЛДИ»)
     reason = d.pop("sold_reason", None)
     no_contact = d.pop("no_contact", False)
+    hashes = d.pop("photo_hashes", None)
     row = conn.execute("SELECT id, price_amount, status, phone_hash FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]
@@ -102,8 +103,12 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
                      (lid, Jsonb({"price": d.get("price_amount")})))
         if status == "sold":
             _sold_event(conn, lid, d.get("price_amount"), reason)
+        if hashes:
+            conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s", (hashes, lid))
         return "created"
     lid, old_price, old_status, old_ph = row
+    if hashes:
+        conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s AND photo_hashes IS NULL", (hashes, lid))
     if old_ph and not d.get("phone_hash") and no_contact and status == "active":
         status, reason = "sold", "phone_removed"  # номер убрали из объявления — продано
     if old_status == "sold":

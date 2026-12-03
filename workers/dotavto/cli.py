@@ -158,49 +158,63 @@ def cmd_discover(conn, out_dir: str):
 
 
 def cmd_export(conn, out: str):
-    """JSON для витрины v0. Дубли (тот же телефон + модель + год + цена) склеиваем, оставляя свежий."""
+    """JSON для витрины. Одна карточка на машину (vehicle): объявления из разных каналов склеены (dedup)."""
     import json
     from pathlib import Path
+    from dotavto import dedup
+    print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
-        SELECT l.id, s.code, l.url, l.title, mk.name, md.name, md.slug, l.year, l.mileage_km, l.price_usd, l.price_note,
-               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description,
-               l.phone_hash
-        FROM listings l JOIN sources s ON s.id = l.source_id
+        SELECT l.vehicle_id, s.code, l.url, l.title, mk.name, md.name, l.year, l.mileage_km, l.price_usd, l.price_note,
+               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description
+        FROM listings l JOIN sources s ON s.id = l.source_id JOIN vehicles v ON v.id = l.vehicle_id
         LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
-        WHERE l.status = 'active' AND s.enabled AND l.model_id IS NOT NULL
-          AND l.published_at > now() - interval '90 days'  -- старые посты в каналах почти всегда уже проданы
+        WHERE l.status = 'active' AND v.status = 'active' AND s.enabled
+          AND l.published_at > now() - interval '90 days'  -- старые посты почти всегда уже проданы
         ORDER BY l.published_at DESC NULLS LAST""").fetchall()
-    # та же машина (телефон + модель + год), проданная в любом канале, уходит в архив и из остальных
-    sold = {(ph, md, y): at for ph, md, y, at in conn.execute("""
-        SELECT l.phone_hash, md.slug, l.year, max(COALESCE(l.removed_at, l.published_at)) FROM listings l
-        JOIN catalog_models md ON md.id = l.model_id WHERE l.status = 'sold' AND l.phone_hash IS NOT NULL GROUP BY 1,2,3""")}
-    sold7 = conn.execute("SELECT count(DISTINCT COALESCE(phone_hash || model_id::text || year::text, id::text)) FROM listings "
-                         "WHERE status='sold' AND removed_at > now() - interval '7 days'").fetchone()[0]
-    seen, items = {}, []
+    sold7 = conn.execute("SELECT count(*) FROM vehicles WHERE status='sold' AND updated_at > now() - interval '7 days'").fetchone()[0]
+    usd = lambda x: float(x) if x and 300 <= float(x) <= 500_000 else None  # noqa: E731
+    src = lambda code: code.removeprefix("tg:")  # noqa: E731
+    by_v: dict = {}
     for r in rows:
-        at = sold.get((r[20], r[6], r[7])) if r[20] else None
-        if at and r[18] and r[18] <= at:
+        it = by_v.get(r[0])
+        if it is None:  # самое свежее объявление машины — основное
+            by_v[r[0]] = {"id": r[0], "src": src(r[1]), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[6],
+                          "km": r[7], "p": usd(r[8]), "pn": r[9], "f": r[10], "tr": r[11], "e": float(r[12]) if r[12] else None,
+                          "pt": r[13], "rg": r[14], "ct": r[15], "ph": r[16][:6], "d": r[17].isoformat() if r[17] else None,
+                          "fd": r[17].isoformat() if r[17] else None, "tx": (r[18] or "")[:900], "n": 1, "also": []}
             continue
-        key = (r[20], r[6], r[7], r[9]) if r[20] else None
-        if key and key in seen:
-            seen[key]["n"] += 1  # то же объявление в другом канале
-            continue
-        price = float(r[9]) if r[9] and 300 <= float(r[9]) <= 500_000 else None
-        it = {"id": r[0], "src": r[1].removeprefix("tg:"), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[7],
-              "km": r[8], "p": price, "pn": r[10], "f": r[11], "tr": r[12], "e": float(r[13]) if r[13] else None,
-              "pt": r[14], "rg": r[15], "ct": r[16], "ph": r[17][:6], "d": r[18].isoformat() if r[18] else None,
-              "tx": (r[19] or "")[:900], "n": 1}
-        if key:
-            seen[key] = it
-        items.append(it)
+        # то же объявление в другом канале: дополняем пробелы, запоминаем ссылку и цену
+        it["also"].append({"src": src(r[1]), "url": r[2], "p": usd(r[8]), "d": r[17].isoformat() if r[17] else None})
+        it["fd"] = r[17].isoformat() if r[17] else it["fd"]
+        for k, v in (("km", r[7]), ("f", r[10]), ("tr", r[11]), ("pt", r[13]), ("rg", r[14]), ("ct", r[15]), ("y", r[6])):
+            it[k] = it[k] if it[k] is not None else v
+        if not it["ph"] and r[16]:
+            it["ph"] = r[16][:6]
+        if not it["p"]:
+            it["p"] = usd(r[8])
+    items = list(by_v.values())
+    for it in items:
+        it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
     # full.json — для сборки страниц машин (не публикуется), listings.json — лёгкая лента без текстов
     updated = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="minutes")
     dump = lambda path, its: (Path(path).parent.mkdir(parents=True, exist_ok=True),  # noqa: E731
                               Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7, "items": its}, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", items)
-    dump(Path(out) / "public/data/listings.json", [{k: v for k, v in it.items() if k not in ("tx", "pt", "url")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} for it in items])
+    dump(Path(out) / "public/data/listings.json",
+         [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} for it in items])
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
-    print(f"экспорт: {len(items)} объявлений (из {len(rows)}); лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
+    print(f"экспорт: {len(items)} машин из {len(rows)} объявлений; лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
+
+
+def cmd_photos(conn, days: int = 120):
+    """Хэши фото для склейки: только объявления, у которых их ещё нет."""
+    from dotavto import photos
+    jobs = conn.execute("""SELECT id, photos FROM listings WHERE photo_hashes IS NULL AND jsonb_array_length(photos) > 0
+                           AND status IN ('active','sold') AND published_at > now() - make_interval(days => %s)""", (days,)).fetchall()
+    res = photos.fetch_hashes([(i, list(p)) for i, p in jobs])
+    for lid, hs in res.items():
+        conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s", (hs, lid))
+    print(f"фото: {len(jobs)} объявлений, с хэшами {sum(bool(h) for h in res.values())}")
 
 
 def cmd_reparse(conn):
@@ -243,6 +257,8 @@ def main():
     p.add_argument("groups")
     p.add_argument("--days", type=int, default=90)
     sub.add_parser("tgcheck")
+    sub.add_parser("photos")
+    sub.add_parser("dedup")
     p = sub.add_parser("discover")
     p.add_argument("--dir", default=".")
     p = sub.add_parser("export")
@@ -255,6 +271,11 @@ def main():
         cmd_tg(conn, a.channels.split(","), a.pages)
     elif a.cmd == "tgapi":
         cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
+    elif a.cmd == "photos":
+        cmd_photos(conn)
+    elif a.cmd == "dedup":
+        from dotavto import dedup
+        print(dedup.assign(conn))
     elif a.cmd == "tgcheck":
         cmd_tgcheck(conn)
     elif a.cmd == "discover":

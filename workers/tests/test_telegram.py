@@ -101,3 +101,19 @@ def test_sold_markers():
 
 def test_local_phone_masked():
     assert "123" not in tg.mask_contacts("Тел: 90 123 45 67, (93)1234567")
+
+
+def test_dedup_rules():
+    from dotavto.dedup import L, cluster
+    base = dict(make=1, model=2, other=False, year=2020, region="Ташкент")
+    items = [
+        L(1, price=10000, km=50000, phone="a", **base),
+        L(2, price=10200, km=50000, phone="a", **base),                      # тот же телефон -> склеить
+        L(3, price=10000, km=50000, phone="b", photos=[123456789], **base),
+        L(4, price=11000, km=None, phone="c", photos=[123456789 ^ 0b111], **base),  # то же фото -> склеить
+        L(5, price=10000, km=50000, phone="a", photos=[1], **{**base, "year": 2021}),  # другой год -> нет
+        L(6, price=10100, km=50000, phone="d", photos=[-1], **base),
+        L(7, price=10100, km=50000, phone="d", photos=[0], **base),          # телефон тот же, фото совсем разные -> нет
+    ]
+    groups = sorted(sorted(items[i].id for i in g) for g, _ in [(g, 0) for g in cluster(items)[0]])
+    assert [1, 2] in groups and [3, 4] in groups and [5] in groups and [6] in groups and [7] in groups

@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "dot.avto — все машины Узбекистана в одном месте",
   description: "Объявления о продаже авто со всех площадок и Telegram-каналов Узбекистана. Цена относительно рынка, без дублей.",
   robots: { index: false, follow: false }, // демо закрыто от поиска
+  referrer: "no-referrer", // фото с CDN Telegram грузим без Referer
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 

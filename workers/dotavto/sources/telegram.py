@@ -31,6 +31,7 @@ class Post:
     views: str | None = None
     reply_to: int | None = None  # ответ на пост этого канала (так каналы пишут «сотилди» под объявлением)
     struck: bool = False         # в тексте есть зачёркивание — так часто помечают проданное
+    photo_hashes: list[int] | None = None  # группы через аккаунт: хэш миниатюры (ссылок на фото там нет)
 
 
 def parse_page(html: str, channel: str) -> list[Post]:
@@ -285,6 +286,7 @@ def extract(post: Post) -> dict | None:
         "city": city,
         "phone_hash": phone_hash(phones[0]) if phones else None,
         "photos": post.photos,
+        "photo_hashes": post.photo_hashes,
         "parser_version": PARSER_VERSION,
         "parse_confidence": round(filled / 3, 2),
     }

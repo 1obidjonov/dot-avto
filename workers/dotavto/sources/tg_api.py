@@ -112,8 +112,10 @@ def good(s: dict) -> bool:
     return s["days_idle"] <= 14 and s["sale_share"] >= 0.3 and s["per_day"] >= 0.5
 
 
-def messages(c: TelegramClient, name: str, days: int = 90, limit: int = 1500):
-    """Сообщения за `days` дней, от новых к старым. -> (posts, полностью_ли_покрыт_период)."""
+def messages(c: TelegramClient, name: str, days: int = 90, limit: int = 1500, thumbs: int = 300):
+    """Сообщения за `days` дней, от новых к старым. -> (posts, полностью_ли_покрыт_период).
+    Для объявлений с фото считаем хэш миниатюры (до `thumbs` штук за проход) — для склейки дублей."""
+    from dotavto.photos import dhash
     since = datetime.now(timezone.utc) - timedelta(days=days)
     posts, complete = [], True
     for i, m in enumerate(c.iter_messages(name, limit=limit)):
@@ -122,6 +124,14 @@ def messages(c: TelegramClient, name: str, days: int = 90, limit: int = 1500):
         if i == limit - 1:
             complete = False
         if p := to_post(m, name):
+            if thumbs and m.photo and (d := extract(p)) and d.get("make") and d.get("price_amount"):
+                try:
+                    data = _call(c.download_media, m, bytes, thumb=-1 if len(m.photo.sizes) < 3 else 1)
+                    if data:
+                        p.photo_hashes = [dhash(data)]
+                        thumbs -= 1
+                except Exception:  # noqa: BLE001 — без хэша склеим по телефону/тексту
+                    pass
             posts.append(p)
     return posts, complete
 

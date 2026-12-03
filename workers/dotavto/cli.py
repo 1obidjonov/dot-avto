@@ -22,6 +22,7 @@ def cmd_tg(conn, channels: list[str], pages: int):
             sid = db.source_id(conn, f"tg:{ch.lower()}", "telegram", ch)
             run = conn.execute("INSERT INTO ingest_runs (source_id) VALUES (%s) RETURNING id", (sid,)).fetchone()[0]
             c, fill, fetched, before = Counter(), Counter(), 0, None
+            marks, no_contact = {}, []  # проданные: ответы «сотилди»; объявления без контакта
             for _ in range(pages):
                 try:
                     posts = tg.parse_page(tg.fetch_page(http, ch, before), ch)
@@ -33,6 +34,9 @@ def cmd_tg(conn, channels: list[str], pages: int):
                     break
                 fetched += len(posts)
                 for p in posts:
+                    if (t := tg.sold_target(p)) is not None:
+                        marks[t] = "reply"
+                        continue
                     try:
                         d = tg.extract(p)
                         res = db.upsert_listing(conn, sid, d, usd_rate) if d else None
@@ -44,16 +48,23 @@ def cmd_tg(conn, channels: list[str], pages: int):
                         c["skipped"] += 1
                         continue
                     c[res] += 1
+                    c["contact"] += not d["no_contact"]
+                    if d["no_contact"]:
+                        no_contact.append(d["external_id"])
                     for k in ("model", "price_amount", "year", "mileage_km", "region"):
                         fill[k] += d.get(k) is not None
                 before = min(p.id for p in posts)
                 time.sleep(1.0)  # вежливо
             n = max(1, c["created"] + c["updated"] + c["same"])
+            # канал, где почти у всех есть номер: объявление без номера — номер закрыли после продажи
+            if c["contact"] / n >= 0.9:
+                marks.update({int(x): "no_contact" for x in no_contact})
+            c["sold"] = sum(db.mark_sold(conn, sid, str(ext), why) for ext, why in marks.items())
             conn.execute(
                 "UPDATE ingest_runs SET finished_at=now(), fetched=%s, created=%s, updated=%s, skipped=%s, errors=%s, fill_rates=%s WHERE id=%s",
                 (fetched, c["created"], c["updated"], c["skipped"], c["errors"],
                  Jsonb({k: round(v / n, 2) for k, v in fill.items()}), run))
-            print(f"{ch}: постов {fetched}, новых {c['created']}, обновлено {c['updated']}, пропущено {c['skipped']}")
+            print(f"{ch}: постов {fetched}, новых {c['created']}, обновлено {c['updated']}, пропущено {c['skipped']}, продано {c['sold']}")
 
 
 def cmd_export(conn, out: str):
@@ -69,8 +80,17 @@ def cmd_export(conn, out: str):
         WHERE l.status = 'active' AND s.enabled AND l.model_id IS NOT NULL
           AND l.published_at > now() - interval '90 days'  -- старые посты в каналах почти всегда уже проданы
         ORDER BY l.published_at DESC NULLS LAST""").fetchall()
+    # та же машина (телефон + модель + год), проданная в любом канале, уходит в архив и из остальных
+    sold = {(ph, md, y): at for ph, md, y, at in conn.execute("""
+        SELECT l.phone_hash, md.slug, l.year, max(COALESCE(l.removed_at, l.published_at)) FROM listings l
+        JOIN catalog_models md ON md.id = l.model_id WHERE l.status = 'sold' AND l.phone_hash IS NOT NULL GROUP BY 1,2,3""")}
+    sold7 = conn.execute("SELECT count(DISTINCT COALESCE(phone_hash || model_id::text || year::text, id::text)) FROM listings "
+                         "WHERE status='sold' AND removed_at > now() - interval '7 days'").fetchone()[0]
     seen, items = {}, []
     for r in rows:
+        at = sold.get((r[20], r[6], r[7])) if r[20] else None
+        if at and r[18] and r[18] <= at:
+            continue
         key = (r[20], r[6], r[7], r[9]) if r[20] else None
         if key and key in seen:
             seen[key]["n"] += 1  # то же объявление в другом канале
@@ -84,9 +104,9 @@ def cmd_export(conn, out: str):
             seen[key] = it
         items.append(it)
     # full.json — для сборки страниц машин (не публикуется), listings.json — лёгкая лента без текстов
-    updated = __import__("datetime").datetime.now().isoformat(timespec="minutes")
+    updated = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="minutes")
     dump = lambda path, its: (Path(path).parent.mkdir(parents=True, exist_ok=True),  # noqa: E731
-                              Path(path).write_text(json.dumps({"updated": updated, "items": its}, ensure_ascii=False, separators=(",", ":"))))
+                              Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7, "items": its}, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", items)
     dump(Path(out) / "public/data/listings.json", [{k: v for k, v in it.items() if k not in ("tx", "pt", "url")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} for it in items])
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731

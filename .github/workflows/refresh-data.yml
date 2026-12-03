@@ -1,5 +1,6 @@
-# Демо: каждые 3 часа собирает Telegram-каналы во временную БД и обновляет JSON витрины.
-# Коммит в main запускает деплой на Vercel. На UZ-сервере это заменят постоянные воркеры.
+# Демо: каждые 3 часа собирает Telegram-каналы и обновляет JSON витрины. Коммит в main запускает деплой на Vercel.
+# БД живёт между запусками в кэше Actions (дамп только с маскированными текстами и хэшами телефонов):
+# так работают архив проданных, «номер убрали» и история цен. На UZ-сервере это заменит постоянная БД.
 name: refresh-data
 on:
   schedule: [{ cron: "17 */3 * * *" }]
@@ -22,12 +23,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache/restore@v4
+        id: db
+        with: { path: state/db.dump, key: "dotavto-db-${{ github.run_id }}", restore-keys: dotavto-db- }
+      - name: restore db
+        if: steps.db.outputs.cache-matched-key != ''
+        run: docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres -d dotavto --no-owner < state/db.dump
       - name: collect
         working-directory: workers
         run: |
           uv run python -m dotavto.cli migrate
-          uv run python -m dotavto.cli tg "$(cat channels.txt)" --pages 15
+          # без сохранённой БД (первый запуск) — копаем глубже
+          uv run python -m dotavto.cli tg "$(cat channels.txt)" --pages ${{ steps.db.outputs.cache-matched-key != '' && 15 || 40 }}
           uv run python -m dotavto.cli export --out ../apps/web
+      - name: dump db
+        run: mkdir -p state && docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc dotavto > state/db.dump && ls -lh state
+      - uses: actions/cache/save@v4
+        with: { path: state/db.dump, key: "dotavto-db-${{ github.run_id }}" }
       - name: commit
         run: |
           git config user.name "dot.avto bot"

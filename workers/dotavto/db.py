@@ -60,6 +60,22 @@ COLS = ["url", "published_at", "title", "description", "price_amount", "price_cu
         "region", "city", "phone_hash", "contacts", "photos", "parser_version", "parse_confidence"]
 
 
+def _sold_event(conn, lid: int, price, reason: str | None):
+    conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb({"sold_reason": reason}), lid))
+    conn.execute("INSERT INTO listing_events (listing_id, type, old) VALUES (%s,'sold',%s)",
+                 (lid, Jsonb({"price": float(price) if price is not None else None, "reason": reason})))
+
+
+def mark_sold(conn, src_id: int, external_id: str, reason: str) -> bool:
+    """Пометить объявление проданным (архив). -> True, если было активным."""
+    row = conn.execute("UPDATE listings SET status='sold', removed_at=COALESCE(removed_at, now()) "
+                       "WHERE source_id=%s AND external_id=%s AND status='active' RETURNING id, price_amount",
+                       (src_id, external_id)).fetchone()
+    if row:
+        _sold_event(conn, row[0], row[1], reason)
+    return bool(row)
+
+
 def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) -> str:
     """-> 'created' | 'updated' | 'same'."""
     d = dict(d)
@@ -71,7 +87,9 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
     d["photos"] = Jsonb(d.get("photos") or [])
     d["contacts"] = Jsonb(d["contacts"]) if d.get("contacts") else None
     status = d.pop("status", None) or "active"  # active | sold (пост отредактирован: «СОТИЛДИ»)
-    row = conn.execute("SELECT id, price_amount, status FROM listings WHERE source_id=%s AND external_id=%s",
+    reason = d.pop("sold_reason", None)
+    no_contact = d.pop("no_contact", False)
+    row = conn.execute("SELECT id, price_amount, status, phone_hash FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]
     if row is None:
@@ -80,14 +98,19 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
             [src_id, d["external_id"], status, *vals]).fetchone()[0]
         conn.execute("INSERT INTO listing_events (listing_id, type, new) VALUES (%s,'created',%s)",
                      (lid, Jsonb({"price": d.get("price_amount")})))
+        if status == "sold":
+            _sold_event(conn, lid, d.get("price_amount"), reason)
         return "created"
-    lid, old_price, old_status = row
+    lid, old_price, old_status, old_ph = row
+    if old_ph and not d.get("phone_hash") and no_contact and status == "active":
+        status, reason = "sold", "phone_removed"  # номер убрали из объявления — продано
+    if old_status == "sold":
+        status = "sold"  # проданное не воскрешаем: ответ «сотилди» мог обработаться раньше самого поста
     conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
                  "removed_at = CASE WHEN %s = 'sold' THEN COALESCE(removed_at, now()) END WHERE id=%s",
                  [*vals, status, status, lid])
     if status == "sold" and old_status != "sold":
-        conn.execute("INSERT INTO listing_events (listing_id, type, old) VALUES (%s,'sold',%s)",
-                     (lid, Jsonb({"price": float(old_price) if old_price is not None else None})))
+        _sold_event(conn, lid, old_price, reason)
         return "updated"
     new_price = d.get("price_amount")
     if new_price is not None and old_price is not None and float(old_price) != float(new_price):

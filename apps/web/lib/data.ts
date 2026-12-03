@@ -6,7 +6,7 @@ export type Car = {
   f: string | null; tr: string | null; e: number | null; pt: string | null;
   rg: string | null; ct: string | null; ph: string[]; pc?: number; d: string | null; tx: string; n: number;
 };
-export type Data = { updated: string; items: Car[] };
+export type Data = { updated: string; sold7?: number; items: Car[] };
 
 export const FUEL: Record<string, string> = {
   petrol: "бензин", gas_petrol: "бензин + газ", methane_petrol: "бензин + метан",
@@ -17,6 +17,9 @@ export const TRANS: Record<string, string> = { automatic: "автомат", manu
 const nf = new Intl.NumberFormat("ru-RU");
 export const fmt = (n: number) => nf.format(Math.round(n));
 export const fmtKm = (km: number | null) => (km == null ? null : `${fmt(km)} км`);
+
+/** Возраст объявления в днях. */
+export const ageDays = (iso: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : 999);
 
 export function ago(iso: string | null): string {
   if (!iso) return "";

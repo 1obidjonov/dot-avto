@@ -71,7 +71,8 @@ def client() -> httpx.Client:
 # ---------- текст поста -> объявление ----------
 
 # +998 90 123 45 67, 90 123 45 67, (90) 1234567, 901234567 — коды мобильных операторов UZ
-PHONE_RE = re.compile(r"(?<![\d+])(?:\+?\s?998[\s\-()]*)?\(?(?:20|33|50|55|61|62|66|69|71|73|75|77|78|79|88|9\d)\)?[\s\-.]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)")
+PHONE_RE = re.compile(r"(?<![\d+])(?:\+?\s?998[\s\-()]*\(?\d{2}\)?|\(?(?:20|33|50|55|61|62|66|69|71|73|75|77|78|79|87|88|9\d)\)?)"
+                      r"[\s\-.]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)")
 USER_RE = re.compile(r"@[A-Za-z][A-Za-z0-9_]{4,31}")
 SELL_RE = re.compile(r"(sotila|сотила|сотил|продаж|продаю|продаётся|продается|sotuv|сотув|sotaman|сотаман)", re.I)
 SOLD_RE = re.compile(r"(sotildi|сотилди|sotilib\s*bo|сотилиб\s*бў|сотилибди|sotilibdi|sotilgan|сотилган|продано|продана|продан\b|sold\b)", re.I)
@@ -92,6 +93,8 @@ def store_contacts() -> bool:
 
 def mask_contacts(text: str) -> str:
     text = PHONE_RE.sub("+998 ●● ●●● ●● ●●", text)
+    text = re.sub(r"(?<![\d●])\+?(?:998\d{6,9}|\d{9})(?!\d)", "●●●●●●●●●", text)  # опечатки: «998674847», «+99888001015»
+    text = re.sub(r"\+\d[\d\s\-()]{8,16}\d", "+●●● ●●● ●● ●●", text)  # иностранные: +7 999 …
     return USER_RE.sub("@●●●", text)
 
 
@@ -269,6 +272,8 @@ def extract(post: Post) -> dict | None:
         "model": mm[1] if mm else None,
         "model_name": model_name,
         "status": "sold" if sold else "active",
+        "sold_reason": ("struck" if post.struck else "text") if sold else None,
+        "no_contact": not has_contact(text),
         "raw_model": head.strip()[:120],
         "year": year,
         "mileage_km": _mileage(text, year),

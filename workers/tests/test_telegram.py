@@ -88,3 +88,16 @@ def test_mileage_small_number_for_old_car():
     assert _x("#Nexia сотилади\nЙили: 2009\nProbeg: 249 km\n💰 5.000$")["mileage_km"] == 249000
     assert _x("#Cobalt сотилади\nЙили: 2024\nProbeg: 650 km\n💰 13.000$")["mileage_km"] == 650
     assert _x("#Cobalt сотилади\nЙили: 2015\n👣 120 минг км юрган\n💰 8.000$")["mileage_km"] == 120000
+
+
+def test_sold_markers():
+    reply = tg.Post("ch", 20, None, "СОТИЛДИ ✅", reply_to=11)
+    assert tg.sold_target(reply) == 11
+    assert tg.sold_target(tg.Post("ch", 21, None, "#Cobalt сотилади\n💰 9000$", reply_to=11)) is None
+    d = tg.extract(tg.Post("ch", 22, None, "#Cobalt сотилади\nЙили: 2020\n💰 9000$\n☎️ 90 123 45 67", struck=True))
+    assert (d["status"], d["sold_reason"], d["no_contact"]) == ("sold", "struck", False)
+    assert tg.extract(tg.Post("ch", 23, None, "#Cobalt сотилади\nЙили: 2020\n💰 9000$"))["no_contact"]
+
+
+def test_local_phone_masked():
+    assert "123" not in tg.mask_contacts("Тел: 90 123 45 67, (93)1234567")

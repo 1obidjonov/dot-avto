@@ -204,10 +204,11 @@ def cmd_export(conn, out: str):
         if not it["p"]:
             it["p"] = usd(r[8])
     items = list(by_v.values())
-    from dotavto.details import details
+    from dotavto.details import details, seller_text
     for it in items:
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
         it["x"] = details(it["tx"], it["t"] or "")
+        it["tx"] = seller_text(it["tx"])
     # в ленту — только то, что нужно фильтрам и карточке
     lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") == "без окраса" else None,  # noqa: E731
                                         "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"),

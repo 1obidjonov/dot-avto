@@ -103,6 +103,34 @@ def _yes(t: str, rx: str) -> bool:
     return False
 
 
+# рекламные строки каналов в описании: ссылки, «подпишитесь», «реклама», «подать объявление», контакты админа
+_AD = re.compile(
+    r"(t\.me|telegram\.me|https?:|www\.|@\w|\bkanal|канал|obuna|обуна|подпис|guruh|гуруҳ|группа|reklama|реклама|admin|админ|"
+    r"pul tashla|пул ташла|предоплат|oldindan pul|javobgar|жавобгар|qo.?shiling|қўшилинг|bizning|бизнинг|наш канал|"
+    r"e.?lon berish|эълон бериш|elon joylash|e.?lon joyla|эълон жойла|murojaat|мурожаат|bog.?lanish|боғланиш|"
+    r"batafsil|батафсил|kuzatib|кузатиб|youtube|instagram|sotmoqchimisiz|сотмоқчимисиз|xarid qilmoqchi|харид қилмоқчи|"
+    r"tel\s*[:.]|телефон\s*:|☎|📞|●)", re.I)
+_INLINE_AD = re.compile(r"(https?://\S+|(?:t|telegram)\.me/\S+|www\.\S+|@\w+|(?:tel|тел)\w*\s*[:.]?\s*|\+?[\d●]{0,4}(?:[\s-]*●+)+)", re.I)
+_DECOR = re.compile(r"^[\W_#]*$|^(#\w+\s*)+$")
+
+
+def seller_text(text: str) -> str:
+    """Описание продавца как есть: без эмодзи, рекламы каналов и строк с контактами."""
+    out: list[str] = []
+    for raw in (text or "").splitlines():
+        if _AD.search(raw):
+            if len(raw.split()) <= 12:
+                continue  # короткая строка с рекламой или контактом — целиком
+            # длинная строка (весь пост в одну строку): вырезаем только ссылки, ники и номера
+            raw = _INLINE_AD.sub(" ", raw)
+        line = re.sub(r"[ \t]{2,}", " ", _EMOJI.sub(" ", raw)).strip()
+        if line and _DECOR.match(line):
+            continue
+        if line or (out and out[-1]):
+            out.append(line)
+    return "\n".join(out).strip()
+
+
 _FUEL_LINE = re.compile(r"^(benzin|бензин|propan|metan|gaz|dizel|elektr\w*|electro|gibrid|hybrid|benzin\s*\+?\s*(propan|metan|gaz))\b")
 _TRANS_LINE = re.compile(r"^(avtomat|aftomat|mexanika|mehanika|variator|robot|akpp|mkpp)\b")
 _REGIONS = re.compile(r"^(toshkent|tashkent|samarqand|samarkand|buxoro|buhara|andijon|andijan|fargona|fergana|namangan|"

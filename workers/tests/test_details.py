@@ -1,4 +1,4 @@
-from dotavto.details import details
+from dotavto.details import details, seller_text
 
 GENTRA = """🚘Moshina modeli: #Gentra
 🔢Pozitsiya: 4 L-Style AT Plus/Elegant Plus
@@ -50,3 +50,10 @@ def test_negations():
     assert details("Kelishamiz, obmen yoq, kredit bor") == {"torg": 1, "kredit": 1} | {k: v for k, v in details("Kelishamiz, obmen yoq, kredit bor").items() if k not in ("torg", "kredit", "obmen")}
     assert not {"torg", "obmen"} & details("torgsiz, kelishilmaydi, bez obmena, motor almashtirilgan").keys()
     assert details("Генеральная доверенность берилади").get("gen") == 1
+
+
+def test_seller_text_drops_ads():
+    t = "🔥Gentra 2020🔥\nHolati zo'r, kraska yo'q\n\n\nTel: +998 ●● ●●●\n➖➖➖➖\n👉 @avto_bozor kanaliga obuna bo'ling\nE'lon berish uchun: @admin\n#gentra #sotiladi"
+    assert seller_text(t) == "Gentra 2020\nHolati zo'r, kraska yo'q"
+    long = "#Cobalt LTZ автомат сотилади 📅 йили 2024 👣 пробег 23,000 км 🎨 оқ ранг 💰 12 000$ 📞 +998 ●● ●●● ●● ●● 🔗 https://avtoelon.uz/a/show/1"
+    assert seller_text(long) == "#Cobalt LTZ автомат сотилади йили 2024 пробег 23,000 км оқ ранг 12 000$"

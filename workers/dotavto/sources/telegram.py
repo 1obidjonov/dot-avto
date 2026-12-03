@@ -29,6 +29,8 @@ class Post:
     text: str
     photos: list[str] = field(default_factory=list)
     views: str | None = None
+    reply_to: int | None = None  # ответ на пост этого канала (так каналы пишут «сотилди» под объявлением)
+    struck: bool = False         # в тексте есть зачёркивание — так часто помечают проданное
 
 
 def parse_page(html: str, channel: str) -> list[Post]:
@@ -41,6 +43,7 @@ def parse_page(html: str, channel: str) -> list[Post]:
             continue
         # <br> -> перенос строки, остальное — текст
         raw = tnode.html or ""
+        struck = bool(re.search(r"<(s|del|strike)>", raw))
         raw = re.sub(r"<br\s*/?>", "\n", raw)
         text = HTMLParser(raw).text(separator="").strip()
         t = msg.css_first("time[datetime]")
@@ -48,7 +51,9 @@ def parse_page(html: str, channel: str) -> list[Post]:
         photos = re.findall(r"background-image:url\('([^']+)'\)",
                             " ".join(p.attributes.get("style", "") for p in msg.css(".tgme_widget_message_photo_wrap")))
         v = msg.css_first(".tgme_widget_message_views")
-        posts.append(Post(channel, pid, date, text, photos, v.text() if v else None))
+        r = msg.css_first("a.tgme_widget_message_reply")
+        m = re.search(rf"t\.me/{re.escape(channel)}/(\d+)", r.attributes.get("href") or "", re.I) if r else None
+        posts.append(Post(channel, pid, date, text, photos, v.text() if v else None, int(m.group(1)) if m else None, struck))
     return posts
 
 
@@ -65,10 +70,11 @@ def client() -> httpx.Client:
 
 # ---------- текст поста -> объявление ----------
 
-PHONE_RE = re.compile(r"\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}")
+# +998 90 123 45 67, 90 123 45 67, (90) 1234567, 901234567 — коды мобильных операторов UZ
+PHONE_RE = re.compile(r"(?<![\d+])(?:\+?\s?998[\s\-()]*)?\(?(?:20|33|50|55|61|62|66|69|71|73|75|77|78|79|88|9\d)\)?[\s\-.]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)")
 USER_RE = re.compile(r"@[A-Za-z][A-Za-z0-9_]{4,31}")
 SELL_RE = re.compile(r"(sotila|сотила|сотил|продаж|продаю|продаётся|продается|sotuv|сотув|sotaman|сотаман)", re.I)
-SOLD_RE = re.compile(r"(sotildi|сотилди|sotilgan|сотилган|продано|продана|продан\b)", re.I)
+SOLD_RE = re.compile(r"(sotildi|сотилди|sotilib\s*bo|сотилиб\s*бў|сотилибди|sotilibdi|sotilgan|сотилган|продано|продана|продан\b|sold\b)", re.I)
 SKIP_RE = re.compile(r"(арендага|ijaraga|ижарага|ijaraga|аренда|в аренду|yangi avtomobillar|новые автомобили|автосалон|avtosalon)", re.I)
 BUY_RE = re.compile(r"(olamiz|оламиз|olaman|оламан|куплю|kerak|керак|выкуп)", re.I)
 
@@ -211,6 +217,17 @@ def _location(text: str):
     return None, None
 
 
+def sold_target(post: Post) -> int | None:
+    """Короткий ответ «сотилди» на объявление канала -> id проданного поста."""
+    if post.reply_to and SOLD_RE.search(post.text) and (len(post.text) < 300 or _price(post.text)[0] is None):
+        return post.reply_to
+    return None
+
+
+def has_contact(text: str) -> bool:
+    return bool(PHONE_RE.search(text) or USER_RE.search(text) or re.search(r"wa\.me|t\.me/(?!\+)\w+", text))
+
+
 def extract(post: Post) -> dict | None:
     """Объявление о ПРОДАЖЕ -> dict для listings; иначе None."""
     text = post.text
@@ -219,7 +236,7 @@ def extract(post: Post) -> dict | None:
     head = "\n".join(text.splitlines()[:2])
     if BUY_RE.search(head) and not SELL_RE.search(head) or SKIP_RE.search(head):
         return None
-    sold = bool(SOLD_RE.search(head))
+    sold = bool(SOLD_RE.search(text) or post.struck)
     tags = " ".join(re.findall(r"#(\w+)", text))
     mline = _field(text, r"moshina modeli|mashina modeli|машина модели|мошина модели|модели|модель|model|marka|марка") or ""
     mm = next((r for r in map(catalog.match_model, (mline, head, tags, text[:300])) if r), None)

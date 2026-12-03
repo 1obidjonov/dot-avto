@@ -117,3 +117,11 @@ def test_dedup_rules():
     ]
     groups = sorted(sorted(items[i].id for i in g) for g, _ in [(g, 0) for g in cluster(items)[0]])
     assert [1, 2] in groups and [3, 4] in groups and [5] in groups and [6] in groups and [7] in groups
+
+
+def test_not_car_ads_rejected():
+    ad = ("#Xushxabar AKSIYA BOSHLANDI! 3-4-5-DEKABR da idea'da Katta 262 litrli Konnen sovutgich, Samsung Galaxy A18, "
+          "50 dyuym Smart TV, Konditsionerlar oyiga 99 000 so'mdan!")
+    assert _x(ad) is None
+    assert _x("Geely Galaxy E8 sotiladi\nYili: 2024\nProbeg: 12 000 km\nNarxi: 31 000$")["model"] == "galaxy"
+    assert _x("Kvartira sotiladi 3 xonali, Chilonzor, narxi 65 000$") is None

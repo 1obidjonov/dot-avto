@@ -7,6 +7,7 @@
 """
 import argparse
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 from collections import Counter
 
@@ -202,8 +203,41 @@ def cmd_export(conn, out: str):
     dump(Path(out) / "full.json", items)
     dump(Path(out) / "public/data/listings.json",
          [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} for it in items])
+    _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
     print(f"экспорт: {len(items)} машин из {len(rows)} объявлений; лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
+
+
+def _search_dict(conn, path):
+    """Словарь умного поиска на сайте: алиасы (уже нормализованы как в парсере) -> марка/модель/регион, курс $."""
+    import json
+    from dotavto import catalog
+    from dotavto.text import norm
+    data = json.loads((Path(catalog.__file__).parent / "models.json").read_text())
+    models, makes = [], []
+    for mk, spec in data.items():
+        if mk == "_":
+            continue
+        for a in [spec["_name"], *spec.get("_aliases", [])]:
+            makes.append([norm(a), spec["_name"]])
+        for slug, al in spec.items():
+            if not slug.startswith("_"):
+                models.extend([norm(a), spec["_name"], al[0]] for a in dict.fromkeys(al))
+    known = {(m[1], m[2]) for m in models}
+    for mk, md in conn.execute("SELECT mk.name, md.name FROM catalog_models md JOIN catalog_makes mk ON mk.id = md.make_id "
+                               "WHERE md.slug <> 'other'"):
+        if (mk, md) not in known:  # модели из запасного разбора («Farizon», «Velite 6»)
+            models.append([norm(md), mk, md])
+    regions = []
+    rj = json.loads((Path(catalog.__file__).parent / "regions.json").read_text())
+    for rg, spec in rj.items():
+        regions.extend([norm(a), rg, None] for a in spec["aliases"])
+        for city, al in spec.get("cities", {}).items():
+            regions.extend([norm(a), rg, city] for a in al)
+    rate = conn.execute("SELECT rate_uzs FROM fx_rates WHERE currency='USD' ORDER BY date DESC LIMIT 1").fetchone()
+    uniq = lambda xs: list({json.dumps(x, ensure_ascii=False): x for x in xs if x[0]}.values())  # noqa: E731
+    path.write_text(json.dumps({"models": uniq(models), "makes": uniq(makes), "regions": uniq(regions),
+                                "usd": float(rate[0]) if rate else 12100.0}, ensure_ascii=False, separators=(",", ":")))
 
 
 def cmd_photos(conn, days: int = 120):
@@ -221,15 +255,21 @@ def cmd_reparse(conn):
     """Перепарсить сохранённые тексты текущей версией парсера (без сети). Хэш телефона сохраняем:
     вне UZ текст хранится маскированным, и телефона в нём уже нет."""
     from dotavto.sources import telegram as tg
-    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash
-                           FROM listings l JOIN sources s ON s.id = l.source_id WHERE s.kind = 'telegram'""").fetchall()
+    # только то, что разобрано старой версией парсера: запуск без изменений почти мгновенный
+    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash, l.status
+                           FROM listings l JOIN sources s ON s.id = l.source_id
+                           WHERE s.kind = 'telegram' AND COALESCE(l.parser_version, 0) < %s""", (tg.PARSER_VERSION,)).fetchall()
     usd_rate = fx.usd_rate(conn)
     c = {"created": 0, "updated": 0, "same": 0, "dropped": 0}
-    for lid, sid, code, ext, date, text, photos, ph in rows:
+    for lid, sid, code, ext, date, text, photos, ph, st in rows:
         d = tg.extract(tg.Post(code.removeprefix("tg:"), int(ext), date, text or "", photos or []))
         if d is None:
-            conn.execute("UPDATE listings SET status='removed', removed_at=COALESCE(removed_at, now()) WHERE id=%s", (lid,))
+            conn.execute("UPDATE listings SET status='removed', removed_at=COALESCE(removed_at, now()), parser_version=%s, "
+                         "extra = extra || '{\"removed_reason\": \"not_listing\"}' WHERE id=%s", (tg.PARSER_VERSION, lid))
             c["dropped"] += 1
+            continue
+        if st == "removed":  # скрытое раньше (нет контакта и т.п.) не возвращаем
+            conn.execute("UPDATE listings SET parser_version=%s WHERE id=%s", (tg.PARSER_VERSION, lid))
             continue
         d["phone_hash"] = d["phone_hash"] or ph
         c[db.upsert_listing(conn, sid, d, usd_rate)] += 1

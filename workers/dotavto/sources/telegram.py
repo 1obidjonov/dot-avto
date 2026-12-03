@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 3
+PARSER_VERSION = 4
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -186,6 +186,8 @@ def _fuel(text: str) -> str | None:
         return "gas_petrol"
     if "benzin" in n:
         return "petrol"
+    if gas:
+        return "gas_petrol"  # «Ёқилғиси: газ» — пропан на бензиновом моторе
     return None
 
 
@@ -221,6 +223,21 @@ def _location(text: str):
     return None, None
 
 
+# Не машины: акции магазинов, техника, недвижимость, работа, кредиты
+NOT_CAR_RE = re.compile(r"(aksiya|акция|chegirma|чегирма|smartfon|смартфон|telefon\s+sotiladi|iphone|samsung|televizor|телевизор|"
+                        r"smart\s*tv|muzlatkich|музлаткич|sovutgich|совутгич|kvartira|квартира|"
+                        r"\buy\s+sotiladi|уй\s+сотилади|hovli|ҳовли|ховли|\byer\s+sotiladi|участок|vakansiya|вакансия|ish\s+bor|"
+                        r"иш\s+бор|kredit\s+karta|mikroqarz|noutbuk|ноутбук|mebel|мебель|oyiga\s+\d|рассрочк|bo.lib\s+to.lash|muddatli\s+to.lov|"
+                        r"dilerlik|дилерск|haqida\s+qanday|fikrdasiz|обзор|obzor|premyera|премьера|kubota|traktor|трактор|"
+                        r"ehtiyot\s+qism|запчаст|zapchast|shina\s+sotiladi|balon\s+sotiladi|диск\s+сотилади)", re.I)
+
+
+def car_evidence(text: str, year, mileage, fuel, transmission, engine) -> int:
+    """Сколько признаков объявления о машине: год, пробег, топливо, коробка, объём, позиция, краска."""
+    extra = sum(bool(_field(text, k)) for k in (r"позиция|pozitsiya|pozisiya|позицияси", r"краска|kraska|бўёқ|boyoq|кираска"))
+    return sum(x is not None for x in (year, mileage, fuel, transmission, engine)) + extra
+
+
 def sold_target(post: Post) -> int | None:
     """Короткий ответ «сотилди» на объявление канала -> id проданного поста."""
     if post.reply_to and SOLD_RE.search(post.text) and (len(post.text) < 300 or _price(post.text)[0] is None):
@@ -253,6 +270,10 @@ def extract(post: Post) -> dict | None:
     year = _year(text)
     if not mm and amount is None:
         return None
+    mileage, fuel, trans, engine = _mileage(text, year), _fuel(text), _transmission(text), _engine(text)
+    ev = car_evidence(text, year, mileage, fuel, trans, engine)
+    if ev == 0 or (ev < 2 and NOT_CAR_RE.search(text)):
+        return None  # реклама, техника, недвижимость: ни года, ни пробега, ни топлива
     region, city = _location(text)
     phones = PHONE_RE.findall(text)
     filled = sum(x is not None for x in (mm, amount, year))
@@ -277,10 +298,10 @@ def extract(post: Post) -> dict | None:
         "no_contact": not has_contact(text),
         "raw_model": head.strip()[:120],
         "year": year,
-        "mileage_km": _mileage(text, year),
-        "engine_l": _engine(text),
-        "fuel": _fuel(text),
-        "transmission": _transmission(text),
+        "mileage_km": mileage,
+        "engine_l": engine,
+        "fuel": fuel,
+        "transmission": trans,
         "paint": _field(text, r"краска|kraska|бўёқ|boyoq"),
         "region": region,
         "city": city,

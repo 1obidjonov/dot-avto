@@ -57,10 +57,38 @@ def _find(table, text: str):
     return best[2] if best else None
 
 
+# Названия моделей, которые совпадают с обычными словами или другими товарами («Samsung Galaxy», «Free», «Star»):
+# засчитываем, только если в тексте есть и марка.
+AMBIGUOUS = {"galaxy", "star", "free", "atlas", "mage", "bolt", "volt", "ray", "one", "han", "seal", "dolphin", "leopard",
+             "shine", "fit", "encore", "envision", "sunny", "leaf", "golf", "caddy", "rapid", "superb", "explorer", "transit",
+             "focus", "patrol", "omega", "astra", "mustang", "polo", "champion", "dashing", "morning", "carnival", "porter",
+             "accent", "accord", "kalina", "volga", "samara", "lavida", "max", "pro", "plus", "classic", "civic", "rio",
+             "tank", "man", "rising", "marvel", "x", "s", "u", "v", "300", "500", "001", "009", "03", "5", "6", "3", "e2",
+             "bingo", "c10", "c11", "c01", "c16", "t03", "t55", "t77", "t33", "b70", "t6", "j7", "l6", "l7", "l8", "l9",
+             "ev6", "h1", "h5", "h6", "h9", "m6", "f7", "x3", "x5", "x6", "x7", "i3", "i5", "i7", "s30", "580", "190"}
+
+
+def _find_alias(table, text: str):
+    t = f" {norm(text)} "
+    best = None
+    for alias, *rest in table:
+        i = t.find(f" {alias} ")
+        if i >= 0 and (best is None or len(alias) > len(best[0]) or (len(alias) == len(best[0]) and i < best[1])):
+            best = (alias, i, rest)
+    return best
+
+
 def match_model(text: str):
     """-> (make_slug, model_slug) или None."""
-    r = _find(_models()[0], text)
-    return tuple(r) if r else None
+    r = _find_alias(_models()[0], text)
+    if not r:
+        return None
+    alias, _, (make, model) = r
+    if alias in AMBIGUOUS:
+        t = f" {norm(text)} "
+        if not any(f" {a} " in t for a, mk in _models()[2] if mk == make):
+            return None
+    return make, model
 
 
 def match_make(text: str):

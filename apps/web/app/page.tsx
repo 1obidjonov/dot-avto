@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { type Car, type Data, FUEL, TRANS, fmt, marketIndex } from "@/lib/data";
+import { type Car, type Data, FUEL, TRANS, ago, fmt, marketIndex } from "@/lib/data";
 import { CarCard } from "./ui";
 
 type F = { q: string; mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
@@ -18,6 +18,20 @@ export default function Feed() {
   const set = (p: Partial<F>) => { setF((o) => ({ ...o, ...p })); setLimit(PAGE); };
 
   useEffect(() => { fetch("/data/listings.json").then((r) => r.json()).then(setData); }, []);
+
+  // фильтры живут в адресе: ссылкой на поиск можно поделиться, «назад» из карточки возвращает к нему
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const init = { ...EMPTY } as Record<string, string | boolean>;
+    for (const k of Object.keys(EMPTY)) if (q.has(k)) init[k] = k === "low" ? q.get(k) === "1" : q.get(k)!;
+    setF(init as F);
+  }, []);
+  useEffect(() => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== EMPTY[k as keyof F]) q.set(k, v === true ? "1" : String(v));
+    const s = q.toString();
+    history.replaceState(null, "", s ? `?${s}` : location.pathname);
+  }, [f]);
 
   const items = data?.items ?? [];
   const market = useMemo(() => marketIndex(items), [items]);
@@ -55,6 +69,7 @@ export default function Feed() {
         <span className="lbl">машин в продаже сейчас</span>
         <div className="num">{data ? fmt(items.length) : "···"}<span className="unit">из {new Set(items.map((c) => c.src)).size || "…"} источников</span></div>
         <h1 className="h">Все объявления Узбекистана в одной ленте. Без дублей, с ценой относительно рынка.</h1>
+        {data && <span className="lbl">обновлено {ago(data.updated)}</span>}
       </section>
 
       <section className="panel">

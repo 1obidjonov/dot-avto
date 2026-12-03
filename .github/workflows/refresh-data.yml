@@ -5,6 +5,8 @@ on:
   schedule: [{ cron: "17 */3 * * *" }]
   workflow_dispatch:
 permissions: { contents: write }
+concurrency: refresh-data
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
@@ -31,4 +33,4 @@ jobs:
           git config user.name "dot.avto bot"
           git config user.email "noreply@anthropic.com"
           git add apps/web/full.json apps/web/public/data/listings.json
-          git diff --cached --quiet || git commit -m "data: обновление объявлений" && git push
+          git diff --cached --quiet || { git commit -qm "data: обновление объявлений" && git pull -q --rebase origin main && git push; }

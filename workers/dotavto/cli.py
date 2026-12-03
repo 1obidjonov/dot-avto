@@ -67,6 +67,7 @@ def cmd_export(conn, out: str):
         FROM listings l JOIN sources s ON s.id = l.source_id
         LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status = 'active' AND s.enabled AND l.model_id IS NOT NULL
+          AND l.published_at > now() - interval '90 days'  -- старые посты в каналах почти всегда уже проданы
         ORDER BY l.published_at DESC NULLS LAST""").fetchall()
     seen, items = {}, []
     for r in rows:
@@ -92,6 +93,26 @@ def cmd_export(conn, out: str):
     print(f"экспорт: {len(items)} объявлений (из {len(rows)}); лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
 
 
+def cmd_reparse(conn):
+    """Перепарсить сохранённые тексты текущей версией парсера (без сети). Хэш телефона сохраняем:
+    вне UZ текст хранится маскированным, и телефона в нём уже нет."""
+    from dotavto.sources import telegram as tg
+    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash
+                           FROM listings l JOIN sources s ON s.id = l.source_id WHERE s.kind = 'telegram'""").fetchall()
+    usd_rate = fx.usd_rate(conn)
+    c = {"created": 0, "updated": 0, "same": 0, "dropped": 0}
+    for lid, sid, code, ext, date, text, photos, ph in rows:
+        d = tg.extract(tg.Post(code.removeprefix("tg:"), int(ext), date, text or "", photos or []))
+        if d is None:
+            conn.execute("UPDATE listings SET status='removed', removed_at=COALESCE(removed_at, now()) WHERE id=%s", (lid,))
+            c["dropped"] += 1
+            continue
+        d["phone_hash"] = d["phone_hash"] or ph
+        c[db.upsert_listing(conn, sid, d, usd_rate)] += 1
+    conn.commit()
+    print("перепарсено:", c)
+
+
 def cmd_stats(conn):
     q = lambda s: conn.execute(s).fetchall()  # noqa: E731
     print("объявлений:", q("SELECT count(*) FROM listings")[0][0])
@@ -107,6 +128,7 @@ def main():
     p.add_argument("channels")
     p.add_argument("--pages", type=int, default=5)
     sub.add_parser("stats")
+    sub.add_parser("reparse")
     p = sub.add_parser("export")
     p.add_argument("--out", default="../apps/web")
     a = ap.parse_args()
@@ -115,6 +137,8 @@ def main():
         print("применено:", db.migrate(conn) or "ничего нового")
     elif a.cmd == "tg":
         cmd_tg(conn, a.channels.split(","), a.pages)
+    elif a.cmd == "reparse":
+        cmd_reparse(conn)
     elif a.cmd == "export":
         cmd_export(conn, a.out)
     else:

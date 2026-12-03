@@ -31,7 +31,7 @@ export function CarCard({ c, m }: { c: Car; m: Market }) {
   return (
     <Link href={`/car/${c.id}/`} className="card">
       <div className="ph">
-        {c.ph[0] ? <img src={c.ph[0]} alt={c.t} loading="lazy" referrerPolicy="no-referrer" />
+        {c.ph[0] ? <img src={c.ph[0]} alt="" loading="lazy" referrerPolicy="no-referrer" />
           : <div className="noph lbl">нет фото</div>}
         {(c.pc ?? c.ph.length) > 1 && <span className="cnt">{c.pc ?? c.ph.length} фото</span>}
       </div>

@@ -28,15 +28,17 @@ export function ago(iso: string | null): string {
   return d === 1 ? "вчера" : `${d} дн. назад`;
 }
 
-/** Рынок v1: медиана цен той же модели ±1 год. Нужно минимум 5 машин. */
+export const OTHER_MODEL = "другая модель";
+
+/** Рынок v1: медиана цен той же модели ±1 год. Нужно минимум 8 машин; «другая модель» не сравнивается. */
 export function marketIndex(items: Car[]) {
   const by = new Map<string, number[]>();
-  for (const c of items) if (c.p && c.y) {
+  for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL) {
     const k = `${c.mk}|${c.md}|${c.y}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c.p);
   }
   return (c: Car) => {
-    if (!c.p || !c.y) return null;
+    if (!c.p || !c.y || c.md === OTHER_MODEL) return null;
     const ps = [-1, 0, 1].flatMap((dy) => by.get(`${c.mk}|${c.md}|${c.y! + dy}`) ?? []).sort((a, b) => a - b);
     if (ps.length < 8) return null;
     const med = ps[Math.floor(ps.length / 2)];

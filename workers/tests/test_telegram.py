@@ -63,3 +63,28 @@ def test_mileage_thousand_separator():
 def test_price_uzs_with_separators():
     assert tg._price("Нархи: 150.000.000 млн сўм")[:2] == (150_000_000, "UZS")
     assert tg._price("Нархи: 95 млн")[:2] == (95_000_000, "UZS")
+
+
+def _x(text):
+    return tg.extract(tg.Post("x", 9, None, text))
+
+
+def test_template_model_field_and_make_fallback():
+    d = _x("🚘Moshina modeli: #Lada Xray\n🔢Pozitsiya: Avtomat\n📶Yil: 2017\n🆙Probeg: 150.000 km\n💲Narxi: 8,500$")
+    assert (d["make"], d["model"], d["mileage_km"]) == ("lada", "xray", 150000)
+    d = _x("🚘Moshina modeli: #Geely Farizon 6\n📶Yil: 2024\n💲Narxi: 18,000$")
+    assert (d["make"], d["model"], d["model_name"]) == ("geely", "farizon", None)
+    d = _x("🚘Moshina modeli: #Hongqi\n🔢Pozitsiya: Full\n📶Yil: 2023\n💲Narxi: 30,000$")
+    assert (d["make"], d["model"], d["title"]) == ("hongqi", "other", "Hongqi 2023")
+
+
+def test_sold_rental_and_new_car():
+    assert _x("Лассети сотилди ❗️\nЙили: 2012\n💰 7.000$")["status"] == "sold"
+    assert _x("🚘 Kia Sonet Арендага берилади\nЙили: 2024\n💰 30$ кунига") is None
+    assert _x("#Cobalt сотилади\nЙили: 2024\nПробег: салондан уйга\n💰 14.000$")["mileage_km"] == 0
+
+
+def test_mileage_small_number_for_old_car():
+    assert _x("#Nexia сотилади\nЙили: 2009\nProbeg: 249 km\n💰 5.000$")["mileage_km"] == 249000
+    assert _x("#Cobalt сотилади\nЙили: 2024\nProbeg: 650 km\n💰 13.000$")["mileage_km"] == 650
+    assert _x("#Cobalt сотилади\nЙили: 2015\n👣 120 минг км юрган\n💰 8.000$")["mileage_km"] == 120000

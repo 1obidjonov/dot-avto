@@ -3,7 +3,7 @@ import { join } from "node:path";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type Data, FUEL, TRANS, ago, fmt, fmtKm, marketIndex } from "@/lib/data";
-import { MarketBar, MarketMark } from "../../ui";
+import { CarCard, MarketBar, MarketMark } from "../../ui";
 
 // Файл читается один раз на процесс сборки, а не на каждую страницу.
 let cache: { data: Data; byId: Map<string, Data["items"][number]>; market: ReturnType<typeof marketIndex> } | null = null;
@@ -21,10 +21,15 @@ export function generateStaticParams() {
 
 export default async function CarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { byId, market } = load();
+  const { data, byId, market } = load();
   const c = byId.get(id);
   if (!c) notFound();
   const m = market(c);
+  // похожие: та же модель ±1 год, ближе всего по цене
+  const similar = c.md === "другая модель" ? [] : data.items
+    .filter((x) => x.id !== c.id && x.mk === c.mk && x.md === c.md && x.p && (!c.y || !x.y || Math.abs(x.y - c.y) <= 1))
+    .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
+    .slice(0, 4);
   const rows: [string, string | null][] = [
     ["год", c.y ? String(c.y) : null], ["пробег", fmtKm(c.km)], ["двигатель", c.e ? `${c.e} л` : null],
     ["коробка", c.tr ? TRANS[c.tr] : null], ["топливо", c.f ? FUEL[c.f] : null], ["краска", c.pt],
@@ -36,7 +41,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
       <div className="wide"><Link href="/" className="lbl">← все машины</Link></div>
       {c.ph.length > 0 && (
         <div className="gallery wide">
-          {c.ph.map((src, i) => <img key={i} src={src} alt={`${c.t}, фото ${i + 1}`} referrerPolicy="no-referrer" />)}
+          {c.ph.map((src, i) => <img key={i} src={src} alt="" referrerPolicy="no-referrer" />)}
         </div>
       )}
 
@@ -62,6 +67,13 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
         {c.n > 1 && <p className="sm dim">Это же объявление ещё в {c.n - 1} канал(ах).</p>}
         <p className="sm dim">Контакты продавца — в оригинальном объявлении.</p>
       </section>
+
+      {similar.length > 0 && (
+        <section className="wide">
+          <span className="lbl" style={{ margin: "20px 0 12px" }}>похожие машины</span>
+          <div className="grid">{similar.map((x) => <CarCard key={x.id} c={{ ...x, ph: x.ph.slice(0, 1), pc: x.ph.length }} m={market(x)} />)}</div>
+        </section>
+      )}
     </main>
   );
 }

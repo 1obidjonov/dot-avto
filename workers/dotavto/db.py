@@ -37,7 +37,7 @@ def source_id(conn, code: str, kind: str, title: str | None = None) -> int:
 _catalog_ids: dict = {}
 
 
-def catalog_ids(conn, make: str | None, model: str | None):
+def catalog_ids(conn, make: str | None, model: str | None, model_name: str | None = None):
     if not make:
         return None, None
     key = (make, model)
@@ -50,7 +50,7 @@ def catalog_ids(conn, make: str | None, model: str | None):
         if model:
             md = conn.execute("INSERT INTO catalog_models (make_id, slug, name) VALUES (%s,%s,%s) "
                               "ON CONFLICT (make_id, slug) DO UPDATE SET name=EXCLUDED.name RETURNING id",
-                              (mk, model, models[model])).fetchone()[0]
+                              (mk, model, models.get(model) or model_name or model)).fetchone()[0]
         _catalog_ids[key] = (mk, md)
     return _catalog_ids[key]
 
@@ -63,26 +63,32 @@ COLS = ["url", "published_at", "title", "description", "price_amount", "price_cu
 def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) -> str:
     """-> 'created' | 'updated' | 'same'."""
     d = dict(d)
-    d["make_id"], d["model_id"] = catalog_ids(conn, d.pop("make", None), d.pop("model", None))
+    d["make_id"], d["model_id"] = catalog_ids(conn, d.pop("make", None), d.pop("model", None), d.pop("model_name", None))
     amt, cur = d.get("price_amount"), d.get("price_currency")
     if amt is not None and not (0 < amt < 1e13):
         d["price_amount"] = d["price_currency"] = amt = cur = None
     d["price_usd"] = amt if cur == "USD" else round(amt / usd_rate, 2) if cur == "UZS" and usd_rate else None
     d["photos"] = Jsonb(d.get("photos") or [])
     d["contacts"] = Jsonb(d["contacts"]) if d.get("contacts") else None
-    row = conn.execute("SELECT id, price_amount FROM listings WHERE source_id=%s AND external_id=%s",
+    status = d.pop("status", None) or "active"  # active | sold (пост отредактирован: «СОТИЛДИ»)
+    row = conn.execute("SELECT id, price_amount, status FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]
     if row is None:
         lid = conn.execute(
-            f"INSERT INTO listings (source_id, external_id, {', '.join(COLS)}) VALUES (%s,%s,{', '.join(['%s'] * len(COLS))}) RETURNING id",
-            [src_id, d["external_id"], *vals]).fetchone()[0]
+            f"INSERT INTO listings (source_id, external_id, status, {', '.join(COLS)}) VALUES (%s,%s,%s,{', '.join(['%s'] * len(COLS))}) RETURNING id",
+            [src_id, d["external_id"], status, *vals]).fetchone()[0]
         conn.execute("INSERT INTO listing_events (listing_id, type, new) VALUES (%s,'created',%s)",
                      (lid, Jsonb({"price": d.get("price_amount")})))
         return "created"
-    lid, old_price = row
-    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status='active' WHERE id=%s",
-                 [*vals, lid])
+    lid, old_price, old_status = row
+    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
+                 "removed_at = CASE WHEN %s = 'sold' THEN COALESCE(removed_at, now()) END WHERE id=%s",
+                 [*vals, status, status, lid])
+    if status == "sold" and old_status != "sold":
+        conn.execute("INSERT INTO listing_events (listing_id, type, old) VALUES (%s,'sold',%s)",
+                     (lid, Jsonb({"price": float(old_price) if old_price is not None else None})))
+        return "updated"
     new_price = d.get("price_amount")
     if new_price is not None and old_price is not None and float(old_price) != float(new_price):
         conn.execute("INSERT INTO listing_events (listing_id, type, old, new) VALUES (%s,'price_changed',%s,%s)",

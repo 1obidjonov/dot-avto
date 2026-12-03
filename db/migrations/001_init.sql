@@ -62,7 +62,7 @@ CREATE TABLE listings (
   source_id        int NOT NULL REFERENCES sources(id),
   external_id      text NOT NULL,
   url              text NOT NULL,
-  status           text NOT NULL DEFAULT 'active',  -- active | removed
+  status           text NOT NULL DEFAULT 'active',  -- active | sold | removed
   first_seen_at    timestamptz NOT NULL DEFAULT now(),
   last_seen_at     timestamptz NOT NULL DEFAULT now(),
   published_at     timestamptz,
@@ -113,7 +113,7 @@ CREATE TABLE listing_events (
   id          bigserial PRIMARY KEY,
   listing_id  bigint NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
   at          timestamptz NOT NULL DEFAULT now(),
-  type        text NOT NULL,                 -- created | price_changed | removed | relisted
+  type        text NOT NULL,                 -- created | price_changed | sold | removed | relisted
   old         jsonb,
   new         jsonb
 );

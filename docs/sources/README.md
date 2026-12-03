@@ -32,3 +32,12 @@
 ## Первый прогон (8 каналов × 10 страниц)
 
 1214 объявлений. Заполненность полей: год 90–100%, модель 84–100%, цена 67–97%, пробег 80–90%, регион 78–100%. Нераспознанные модели — пробелы справочника (Chery Arrizo с опечатками, Changan, Jetour, Nissan, Kia Bongo) → фаза 3.
+
+## Проверка живости (2026-12-03)
+Живые (посты за последние 90 дней): moshinabozor, mashinabozor, avto_bozor, avto_elon, moshin_bozor_buxoro,
+avtobozor_qashqadaryo, avto_bozor_chirchiq, Avtosalon, mashinalar — они в `workers/channels.txt`.
+Затихли с весны 2026 и раньше (из сбора убраны): сеть «<Модель>Bozor» (CobaltR4bozor, LacettiGentraBozor, NexiaR3bozor,
+SparkR2bozor, DamasLabo_Bozor, MatizBozorUZB, TrackerBozori, MalibuBozorUZ, CaptivaBozorUZ, OnixBozori, EpicaBozori,
+OrlandoBozor, EquinoxBozor, TicoBozoriUz), LadaVAZbozor, RusAvtoBozor, InomarkaAvtoBozor, InomarkaBozorMercedesBMW,
+AvtoMarketUZBEK, avtobozor, AvariyaMoshinalar, avtosavdo_namangan, sergeli_avtobozor, avtouz_bozor.
+Витрина показывает только объявления не старше 90 дней. Новые живые каналы — через поиск Telethon.

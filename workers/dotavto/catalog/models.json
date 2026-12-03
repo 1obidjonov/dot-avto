@@ -1,110 +1,2187 @@
 {
-  "_": "make -> model -> алиасы (латиница или кириллица; нормализуются при загрузке). Первым идёт отображаемое имя.",
-  "chevrolet": {
-    "_name": "Chevrolet",
-    "cobalt": ["Cobalt", "кобальт", "kobalt", "r4"],
-    "gentra": ["Gentra", "жентра", "джентра", "jentra"],
-    "lacetti": ["Lacetti", "ласетти", "ласети", "laceti", "lasetti"],
-    "nexia": ["Nexia", "нексия", "нексиа", "neksiya", "neksia", "r3", "nexia 3"],
-    "spark": ["Spark", "спарк", "r2"],
-    "malibu": ["Malibu", "малибу"],
-    "tracker": ["Tracker", "трекер", "treker"],
-    "onix": ["Onix", "оникс", "oniks"],
-    "captiva": ["Captiva", "каптива", "kaptiva"],
-    "epica": ["Epica", "эпика", "епика", "epika"],
-    "orlando": ["Orlando", "орландо"],
-    "equinox": ["Equinox", "эквинокс", "ekvinoks"],
-    "damas": ["Damas", "дамас"],
-    "labo": ["Labo", "лабо"],
-    "matiz": ["Matiz", "матиз"],
-    "monza": ["Monza", "монза"],
-    "traverse": ["Traverse", "траверс"],
-    "tahoe": ["Tahoe", "тахо"],
-    "trailblazer": ["Trailblazer", "трейлблейзер"]
-  },
-  "daewoo": {
-    "_name": "Daewoo",
-    "tico": ["Tico", "тико"],
-    "nexia-classic": ["Nexia 1–2", "nexia 1", "nexia 2", "нексия 1", "нексия 2"],
-    "espero": ["Espero", "эсперо", "есперо"]
-  },
-  "ravon": {
-    "_name": "Ravon",
-    "r2": ["Ravon R2", "ravon r2"],
-    "r3": ["Ravon R3", "ravon r3"],
-    "r4": ["Ravon R4", "ravon r4"]
-  },
-  "lada": {
-    "_name": "Lada",
-    "granta": ["Granta", "гранта"],
-    "vesta": ["Vesta", "веста"],
-    "niva": ["Niva", "нива"],
-    "priora": ["Priora", "приора"],
-    "2107": ["2107", "семёрка", "семерка"]
-  },
-  "byd": {
-    "_name": "BYD",
-    "song-plus": ["Song Plus", "song plus", "сонг плюс"],
-    "song-pro": ["Song Pro", "song pro"],
-    "chazor": ["Chazor", "чазор"],
-    "han": ["Han", "byd han"],
-    "seal": ["Seal", "byd seal"],
-    "e2": ["E2", "byd e2"],
-    "qin-plus": ["Qin Plus", "qin plus"]
-  },
-  "chery": {
-    "_name": "Chery",
-    "tiggo-7": ["Tiggo 7", "tiggo 7", "тигго 7"],
-    "tiggo-8": ["Tiggo 8", "tiggo 8", "тигго 8"],
-    "tiggo-4": ["Tiggo 4", "tiggo 4"],
-    "arrizo-6": ["Arrizo 6", "arrizo 6"],
-    "arrizo-8": ["Arrizo 8", "arrizo 8"]
-  },
-  "haval": {
-    "_name": "Haval",
-    "jolion": ["Jolion", "жолион", "джолион"],
-    "h6": ["H6", "haval h6"],
-    "m6": ["M6", "haval m6"],
-    "dargo": ["Dargo", "дарго"]
-  },
-  "kia": {
-    "_name": "Kia",
-    "k5": ["K5", "kia k5", "к5"],
-    "sportage": ["Sportage", "спортейж", "спортаж"],
-    "sorento": ["Sorento", "соренто"],
-    "carnival": ["Carnival", "карнивал"],
-    "rio": ["Rio", "kia rio", "рио"],
-    "seltos": ["Seltos", "селтос"]
-  },
-  "hyundai": {
-    "_name": "Hyundai",
-    "sonata": ["Sonata", "соната"],
-    "elantra": ["Elantra", "элантра"],
-    "tucson": ["Tucson", "туксон", "тусан"],
-    "santa-fe": ["Santa Fe", "санта фе"],
-    "accent": ["Accent", "акцент"],
-    "creta": ["Creta", "крета"]
-  },
-  "toyota": {
-    "_name": "Toyota",
-    "camry": ["Camry", "камри"],
-    "corolla": ["Corolla", "королла"],
-    "land-cruiser": ["Land Cruiser", "ленд крузер", "land cruiser", "lc200", "lc300"],
-    "rav4": ["RAV4", "рав4", "rav 4"],
-    "prado": ["Prado", "прадо"]
-  },
-  "mercedes-benz": {
-    "_name": "Mercedes-Benz",
-    "e-class": ["E-Class", "e class", "w211", "w212", "w213"],
-    "s-class": ["S-Class", "s class", "w221", "w222", "w223"]
-  },
-  "volkswagen": {
-    "_name": "Volkswagen",
-    "id-4": ["ID.4", "id4", "id 4"],
-    "id-6": ["ID.6", "id6", "id 6"]
-  },
-  "zeekr": {"_name": "Zeekr", "001": ["001", "zeekr 001"], "7x": ["7X", "zeekr 7x"]},
-  "li-auto": {"_name": "Li Auto", "l7": ["L7", "li l7"], "l9": ["L9", "li l9"]},
-  "tesla": {"_name": "Tesla", "model-3": ["Model 3", "tesla model 3"], "model-y": ["Model Y", "tesla model y"]},
-  "isuzu": {"_name": "Isuzu", "npr": ["NPR", "isuzu npr"]}
+ "_": "make -> model -> алиасы (латиница или кириллица; нормализуются при загрузке). Первым идёт отображаемое имя. _aliases марки нужны для запасного разбора: марка известна, модели нет в справочнике.",
+ "chevrolet": {
+  "_name": "Chevrolet",
+  "_aliases": [
+   "chevrolet",
+   "шевроле",
+   "шевролет",
+   "chevy"
+  ],
+  "cobalt": [
+   "Cobalt",
+   "кобальт",
+   "kobalt",
+   "r4",
+   "kobilt"
+  ],
+  "gentra": [
+   "Gentra",
+   "жентра",
+   "джентра",
+   "jentra",
+   "gentira",
+   "жентра3",
+   "gentra3"
+  ],
+  "lacetti": [
+   "Lacetti",
+   "ласетти",
+   "ласети",
+   "лассети",
+   "лассетти",
+   "laceti",
+   "lasetti",
+   "lasseti",
+   "lacceti"
+  ],
+  "nexia": [
+   "Nexia",
+   "нексия",
+   "нексиа",
+   "neksiya",
+   "neksia",
+   "r3",
+   "nexia 3",
+   "нексия 3"
+  ],
+  "spark": [
+   "Spark",
+   "спарк",
+   "r2",
+   "saprk"
+  ],
+  "malibu": [
+   "Malibu",
+   "малибу",
+   "malibu 2"
+  ],
+  "tracker": [
+   "Tracker",
+   "трекер",
+   "треккер",
+   "treker",
+   "trekker",
+   "tracker 2",
+   "trecker"
+  ],
+  "onix": [
+   "Onix",
+   "оникс",
+   "oniks"
+  ],
+  "captiva": [
+   "Captiva",
+   "каптива",
+   "kaptiva"
+  ],
+  "epica": [
+   "Epica",
+   "эпика",
+   "епика",
+   "epika"
+  ],
+  "orlando": [
+   "Orlando",
+   "орландо"
+  ],
+  "equinox": [
+   "Equinox",
+   "эквинокс",
+   "ekvinoks"
+  ],
+  "damas": [
+   "Damas",
+   "дамас"
+  ],
+  "labo": [
+   "Labo",
+   "лабо"
+  ],
+  "matiz": [
+   "Matiz",
+   "матиз",
+   "matis"
+  ],
+  "monza": [
+   "Monza",
+   "монза"
+  ],
+  "traverse": [
+   "Traverse",
+   "траверс"
+  ],
+  "tahoe": [
+   "Tahoe",
+   "тахо",
+   "тахое"
+  ],
+  "trailblazer": [
+   "Trailblazer",
+   "трейлблейзер"
+  ],
+  "aveo": [
+   "Aveo",
+   "авео"
+  ],
+  "cruze": [
+   "Cruze",
+   "круз",
+   "cruz"
+  ],
+  "menlo": [
+   "Menlo",
+   "менло"
+  ],
+  "bolt": [
+   "Bolt",
+   "chevrolet bolt",
+   "болт"
+  ],
+  "volt": [
+   "Volt",
+   "chevrolet volt"
+  ],
+  "camaro": [
+   "Camaro",
+   "камаро"
+  ]
+ },
+ "daewoo": {
+  "_name": "Daewoo",
+  "_aliases": [
+   "daewoo",
+   "дэу",
+   "деу",
+   "daewo"
+  ],
+  "tico": [
+   "Tico",
+   "тико",
+   "тисо"
+  ],
+  "nexia-classic": [
+   "Nexia 1–2",
+   "nexia 1",
+   "nexia 2",
+   "нексия 1",
+   "нексия 2",
+   "nexia sonc",
+   "nexia dons"
+  ],
+  "espero": [
+   "Espero",
+   "эсперо",
+   "есперо"
+  ],
+  "tacuma": [
+   "Tacuma",
+   "такума",
+   "takuma"
+  ],
+  "leganza": [
+   "Leganza",
+   "леганза"
+  ],
+  "nubira": [
+   "Nubira",
+   "нубира"
+  ],
+  "lanos": [
+   "Lanos",
+   "ланос"
+  ],
+  "magnus": [
+   "Magnus",
+   "магнус"
+  ]
+ },
+ "ravon": {
+  "_name": "Ravon",
+  "_aliases": [
+   "ravon",
+   "равон"
+  ],
+  "r2": [
+   "Ravon R2",
+   "ravon r2"
+  ],
+  "r3": [
+   "Ravon R3",
+   "ravon r3"
+  ],
+  "r4": [
+   "Ravon R4",
+   "ravon r4"
+  ]
+ },
+ "lada": {
+  "_name": "Lada",
+  "_aliases": [
+   "lada",
+   "лада",
+   "ваз",
+   "vaz",
+   "жигули",
+   "zhiguli",
+   "jiguli"
+  ],
+  "granta": [
+   "Granta",
+   "гранта"
+  ],
+  "vesta": [
+   "Vesta",
+   "веста",
+   "vesta cross",
+   "westa",
+   "westo",
+   "vesto"
+  ],
+  "niva": [
+   "Niva",
+   "нива",
+   "niva legend",
+   "2121",
+   "21213",
+   "21214"
+  ],
+  "priora": [
+   "Priora",
+   "приора",
+   "2170",
+   "2171",
+   "2172"
+  ],
+  "xray": [
+   "Xray",
+   "xray",
+   "x ray",
+   "хрей",
+   "храй",
+   "икс рей",
+   "xray cross"
+  ],
+  "largus": [
+   "Largus",
+   "ларгус"
+  ],
+  "kalina": [
+   "Kalina",
+   "калина",
+   "1117",
+   "1118",
+   "1119"
+  ],
+  "samara": [
+   "Samara",
+   "самара",
+   "2108",
+   "2109",
+   "21099",
+   "2113",
+   "2114",
+   "2115"
+  ],
+  "2110": [
+   "2110–2112",
+   "2110",
+   "2111",
+   "2112",
+   "десятка",
+   "lada 110",
+   "ваз 110"
+  ],
+  "classic": [
+   "2101–2107",
+   "2101",
+   "21011",
+   "2102",
+   "2103",
+   "2104",
+   "2105",
+   "2106",
+   "2107",
+   "семёрка",
+   "семерка",
+   "шестёрка",
+   "шестерка",
+   "копейка",
+   "жигули"
+  ]
+ },
+ "gaz": {
+  "_name": "ГАЗ",
+  "_aliases": [
+   "газ",
+   "gaz"
+  ],
+  "gazelle": [
+   "Газель",
+   "газель",
+   "gazel",
+   "gazelle",
+   "газел"
+  ],
+  "volga": [
+   "Волга",
+   "волга",
+   "volga",
+   "газ 21",
+   "газ 24",
+   "газ 3110",
+   "газ 31029"
+  ],
+  "gaz-53": [
+   "ГАЗ-53",
+   "газ 53",
+   "gaz 53",
+   "газ 3307",
+   "gaz 3307"
+  ]
+ },
+ "kamaz": {
+  "_name": "КамАЗ",
+  "_aliases": [
+   "камаз",
+   "kamaz"
+  ],
+  "kamaz": [
+   "КамАЗ",
+   "камаз",
+   "kamaz"
+  ]
+ },
+ "zaz": {
+  "_name": "ЗАЗ",
+  "_aliases": [
+   "заз",
+   "zaz"
+  ],
+  "forza": [
+   "Forza",
+   "заз forza",
+   "zaz forza"
+  ]
+ },
+ "uaz": {
+  "_name": "УАЗ",
+  "_aliases": [
+   "уаз",
+   "uaz"
+  ],
+  "uaz-469": [
+   "469",
+   "уаз 469",
+   "uaz 469"
+  ],
+  "buhanka": [
+   "Буханка",
+   "буханка",
+   "буханка",
+   "uaz 452"
+  ]
+ },
+ "moskvich": {
+  "_name": "Москвич",
+  "_aliases": [
+   "москвич",
+   "moskvich"
+  ],
+  "412": [
+   "412",
+   "москвич 412"
+  ],
+  "2141": [
+   "2141",
+   "москвич 2141"
+  ]
+ },
+ "byd": {
+  "_name": "BYD",
+  "_aliases": [
+   "byd",
+   "бид",
+   "бйд"
+  ],
+  "song-plus": [
+   "Song Plus",
+   "song plus",
+   "сонг плюс",
+   "song+",
+   "songs plus",
+   "song plyus"
+  ],
+  "song-pro": [
+   "Song Pro",
+   "song pro"
+  ],
+  "song-l": [
+   "Song L",
+   "song l"
+  ],
+  "chazor": [
+   "Chazor",
+   "чазор",
+   "champion",
+   "champion dmi",
+   "чемпион"
+  ],
+  "han": [
+   "Han",
+   "byd han"
+  ],
+  "seal": [
+   "Seal",
+   "byd seal"
+  ],
+  "e2": [
+   "E2",
+   "byd e2"
+  ],
+  "qin-plus": [
+   "Qin Plus",
+   "qin plus",
+   "qin ev",
+   "qin"
+  ],
+  "yuan-up": [
+   "Yuan Up",
+   "yuan up"
+  ],
+  "yuan-plus": [
+   "Yuan Plus",
+   "yuan plus",
+   "atto 3",
+   "yuan plyus",
+   "yuan pro"
+  ],
+  "tang": [
+   "Tang",
+   "byd tang"
+  ],
+  "destroyer-05": [
+   "Destroyer 05",
+   "destroyer"
+  ],
+  "dolphin": [
+   "Dolphin",
+   "dolphin"
+  ],
+  "sealion": [
+   "Sealion",
+   "sealion"
+  ],
+  "leopard": [
+   "Leopard",
+   "leopard"
+  ]
+ },
+ "chery": {
+  "_name": "Chery",
+  "_aliases": [
+   "chery",
+   "чери",
+   "черри",
+   "cherry"
+  ],
+  "tiggo-7": [
+   "Tiggo 7",
+   "tiggo 7",
+   "тигго 7",
+   "tigo 7",
+   "tiggo 7 pro",
+   "tigo 7 pro",
+   "chery 7 pro"
+  ],
+  "tiggo-8": [
+   "Tiggo 8",
+   "tiggo 8",
+   "тигго 8",
+   "tigo 8",
+   "tiggo 8 pro",
+   "chery 8 pro",
+   "chery 8 promax",
+   "tiggo 8 promax"
+  ],
+  "tiggo-4": [
+   "Tiggo 4",
+   "tiggo 4",
+   "tigo 4"
+  ],
+  "tiggo-2": [
+   "Tiggo 2",
+   "tiggo 2",
+   "tigo 2",
+   "chery 2 pro"
+  ],
+  "arrizo-6": [
+   "Arrizo 6",
+   "arrizo 6",
+   "arizo 6",
+   "arrizo 6 pro",
+   "arizo 6 pro"
+  ],
+  "arrizo-8": [
+   "Arrizo 8",
+   "arrizo 8",
+   "arizo 8"
+  ],
+  "eq": [
+   "eQ",
+   "chery eq"
+  ]
+ },
+ "exeed": {
+  "_name": "Exeed",
+  "_aliases": [
+   "exeed",
+   "эксид"
+  ],
+  "lx": [
+   "LX",
+   "exeed lx"
+  ],
+  "txl": [
+   "TXL",
+   "exeed txl"
+  ],
+  "vx": [
+   "VX",
+   "exeed vx"
+  ],
+  "rx": [
+   "RX",
+   "exeed rx"
+  ]
+ },
+ "omoda": {
+  "_name": "Omoda",
+  "_aliases": [
+   "omoda",
+   "омода"
+  ],
+  "c5": [
+   "C5",
+   "omoda c5"
+  ],
+  "s5": [
+   "S5",
+   "omoda s5"
+  ]
+ },
+ "jetour": {
+  "_name": "Jetour",
+  "_aliases": [
+   "jetour",
+   "джетур",
+   "жетур",
+   "jetur"
+  ],
+  "x70": [
+   "X70",
+   "jetour x70",
+   "x70 plus",
+   "x70+",
+   "70 plus"
+  ],
+  "x90": [
+   "X90",
+   "jetour x90"
+  ],
+  "dashing": [
+   "Dashing",
+   "dashing",
+   "дашинг"
+  ],
+  "t2": [
+   "T2",
+   "jetour t2"
+  ],
+  "x95": [
+   "X95",
+   "x95",
+   "x95 plus"
+  ]
+ },
+ "haval": {
+  "_name": "Haval",
+  "_aliases": [
+   "haval",
+   "хавал",
+   "хавейл"
+  ],
+  "jolion": [
+   "Jolion",
+   "жолион",
+   "джолион"
+  ],
+  "h6": [
+   "H6",
+   "haval h6"
+  ],
+  "m6": [
+   "M6",
+   "haval m6"
+  ],
+  "dargo": [
+   "Dargo",
+   "дарго"
+  ],
+  "f7": [
+   "F7",
+   "haval f7",
+   "f7x"
+  ],
+  "h9": [
+   "H9",
+   "haval h9"
+  ],
+  "jiulong": [
+   "Xiaolong",
+   "jiulon",
+   "jiulong",
+   "xiaolong"
+  ]
+ },
+ "tank": {
+  "_name": "Tank",
+  "_aliases": [
+   "tank",
+   "танк"
+  ],
+  "300": [
+   "300",
+   "tank 300"
+  ],
+  "500": [
+   "500",
+   "tank 500"
+  ]
+ },
+ "geely": {
+  "_name": "Geely",
+  "_aliases": [
+   "geely",
+   "джили",
+   "жили",
+   "geli"
+  ],
+  "coolray": [
+   "Coolray",
+   "coolray",
+   "coolry",
+   "кулрей"
+  ],
+  "monjaro": [
+   "Monjaro",
+   "monjaro",
+   "монжаро"
+  ],
+  "atlas": [
+   "Atlas",
+   "atlas",
+   "атлас"
+  ],
+  "tugella": [
+   "Tugella",
+   "tugella"
+  ],
+  "emgrand": [
+   "Emgrand",
+   "emgrand",
+   "эмгранд"
+  ],
+  "galaxy": [
+   "Galaxy",
+   "geely galaxy",
+   "galaxy e8",
+   "galaxy l7"
+  ],
+  "geometry-c": [
+   "Geometry C",
+   "geometry c"
+  ],
+  "okavango": [
+   "Okavango",
+   "okavango"
+  ],
+  "farizon": [
+   "Farizon",
+   "farizon"
+  ]
+ },
+ "changan": {
+  "_name": "Changan",
+  "_aliases": [
+   "changan",
+   "чанган",
+   "chang an"
+  ],
+  "uni-v": [
+   "UNI-V",
+   "uni v",
+   "univ"
+  ],
+  "uni-k": [
+   "UNI-K",
+   "uni k"
+  ],
+  "uni-t": [
+   "UNI-T",
+   "uni t"
+  ],
+  "cs35": [
+   "CS35",
+   "cs35",
+   "cs 35",
+   "cs35 plus"
+  ],
+  "cs55": [
+   "CS55",
+   "cs55",
+   "cs 55",
+   "cs55 plus"
+  ],
+  "cs75": [
+   "CS75",
+   "cs75",
+   "cs 75",
+   "cs75 plus"
+  ],
+  "alsvin": [
+   "Alsvin",
+   "alsvin"
+  ],
+  "eado": [
+   "Eado",
+   "eado"
+  ],
+  "deepal-s7": [
+   "Deepal S7",
+   "deepal s7"
+  ],
+  "deepal-sl03": [
+   "Deepal SL03",
+   "deepal sl03",
+   "sl03"
+  ]
+ },
+ "dongfeng": {
+  "_name": "Dongfeng",
+  "_aliases": [
+   "dongfeng",
+   "dong feng",
+   "донгфенг",
+   "донг фенг",
+   "forthing",
+   "aeolus",
+   "aeolos"
+  ],
+  "forthing-t5": [
+   "Forthing T5 EVO",
+   "t5 evo",
+   "forthing t5"
+  ],
+  "shine": [
+   "Shine",
+   "aeolos shine",
+   "aeolus shine",
+   "shine max"
+  ],
+  "s30": [
+   "S30",
+   "dongfeng s30"
+  ],
+  "580": [
+   "580",
+   "dongfeng 580",
+   "glory 580"
+  ],
+  "mage": [
+   "Mage",
+   "mage"
+  ]
+ },
+ "voyah": {
+  "_name": "Voyah",
+  "_aliases": [
+   "voyah",
+   "воя",
+   "вояж"
+  ],
+  "free": [
+   "Free",
+   "voyah free"
+  ],
+  "dreamer": [
+   "Dreamer",
+   "voyah dreamer"
+  ]
+ },
+ "leapmotor": {
+  "_name": "Leapmotor",
+  "_aliases": [
+   "leapmotor",
+   "leap motor",
+   "липмотор"
+  ],
+  "c11": [
+   "C11",
+   "c11"
+  ],
+  "c01": [
+   "C01",
+   "c01"
+  ],
+  "c16": [
+   "C16",
+   "c16"
+  ],
+  "c10": [
+   "C10",
+   "c10"
+  ],
+  "t03": [
+   "T03",
+   "t03"
+  ]
+ },
+ "neta": {
+  "_name": "Neta",
+  "_aliases": [
+   "neta",
+   "нета"
+  ],
+  "u": [
+   "U",
+   "neta u",
+   "u pro"
+  ],
+  "v": [
+   "V",
+   "neta v"
+  ],
+  "s": [
+   "S",
+   "neta s"
+  ],
+  "x": [
+   "X",
+   "neta x"
+  ]
+ },
+ "hongqi": {
+  "_name": "Hongqi",
+  "_aliases": [
+   "hongqi",
+   "хончи",
+   "хунчи",
+   "hong qi"
+  ],
+  "e-qm5": [
+   "E-QM5",
+   "e qm5",
+   "eqm5",
+   "e qm 5",
+   "eqm 5",
+   "eq m5"
+  ],
+  "hs5": [
+   "HS5",
+   "hs5"
+  ],
+  "h5": [
+   "H5",
+   "hongqi h5"
+  ],
+  "e-hs9": [
+   "E-HS9",
+   "e hs9",
+   "ehs9"
+  ],
+  "h9": [
+   "H9",
+   "hongqi h9"
+  ]
+ },
+ "buick": {
+  "_name": "Buick",
+  "_aliases": [
+   "buick",
+   "buic",
+   "бьюик"
+  ],
+  "velite-6": [
+   "Velite 6",
+   "velite 6",
+   "velite"
+  ],
+  "encore": [
+   "Encore",
+   "encore"
+  ],
+  "envision": [
+   "Envision",
+   "envision"
+  ]
+ },
+ "bestune": {
+  "_name": "Bestune",
+  "_aliases": [
+   "bestune",
+   "бестюн"
+  ],
+  "t55": [
+   "T55",
+   "t55"
+  ],
+  "t77": [
+   "T77",
+   "t77"
+  ],
+  "t33": [
+   "T33",
+   "t33",
+   "т33"
+  ],
+  "b70": [
+   "B70",
+   "b70"
+  ]
+ },
+ "jac": {
+  "_name": "JAC",
+  "_aliases": [
+   "jac",
+   "жак",
+   "джак"
+  ],
+  "t6": [
+   "T6",
+   "jac t6"
+  ],
+  "js4": [
+   "JS4",
+   "js4"
+  ],
+  "j7": [
+   "J7",
+   "jac j7"
+  ],
+  "e-js1": [
+   "E-JS1",
+   "e js1",
+   "ejs1"
+  ]
+ },
+ "gac": {
+  "_name": "GAC",
+  "_aliases": [
+   "gac",
+   "гак"
+  ],
+  "aion-s": [
+   "Aion S",
+   "aion s",
+   "aion s plus"
+  ],
+  "aion-y": [
+   "Aion Y",
+   "aion y"
+  ],
+  "gs8": [
+   "GS8",
+   "gs8",
+   "gac 8"
+  ],
+  "gs3": [
+   "GS3",
+   "gs3"
+  ]
+ },
+ "kaiyi": {
+  "_name": "Kaiyi",
+  "_aliases": [
+   "kaiyi",
+   "кайи"
+  ],
+  "e5": [
+   "E5",
+   "kaiyi e5"
+  ],
+  "x3": [
+   "X3",
+   "kaiyi x3"
+  ]
+ },
+ "icar": {
+  "_name": "iCar",
+  "_aliases": [
+   "icar"
+  ],
+  "03": [
+   "03",
+   "eq 03",
+   "icar 03"
+  ]
+ },
+ "zeekr": {
+  "_name": "Zeekr",
+  "_aliases": [
+   "zeekr",
+   "зикр",
+   "зекр"
+  ],
+  "001": [
+   "001",
+   "zeekr 001"
+  ],
+  "7x": [
+   "7X",
+   "zeekr 7x"
+  ],
+  "x": [
+   "X",
+   "zeekr x"
+  ],
+  "009": [
+   "009",
+   "zeekr 009"
+  ]
+ },
+ "li-auto": {
+  "_name": "Li Auto",
+  "_aliases": [
+   "li auto",
+   "lixiang",
+   "li xiang",
+   "лисян"
+  ],
+  "l6": [
+   "L6",
+   "li l6"
+  ],
+  "l7": [
+   "L7",
+   "li l7"
+  ],
+  "l8": [
+   "L8",
+   "li l8"
+  ],
+  "l9": [
+   "L9",
+   "li l9"
+  ]
+ },
+ "mg": {
+  "_name": "MG",
+  "_aliases": [
+   "mg",
+   "мг",
+   "эмджи"
+  ],
+  "zs": [
+   "ZS",
+   "mg zs"
+  ],
+  "5": [
+   "5",
+   "mg 5",
+   "mg5"
+  ],
+  "hs": [
+   "HS",
+   "mg hs"
+  ],
+  "rx5": [
+   "RX5",
+   "rx5"
+  ],
+  "one": [
+   "One",
+   "mg one"
+  ]
+ },
+ "wuling": {
+  "_name": "Wuling",
+  "_aliases": [
+   "wuling",
+   "вулинг"
+  ],
+  "mini-ev": [
+   "Mini EV",
+   "mini ev"
+  ],
+  "bingo": [
+   "Bingo",
+   "bingo"
+  ]
+ },
+ "kia": {
+  "_name": "Kia",
+  "_aliases": [
+   "kia",
+   "киа",
+   "кия",
+   "kiya"
+  ],
+  "k5": [
+   "K5",
+   "kia k5",
+   "к5"
+  ],
+  "k8": [
+   "K8",
+   "kia k8"
+  ],
+  "k3": [
+   "K3",
+   "kia k3"
+  ],
+  "sportage": [
+   "Sportage",
+   "спортейж",
+   "спортаж",
+   "sportrage",
+   "sportej"
+  ],
+  "sorento": [
+   "Sorento",
+   "соренто"
+  ],
+  "carnival": [
+   "Carnival",
+   "карнивал"
+  ],
+  "rio": [
+   "Rio",
+   "kia rio",
+   "рио"
+  ],
+  "seltos": [
+   "Seltos",
+   "селтос"
+  ],
+  "sonet": [
+   "Sonet",
+   "сонет",
+   "sonet"
+  ],
+  "morning": [
+   "Morning",
+   "morning",
+   "морнинг",
+   "picanto",
+   "пиканто"
+  ],
+  "carens": [
+   "Carens",
+   "carens",
+   "каренс"
+  ],
+  "forte": [
+   "Forte",
+   "forte",
+   "форте",
+   "cerato",
+   "серато",
+   "cerato",
+   "seratto",
+   "cerado",
+   "серато"
+  ],
+  "optima": [
+   "Optima",
+   "optima",
+   "оптима"
+  ],
+  "ev6": [
+   "EV6",
+   "ev6"
+  ],
+  "ray": [
+   "Ray",
+   "kia ray"
+  ],
+  "stinger": [
+   "Stinger",
+   "stinger"
+  ],
+  "bongo": [
+   "Bongo",
+   "bongo",
+   "бонго"
+  ]
+ },
+ "hyundai": {
+  "_name": "Hyundai",
+  "_aliases": [
+   "hyundai",
+   "хендай",
+   "хюндай",
+   "хундай",
+   "xyundai",
+   "hundai"
+  ],
+  "sonata": [
+   "Sonata",
+   "соната"
+  ],
+  "elantra": [
+   "Elantra",
+   "элантра"
+  ],
+  "tucson": [
+   "Tucson",
+   "туксон",
+   "тусан",
+   "tusan"
+  ],
+  "santa-fe": [
+   "Santa Fe",
+   "санта фе",
+   "santafe",
+   "santa fe"
+  ],
+  "accent": [
+   "Accent",
+   "акцент",
+   "solaris",
+   "солярис"
+  ],
+  "creta": [
+   "Creta",
+   "крета"
+  ],
+  "palisade": [
+   "Palisade",
+   "palisade",
+   "палисад"
+  ],
+  "starex": [
+   "Starex",
+   "starex",
+   "старекс",
+   "h1",
+   "staria",
+   "стария"
+  ],
+  "grandeur": [
+   "Grandeur",
+   "grandeur",
+   "грандер",
+   "azera"
+  ],
+  "ioniq-5": [
+   "Ioniq 5",
+   "ioniq 5"
+  ],
+  "ioniq-6": [
+   "Ioniq 6",
+   "ioniq 6",
+   "ioneq 6"
+  ],
+  "getz": [
+   "Getz",
+   "getz",
+   "гетц"
+  ],
+  "porter": [
+   "Porter",
+   "porter",
+   "портер"
+  ],
+  "i30": [
+   "i30",
+   "i30"
+  ]
+ },
+ "toyota": {
+  "_name": "Toyota",
+  "_aliases": [
+   "toyota",
+   "тойота",
+   "таёта",
+   "tayota"
+  ],
+  "camry": [
+   "Camry",
+   "камри",
+   "kamri"
+  ],
+  "corolla": [
+   "Corolla",
+   "королла",
+   "carolla"
+  ],
+  "land-cruiser": [
+   "Land Cruiser",
+   "ленд крузер",
+   "land cruiser",
+   "lc200",
+   "lc300",
+   "lc 200",
+   "lc 300",
+   "крузак"
+  ],
+  "rav4": [
+   "RAV4",
+   "рав4",
+   "rav 4",
+   "рав 4"
+  ],
+  "prado": [
+   "Prado",
+   "прадо"
+  ],
+  "yaris": [
+   "Yaris",
+   "yaris",
+   "ярис"
+  ],
+  "highlander": [
+   "Highlander",
+   "highlander",
+   "хайлендер"
+  ],
+  "hilux": [
+   "Hilux",
+   "hilux",
+   "хайлюкс"
+  ],
+  "prius": [
+   "Prius",
+   "prius",
+   "приус"
+  ],
+  "bz4x": [
+   "bZ4X",
+   "bz4x"
+  ],
+  "alphard": [
+   "Alphard",
+   "alphard",
+   "альфард"
+  ],
+  "avalon": [
+   "Avalon",
+   "avalon",
+   "авалон"
+  ]
+ },
+ "lexus": {
+  "_name": "Lexus",
+  "_aliases": [
+   "lexus",
+   "лексус"
+  ],
+  "es": [
+   "ES",
+   "lexus es",
+   "es 350",
+   "es 250",
+   "es350"
+  ],
+  "rx": [
+   "RX",
+   "lexus rx",
+   "rx 350",
+   "rx350"
+  ],
+  "lx": [
+   "LX",
+   "lexus lx",
+   "lx 570",
+   "lx 600"
+  ],
+  "gx": [
+   "GX",
+   "lexus gx"
+  ],
+  "nx": [
+   "NX",
+   "lexus nx"
+  ]
+ },
+ "nissan": {
+  "_name": "Nissan",
+  "_aliases": [
+   "nissan",
+   "ниссан",
+   "нисан"
+  ],
+  "altima": [
+   "Altima",
+   "altima",
+   "альтима"
+  ],
+  "sunny": [
+   "Sunny",
+   "sunny",
+   "санни"
+  ],
+  "qashqai": [
+   "Qashqai",
+   "qashqai",
+   "кашкай"
+  ],
+  "x-trail": [
+   "X-Trail",
+   "x trail",
+   "xtrail"
+  ],
+  "teana": [
+   "Teana",
+   "teana",
+   "теана"
+  ],
+  "patrol": [
+   "Patrol",
+   "patrol",
+   "патрол"
+  ],
+  "leaf": [
+   "Leaf",
+   "nissan leaf"
+  ],
+  "almera": [
+   "Almera",
+   "almera",
+   "альмера"
+  ],
+  "maxima": [
+   "Maxima",
+   "maxima",
+   "максима"
+  ]
+ },
+ "venucia": {
+  "_name": "Venucia",
+  "_aliases": [
+   "venucia",
+   "nissan venucia"
+  ],
+  "d60": [
+   "D60",
+   "venucia d60"
+  ],
+  "e30": [
+   "e30",
+   "venucia e30"
+  ],
+  "star": [
+   "Star",
+   "venucia star"
+  ]
+ },
+ "honda": {
+  "_name": "Honda",
+  "_aliases": [
+   "honda",
+   "хонда"
+  ],
+  "crider": [
+   "Crider",
+   "crider",
+   "кридер"
+  ],
+  "accord": [
+   "Accord",
+   "accord",
+   "аккорд"
+  ],
+  "civic": [
+   "Civic",
+   "civic",
+   "цивик"
+  ],
+  "cr-v": [
+   "CR-V",
+   "cr v",
+   "crv"
+  ],
+  "elysion": [
+   "Elysion",
+   "elysion",
+   "elison"
+  ],
+  "e-ns1": [
+   "e:NS1",
+   "ens1",
+   "e ns1"
+  ],
+  "e-np1": [
+   "e:NP1",
+   "enp1",
+   "e np1"
+  ],
+  "fit": [
+   "Fit",
+   "honda fit"
+  ],
+  "odyssey": [
+   "Odyssey",
+   "odyssey"
+  ]
+ },
+ "mitsubishi": {
+  "_name": "Mitsubishi",
+  "_aliases": [
+   "mitsubishi",
+   "мицубиси",
+   "митсубиси"
+  ],
+  "pajero": [
+   "Pajero",
+   "pajero",
+   "паджеро"
+  ],
+  "outlander": [
+   "Outlander",
+   "outlander",
+   "аутлендер"
+  ],
+  "lancer": [
+   "Lancer",
+   "lancer",
+   "лансер"
+  ],
+  "l200": [
+   "L200",
+   "l200"
+  ]
+ },
+ "mazda": {
+  "_name": "Mazda",
+  "_aliases": [
+   "mazda",
+   "мазда"
+  ],
+  "6": [
+   "6",
+   "mazda 6",
+   "mazda6"
+  ],
+  "3": [
+   "3",
+   "mazda 3",
+   "mazda3"
+  ],
+  "cx-5": [
+   "CX-5",
+   "cx 5",
+   "cx5"
+  ],
+  "626": [
+   "626",
+   "mazda 626"
+  ]
+ },
+ "subaru": {
+  "_name": "Subaru",
+  "_aliases": [
+   "subaru",
+   "субару"
+  ],
+  "forester": [
+   "Forester",
+   "forester"
+  ],
+  "outback": [
+   "Outback",
+   "outback"
+  ]
+ },
+ "mercedes-benz": {
+  "_name": "Mercedes-Benz",
+  "_aliases": [
+   "mercedes benz",
+   "mercedes",
+   "мерседес",
+   "мерс",
+   "mers",
+   "merc",
+   "benz"
+  ],
+  "e-class": [
+   "E-Class",
+   "e class",
+   "w124",
+   "w210",
+   "w211",
+   "w212",
+   "w213",
+   "w214",
+   "e200",
+   "e220",
+   "e230",
+   "e240",
+   "e280",
+   "e300",
+   "e320",
+   "e350",
+   "e500",
+   "e210",
+   "e 200",
+   "e 300",
+   "e 240",
+   "e 220",
+   "e 230",
+   "e 280",
+   "e 320"
+  ],
+  "s-class": [
+   "S-Class",
+   "s class",
+   "w140",
+   "w220",
+   "w221",
+   "w222",
+   "w223",
+   "s500",
+   "s550",
+   "s600",
+   "s 500",
+   "мерседес 140",
+   "mercedes benz 140",
+   "mercedes benz 600"
+  ],
+  "c-class": [
+   "C-Class",
+   "c class",
+   "w202",
+   "w203",
+   "w204",
+   "w205",
+   "w206",
+   "c180",
+   "c200",
+   "c240",
+   "c300",
+   "w 202",
+   "w 203",
+   "mercedes benz 202",
+   "mercedes 202"
+  ],
+  "g-class": [
+   "G-Class",
+   "g class",
+   "gelandewagen",
+   "гелик",
+   "gelik",
+   "g63",
+   "g500",
+   "w463",
+   "g klass",
+   "g klasse"
+  ],
+  "gle": [
+   "GLE",
+   "gle",
+   "ml",
+   "ml350",
+   "w166"
+  ],
+  "gls": [
+   "GLS",
+   "gls",
+   "gl450"
+  ],
+  "glc": [
+   "GLC",
+   "glc"
+  ],
+  "vito": [
+   "Vito",
+   "vito",
+   "вито"
+  ],
+  "sprinter": [
+   "Sprinter",
+   "sprinter",
+   "спринтер"
+  ],
+  "190": [
+   "190",
+   "w201",
+   "mercedes 190",
+   "мерседес 190"
+  ],
+  "glk": [
+   "GLK",
+   "glk"
+  ],
+  "eqv": [
+   "EQV",
+   "eqv",
+   "eqv300"
+  ],
+  "r-class": [
+   "R-Class",
+   "r class",
+   "r35",
+   "r350"
+  ],
+  "actros": [
+   "Actros",
+   "actros",
+   "actors"
+  ]
+ },
+ "bmw": {
+  "_name": "BMW",
+  "_aliases": [
+   "bmw",
+   "бмв",
+   "bemve"
+  ],
+  "3-series": [
+   "3 Series",
+   "3 series",
+   "e30",
+   "e36",
+   "e46",
+   "e90",
+   "f30",
+   "g20",
+   "320i",
+   "328i",
+   "330i"
+  ],
+  "5-series": [
+   "5 Series",
+   "5 series",
+   "e34",
+   "e39",
+   "e60",
+   "f10",
+   "g30",
+   "g60",
+   "528i",
+   "520i",
+   "525i",
+   "530i"
+  ],
+  "7-series": [
+   "7 Series",
+   "7 series",
+   "e38",
+   "e65",
+   "e66",
+   "f01",
+   "g11",
+   "g70"
+  ],
+  "x5": [
+   "X5",
+   "x5",
+   "e53",
+   "e70",
+   "f15",
+   "g05"
+  ],
+  "x6": [
+   "X6",
+   "x6"
+  ],
+  "x7": [
+   "X7",
+   "x7"
+  ],
+  "x3": [
+   "X3",
+   "x3"
+  ],
+  "i3": [
+   "i3",
+   "bmw i3"
+  ],
+  "ix3": [
+   "iX3",
+   "ix3"
+  ],
+  "i7": [
+   "i7",
+   "bmw i7"
+  ],
+  "ix": [
+   "iX",
+   "bmw ix",
+   "ix xdrive50"
+  ],
+  "i5": [
+   "i5",
+   "bmw i5"
+  ]
+ },
+ "audi": {
+  "_name": "Audi",
+  "_aliases": [
+   "audi",
+   "ауди"
+  ],
+  "a4": [
+   "A4",
+   "audi a4"
+  ],
+  "a6": [
+   "A6",
+   "audi a6"
+  ],
+  "a8": [
+   "A8",
+   "audi a8"
+  ],
+  "q5": [
+   "Q5",
+   "audi q5"
+  ],
+  "q7": [
+   "Q7",
+   "audi q7"
+  ],
+  "80": [
+   "80",
+   "audi 80"
+  ],
+  "100": [
+   "100",
+   "audi 100"
+  ],
+  "e-tron": [
+   "e-tron",
+   "e tron",
+   "etron"
+  ]
+ },
+ "volkswagen": {
+  "_name": "Volkswagen",
+  "_aliases": [
+   "volkswagen",
+   "фольксваген",
+   "vw",
+   "volksvagen"
+  ],
+  "id-4": [
+   "ID.4",
+   "id4",
+   "id 4",
+   "id.4"
+  ],
+  "id-6": [
+   "ID.6",
+   "id6",
+   "id 6",
+   "id.6"
+  ],
+  "id-3": [
+   "ID.3",
+   "id3",
+   "id 3"
+  ],
+  "polo": [
+   "Polo",
+   "polo",
+   "поло"
+  ],
+  "passat": [
+   "Passat",
+   "passat",
+   "пассат"
+  ],
+  "golf": [
+   "Golf",
+   "golf",
+   "гольф"
+  ],
+  "jetta": [
+   "Jetta",
+   "jetta",
+   "джетта"
+  ],
+  "tiguan": [
+   "Tiguan",
+   "tiguan",
+   "тигуан"
+  ],
+  "touareg": [
+   "Touareg",
+   "touareg",
+   "туарег"
+  ],
+  "caddy": [
+   "Caddy",
+   "caddy",
+   "кадди"
+  ],
+  "lavida": [
+   "Lavida",
+   "lavida",
+   "e lavida"
+  ],
+  "transporter": [
+   "Transporter",
+   "transporter",
+   "t4",
+   "multivan"
+  ]
+ },
+ "skoda": {
+  "_name": "Škoda",
+  "_aliases": [
+   "skoda",
+   "škoda",
+   "шкода"
+  ],
+  "kodiaq": [
+   "Kodiaq",
+   "kodiaq"
+  ],
+  "octavia": [
+   "Octavia",
+   "octavia",
+   "октавия"
+  ],
+  "rapid": [
+   "Rapid",
+   "rapid"
+  ],
+  "superb": [
+   "Superb",
+   "superb"
+  ]
+ },
+ "opel": {
+  "_name": "Opel",
+  "_aliases": [
+   "opel",
+   "опель"
+  ],
+  "omega": [
+   "Omega",
+   "omega",
+   "омега"
+  ],
+  "vectra": [
+   "Vectra",
+   "vectra",
+   "вектра"
+  ],
+  "astra": [
+   "Astra",
+   "astra",
+   "астра"
+  ],
+  "zafira": [
+   "Zafira",
+   "zafira"
+  ]
+ },
+ "renault": {
+  "_name": "Renault",
+  "_aliases": [
+   "renault",
+   "рено"
+  ],
+  "arkana": [
+   "Arkana",
+   "arkana",
+   "аркана"
+  ],
+  "duster": [
+   "Duster",
+   "duster",
+   "дастер"
+  ],
+  "logan": [
+   "Logan",
+   "logan",
+   "логан"
+  ],
+  "sm7": [
+   "SM7",
+   "samsung sm7",
+   "sm7"
+  ],
+  "sm6": [
+   "SM6",
+   "sm6"
+  ],
+  "qm6": [
+   "QM6",
+   "qm6"
+  ]
+ },
+ "ford": {
+  "_name": "Ford",
+  "_aliases": [
+   "ford",
+   "форд"
+  ],
+  "focus": [
+   "Focus",
+   "focus",
+   "фокус"
+  ],
+  "mustang": [
+   "Mustang",
+   "mustang"
+  ],
+  "explorer": [
+   "Explorer",
+   "explorer"
+  ],
+  "transit": [
+   "Transit",
+   "transit",
+   "транзит"
+  ]
+ },
+ "chrysler": {
+  "_name": "Chrysler",
+  "_aliases": [
+   "chrysler",
+   "крайслер"
+  ],
+  "300": [
+   "300C",
+   "300c",
+   "chrysler 300",
+   "chrysler 320"
+  ],
+  "pacifica": [
+   "Pacifica",
+   "pacifica"
+  ]
+ },
+ "tesla": {
+  "_name": "Tesla",
+  "_aliases": [
+   "tesla",
+   "тесла"
+  ],
+  "model-3": [
+   "Model 3",
+   "tesla model 3",
+   "model 3"
+  ],
+  "model-y": [
+   "Model Y",
+   "tesla model y",
+   "model y"
+  ],
+  "model-s": [
+   "Model S",
+   "model s"
+  ],
+  "model-x": [
+   "Model X",
+   "model x"
+  ]
+ },
+ "isuzu": {
+  "_name": "Isuzu",
+  "_aliases": [
+   "isuzu",
+   "исузу"
+  ],
+  "npr": [
+   "NPR",
+   "isuzu npr"
+  ],
+  "nqr": [
+   "NQR",
+   "isuzu nqr"
+  ],
+  "d-max": [
+   "D-Max",
+   "d max",
+   "dmax"
+  ]
+ },
+ "howo": {
+  "_name": "Howo",
+  "_aliases": [
+   "howo",
+   "хово",
+   "sinotruk"
+  ],
+  "howo": [
+   "Howo",
+   "howo"
+  ]
+ },
+ "marvel": {
+  "_name": "Rising Auto",
+  "_aliases": [
+   "rising",
+   "marvel"
+  ],
+  "marvel-r": [
+   "Marvel R",
+   "marvel r",
+   "marvel er6",
+   "er6"
+  ]
+ },
+ "xpeng": {
+  "_name": "Xpeng",
+  "_aliases": [
+   "xpeng",
+   "хпенг"
+  ]
+ },
+ "iveco": {
+  "_name": "Iveco",
+  "_aliases": [
+   "iveco",
+   "ивеко"
+  ]
+ },
+ "man": {
+  "_name": "MAN",
+  "_aliases": [
+   "man"
+  ]
+ },
+ "daf": {
+  "_name": "DAF",
+  "_aliases": [
+   "daf"
+  ]
+ },
+ "fiat": {
+  "_name": "Fiat",
+  "_aliases": [
+   "fiat",
+   "фиат"
+  ]
+ },
+ "zil": {
+  "_name": "ЗиЛ",
+  "_aliases": [
+   "зил",
+   "zil"
+  ]
+ },
+ "deepal": {
+  "_name": "Deepal",
+  "_aliases": [
+   "deepal"
+  ]
+ },
+ "landian": {
+  "_name": "Landian",
+  "_aliases": [
+   "landian"
+  ]
+ },
+ "hengchi": {
+  "_name": "Hengchi",
+  "_aliases": [
+   "hengchi"
+  ]
+ }
 }

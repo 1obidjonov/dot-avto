@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 2
+PARSER_VERSION = 3
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -68,6 +68,8 @@ def client() -> httpx.Client:
 PHONE_RE = re.compile(r"\+?998[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}")
 USER_RE = re.compile(r"@[A-Za-z][A-Za-z0-9_]{4,31}")
 SELL_RE = re.compile(r"(sotila|сотила|сотил|продаж|продаю|продаётся|продается|sotuv|сотув|sotaman|сотаман)", re.I)
+SOLD_RE = re.compile(r"(sotildi|сотилди|sotilgan|сотилган|продано|продана|продан\b)", re.I)
+SKIP_RE = re.compile(r"(арендага|ijaraga|ижарага|ijaraga|аренда|в аренду|yangi avtomobillar|новые автомобили|автосалон|avtosalon)", re.I)
 BUY_RE = re.compile(r"(olamiz|оламиз|olaman|оламан|куплю|kerak|керак|выкуп)", re.I)
 
 
@@ -96,18 +98,25 @@ def _field(text: str, keys: str) -> str | None:
 def _year(text: str) -> int | None:
     v = _field(text, r"йили|yili|год|года|йил|yil")
     for src in filter(None, [v, text[:120]]):
-        m = re.search(r"\b(19[89]\d|20[0-3]\d)\b", src)
-        if m:
+        m = re.search(r"\b(19[5-9]\d|20[0-2]\d)\b", src)
+        if m and int(m.group(1)) <= __import__("datetime").date.today().year + 1:
             return int(m.group(1))
     return None
 
 
-def _mileage(text: str) -> int | None:
-    v = _field(text, r"пробег|probeg|probek|пробек|юрган|yurgan")
-    if not v:
-        return None
+def _mileage(text: str, year: int | None = None) -> int | None:
+    v = _field(text, r"пробег|пробеги|probeg|probegi|probek|пробек|юрган|юргани|yurgan|yurgani")
+    if v and re.search(r"salondan|салондан|bez probeg|без пробег|probegsiz|пробегсиз|yangi|новая", v, re.I):
+        return 0  # «салондан уйга» — новая машина
+    if not v or not re.search(r"\d", v):
+        # без поля: «120 000 км юрган»; запас хода и расход не путаем с пробегом
+        m = next((m for ln in text.splitlines() if not re.search(r"zapas|запас|sarf|расход|soat|соат|zaryad|заряд|electro|электро|batar", ln, re.I)
+                  for m in [re.search(r"(\d[\d .,]{0,9})\s*(минг|ming|тыс\w*)?\s*(km|км)\b(?!\s*/)", ln, re.I)] if m), None)
+        if not m:
+            return None
+        v = m.group(0)
     n = norm(v)
-    n = re.sub(r"(?<=\d)[.,](?=\d{3}\b)", "", n)  # 42.000 / 42,000 -> 42000
+    n = re.sub(r"(?<=\d)[.,](?=\d{3}(?!\d))", "", n)  # 42.000 / 42,000 / 300.000км -> 42000
     m = re.search(r"(\d[\d ,.]*)", n)
     if not m:
         return None
@@ -115,9 +124,10 @@ def _mileage(text: str) -> int | None:
         num = float(m.group(1).replace(" ", "").rstrip("."))
     except ValueError:
         return None
-    if re.search(r"\d\s*(ming|min|tis|tys|k)\b", n) or (num < 500 and "km" not in n):
-        num *= 1000  # «45 минг», «45 мин», «45»
-    return int(num) if 0 <= num < 2_000_000 else None
+    old = year is not None and year <= 2022
+    if re.search(r"\d\s*(ming|min|tis|tys|k)\b", n) or (num < 500 and "km" not in n) or (old and 0 < num < 1000):
+        num *= 1000  # «45 минг», «45 мин», «45»; «249 km» у машины 2009 года — это тысячи
+    return int(num) if 0 <= num <= 1_000_000 else None
 
 
 def _price(text: str):
@@ -207,10 +217,17 @@ def extract(post: Post) -> dict | None:
     if len(text) < 30:
         return None
     head = "\n".join(text.splitlines()[:2])
-    if BUY_RE.search(head) and not SELL_RE.search(head):
+    if BUY_RE.search(head) and not SELL_RE.search(head) or SKIP_RE.search(head):
         return None
+    sold = bool(SOLD_RE.search(head))
     tags = " ".join(re.findall(r"#(\w+)", text))
-    mm = catalog.match_model(head) or catalog.match_model(tags) or catalog.match_model(text[:300])
+    mline = _field(text, r"moshina modeli|mashina modeli|машина модели|мошина модели|модели|модель|model|marka|марка") or ""
+    mm = next((r for r in map(catalog.match_model, (mline, head, tags, text[:300])) if r), None)
+    model_name = None
+    if not mm:
+        mk = catalog.match_make(mline) or catalog.match_make(head)
+        if mk:
+            mm, model_name = mk[:2], mk[2]
     amount, cur, note = _price(text)
     year = _year(text)
     if not mm and amount is None:
@@ -218,7 +235,7 @@ def extract(post: Post) -> dict | None:
     region, city = _location(text)
     phones = PHONE_RE.findall(text)
     filled = sum(x is not None for x in (mm, amount, year))
-    title = catalog.display_name(*mm) if mm else head.strip()[:80]
+    title = catalog.display_name(*mm, model_name) if mm else head.strip()[:80]
     if mm and year:
         title = f"{title} {year}"
     return {
@@ -233,9 +250,11 @@ def extract(post: Post) -> dict | None:
         "price_note": note,
         "make": mm[0] if mm else None,
         "model": mm[1] if mm else None,
+        "model_name": model_name,
+        "status": "sold" if sold else "active",
         "raw_model": head.strip()[:120],
         "year": year,
-        "mileage_km": _mileage(text),
+        "mileage_km": _mileage(text, year),
         "engine_l": _engine(text),
         "fuel": _fuel(text),
         "transmission": _transmission(text),

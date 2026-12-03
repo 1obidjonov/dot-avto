@@ -113,9 +113,10 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
         status, reason = "sold", "phone_removed"  # номер убрали из объявления — продано
     if old_status == "sold":
         status = "sold"  # проданное не воскрешаем: ответ «сотилди» мог обработаться раньше самого поста
-    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
+    # фото не затираем пустым списком: у групп их подтягивает отдельный шаг (embeds)
+    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=COALESCE(NULLIF(%s::jsonb, %s::jsonb), {c})' if c == 'photos' else f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
                  "removed_at = CASE WHEN %s = 'sold' THEN COALESCE(removed_at, now()) END WHERE id=%s",
-                 [*vals, status, status, lid])
+                 [*(v for c, x in zip(COLS, vals) for v in ((x, "[]") if c == "photos" else (x,))), status, status, lid])
     if status == "sold" and old_status != "sold":
         _sold_event(conn, lid, old_price, reason)
         return "updated"

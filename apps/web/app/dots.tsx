@@ -104,6 +104,17 @@ export function HeroCar({ size = 9, gap = 5 }: { size?: number; gap?: number }) 
   return <svg className="hero-car" viewBox={`0 0 ${w} ${h}`} aria-hidden>{cells}</svg>;
 }
 
+/** Силуэт машины из точек — спокойный, без анимации: заглушка для объявлений без фото. */
+export function CarMark() {
+  const size = 6, gap = 3.5, step = size + gap, W = 32, H = 11;
+  const cells: ReactElement[] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = CAR[y]?.[x] ?? ".";
+    if (ch !== ".") cells.push(<circle key={`${x}.${y}`} cx={x * step + size / 2} cy={y * step + size / 2} r={size / 2} className={ch === "o" ? "da" : "df"} />);
+  }
+  return <svg className="car-mark" viewBox={`0 0 ${W * step - gap} ${H * step - gap}`} aria-hidden>{cells}</svg>;
+}
+
 /** Шкала из точек: n точек, закрашены первые `on`. Для позиции комплектации и т. п. */
 export function DotScale({ on, n = 4, acc = false }: { on: number; n?: number; acc?: boolean }) {
   return (

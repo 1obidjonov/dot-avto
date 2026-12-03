@@ -3,15 +3,32 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { type Car, type Market, LOW, TRANS, ago, ageDays, carName, fmt, fmtKm, fmtUzs, fuelLabel, plural } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
-import { Glyph } from "./dots";
+import { CarMark, Glyph } from "./dots";
 
 /** Фото: проявляется после загрузки; протухшая ссылка CDN даёт пустую плашку, а не значок битой картинки. */
-export function Photo({ src, alt, eager = false }: { src?: string | null; alt: string; eager?: boolean }) {
+/** Фото: обычная ссылка или кадр коллажа «url#x,y,w,h,ar» (доли исходника) — вырезаем кадр при показе. */
+export function Photo({ src, alt, eager = false, fit = "cover" }: { src?: string | null; alt: string; eager?: boolean; fit?: "cover" | "contain" }) {
   const [st, setSt] = useState<"load" | "ok" | "err">("load");
-  if (!src || st === "err") return <div className="ph-empty"><Glyph name="camera" size={4} gap={2.5} /></div>;
-  return <img src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer"
-    className={st === "ok" ? "ok" : ""} onLoad={() => setSt("ok")} onError={() => setSt("err")}
-    ref={(el) => { if (el?.complete && el.naturalWidth && st === "load") setSt("ok"); }} />;
+  if (!src || st === "err") return <NoPhoto />;
+  const [u, frag] = src.split("#");
+  const img = (style?: React.CSSProperties) => (
+    <img src={u} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" style={style}
+      className={st === "ok" ? "ok" : ""} onLoad={() => setSt("ok")} onError={() => setSt("err")}
+      ref={(el) => { if (el?.complete && el.naturalWidth && st === "load") setSt("ok"); }} />);
+  if (!frag) return img();
+  const [x, y, w, h, ar] = frag.split(",").map(Number);
+  if (!(w > 0 && h > 0 && ar > 0)) return img();
+  return (
+    <div className={`crop-c ${fit}`}>
+      <div className="crop" style={{ ["--a" as string]: (w * ar) / h }}>
+        {img({ width: `${100 / w}%`, height: `${100 / h}%`, left: `${(-x / w) * 100}%`, top: `${(-y / h) * 100}%` })}
+      </div>
+    </div>);
+}
+
+/** Машины без фото: силуэт из точек вместо пустого места. */
+export function NoPhoto({ big = false }: { big?: boolean }) {
+  return <div className={`ph-empty ${big ? "big" : ""}`}><CarMark /><span className="lbl">нет фото</span></div>;
 }
 
 /** Цена относительно рынка: красная точка — только у «ниже рынка». */

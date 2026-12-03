@@ -44,7 +44,9 @@ jobs:
             [ -n "$(tr -d ',[:space:]' < groups.txt)" ] && uv run python -m dotavto.cli tgapi "$(cat groups.txt)"
             uv run python -m dotavto.cli tgcheck || echo "tgcheck не удался — продолжаем"
           fi
+          uv run python -m dotavto.cli embeds   # фото постов из групп — через публичный виджет
           uv run python -m dotavto.cli photos   # хэши фото для склейки дублей
+          uv run python -m dotavto.cli frames   # коллажи -> отдельные кадры
           uv run python -m dotavto.cli export --out ../apps/web  # внутри — склейка (dedup)
       - name: dump db
         run: mkdir -p state && docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc dotavto > state/db.dump && ls -lh state

@@ -5,13 +5,14 @@ import { fmt, fmtKm } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { type Snap, store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
+import { Photo } from "../ui";
 
 function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number | null } | null; onRemove?: () => void }) {
   const gone = live === null;
   const delta = live && live.p && s.p ? live.p - s.p : 0;
   const body = (
     <>
-      <div className="th">{s.ph ? <img src={s.ph} alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</div>
+      <div className="th"><Photo src={s.ph} alt="" /></div>
       <div className="info">
         <b>{s.t}</b>
         <span className="mono">{live?.p ? `${fmt(live.p)} $` : s.p ? `${fmt(s.p)} $` : "цена не указана"}

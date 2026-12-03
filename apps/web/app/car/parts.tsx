@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type Car, fmt, fmtUzs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
-import { FavButton, Photo, toast } from "../ui";
+import { FavButton, NoPhoto, Photo, toast } from "../ui";
 
 /** «← К поиску»: если пришли из ленты — назад с сохранённым местом, иначе на главную. */
 export function Back() {
@@ -37,7 +37,7 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
     const el = track.current;
     if (el) setI(Math.round(el.scrollLeft / (el.children[0] as HTMLElement).offsetWidth));
   };
-  if (!photos.length) return <div className="gal-empty"><Glyph name="camera" size={6} gap={3.5} /><span className="sm">Продавец не приложил фото</span></div>;
+  if (!photos.length) return <div className="gal-empty"><NoPhoto big /></div>;
   return (
     <div>
       <div className="gal">
@@ -58,7 +58,7 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
         <div className="thumbs">
           {photos.map((src, k) => (
             <button key={k} className={k === i ? "on" : ""} onClick={() => go(k)} aria-label={`Фото ${k + 1}`}>
-              <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <Photo src={src} alt="" />
             </button>))}
         </div>)}
       {open != null && <Lightbox photos={photos} start={open} alt={alt} onClose={(k) => { setOpen(null); go(k); }} />}
@@ -83,7 +83,7 @@ function Lightbox({ photos, start, alt, onClose }: { photos: string[]; start: nu
         <button className="ibtn" onClick={() => onClose(i)} aria-label="Закрыть"><Glyph name="x" size={3} gap={1.6} /></button></div>
       <div className="stage" onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => { if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); x0.current = null; }}>
-        <img key={i} src={photos[i]} alt={`${alt}, фото ${i + 1}`} referrerPolicy="no-referrer" />
+        <Photo key={i} src={photos[i]} alt={`${alt}, фото ${i + 1}`} eager fit="contain" />
         {photos.length > 1 && <>
           <button className="ibtn lnav l" onClick={() => step(-1)} aria-label="Предыдущее"><Glyph name="left" size={3} gap={1.5} /></button>
           <button className="ibtn lnav r" onClick={() => step(1)} aria-label="Следующее"><Glyph name="right" size={3} gap={1.5} /></button>

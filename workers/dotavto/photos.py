@@ -38,3 +38,41 @@ def fetch_hashes(jobs: list[tuple[int, list[str]]], per_listing: int = 2, worker
         return lid, out
     with ThreadPoolExecutor(workers) as ex:
         return dict(ex.map(one, jobs))
+
+
+def fetch_frames(jobs: list[tuple[int, list[str]]], per_listing: int = 6, workers: int = 16) -> dict[int, list[dict | None]]:
+    """jobs: [(listing_id, [url, ...])] -> {listing_id: [кадры коллажа или None для каждого фото]}."""
+    from dotavto.collage import frames
+
+    def one(job):
+        lid, urls = job
+        out: list[dict | None] = []
+        with httpx.Client(timeout=15, follow_redirects=True) as http:
+            for u in urls[:per_listing]:
+                try:
+                    r = http.get(u)
+                    out.append(frames(r.content) if r.status_code == 200 else None)
+                except Exception:  # noqa: BLE001
+                    out.append(None)
+        return lid, out
+    with ThreadPoolExecutor(workers) as ex:
+        return dict(ex.map(one, jobs))
+
+
+EMBED_RE = r"tgme_widget_message_(?:photo_wrap|video_thumb)[^>]*?background-image:url\('([^']+)'\)"
+
+
+def fetch_embeds(jobs: list[tuple[int, str, str]], workers: int = 8) -> dict[int, list[str]]:
+    """Фото постов групп через публичный виджет Telegram. jobs: [(listing_id, канал, id поста)] -> {id: [url, ...]}."""
+    import re
+
+    def one(job):
+        lid, ch, mid = job
+        try:
+            with httpx.Client(timeout=15, follow_redirects=True) as http:
+                r = http.get(f"https://t.me/{ch}/{mid}", params={"embed": "1", "mode": "tme"})
+            return lid, list(dict.fromkeys(re.findall(EMBED_RE, r.text)))[:10] if r.status_code == 200 else []
+        except Exception:  # noqa: BLE001
+            return lid, []
+    with ThreadPoolExecutor(workers) as ex:
+        return dict(ex.map(one, jobs))

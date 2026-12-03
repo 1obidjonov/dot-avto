@@ -159,6 +159,15 @@ def cmd_discover(conn, out_dir: str):
     print(f"каналов {len(channels)}, групп {len(groups)}; подходящих {sum(map(tg_api.good, res))} из {len(res)}")
 
 
+def _cut(urls: list[str], fr: list | None, cap: int = 12) -> list[str]:
+    """Фото карточки: коллаж -> отдельные кадры «url#x,y,w,h,ar» (доли исходника; витрина вырезает кадр сама)."""
+    out: list[str] = []
+    for i, u in enumerate(urls[:6]):
+        f = fr[i] if fr and i < len(fr) else None
+        out += [f"{u}#{x},{y},{w},{h},{f['ar']}" for x, y, w, h in f["r"]] if f else [u]
+    return out[:cap]
+
+
 def cmd_export(conn, out: str):
     """JSON для витрины. Одна карточка на машину (vehicle): объявления из разных каналов склеены (dedup)."""
     import json
@@ -167,7 +176,7 @@ def cmd_export(conn, out: str):
     print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
         SELECT l.vehicle_id, s.code, l.url, l.title, mk.name, md.name, l.year, l.mileage_km, l.price_usd, l.price_note,
-               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description
+               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames'
         FROM listings l JOIN sources s ON s.id = l.source_id JOIN vehicles v ON v.id = l.vehicle_id
         LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status = 'active' AND v.status = 'active' AND s.enabled
@@ -182,7 +191,7 @@ def cmd_export(conn, out: str):
         if it is None:  # самое свежее объявление машины — основное
             by_v[r[0]] = {"id": r[0], "src": src(r[1]), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[6],
                           "km": r[7], "p": usd(r[8]), "pn": r[9], "f": r[10], "tr": r[11], "e": float(r[12]) if r[12] else None,
-                          "pt": r[13], "rg": r[14], "ct": r[15], "ph": r[16][:6], "d": r[17].isoformat() if r[17] else None,
+                          "pt": r[13], "rg": r[14], "ct": r[15], "ph": _cut(r[16], r[19]), "d": r[17].isoformat() if r[17] else None,
                           "fd": r[17].isoformat() if r[17] else None, "tx": (r[18] or "")[:900], "n": 1, "also": []}
             continue
         # то же объявление в другом канале: дополняем пробелы, запоминаем ссылку и цену
@@ -191,7 +200,7 @@ def cmd_export(conn, out: str):
         for k, v in (("km", r[7]), ("f", r[10]), ("tr", r[11]), ("pt", r[13]), ("rg", r[14]), ("ct", r[15]), ("y", r[6])):
             it[k] = it[k] if it[k] is not None else v
         if not it["ph"] and r[16]:
-            it["ph"] = r[16][:6]
+            it["ph"] = _cut(r[16], r[19])
         if not it["p"]:
             it["p"] = usd(r[8])
     items = list(by_v.values())
@@ -261,6 +270,37 @@ def cmd_photos(conn, days: int = 120):
     print(f"фото: {len(jobs)} объявлений, с хэшами {sum(bool(h) for h in res.values())}")
 
 
+def cmd_embeds(conn, limit: int = 3000):
+    """Фото постов из групп (собраны через аккаунт, ссылок на фото нет) — через публичный виджет поста."""
+    from psycopg.types.json import Jsonb
+    from dotavto import photos
+    jobs = conn.execute("""SELECT l.id, s.code, l.external_id FROM listings l JOIN sources s ON s.id = l.source_id
+                           WHERE s.kind = 'telegram' AND l.status = 'active' AND jsonb_array_length(l.photos) = 0
+                             AND NOT (COALESCE(l.extra, '{}'::jsonb) ? 'embed') AND l.published_at > now() - interval '60 days'
+                           ORDER BY l.published_at DESC LIMIT %s""", (limit,)).fetchall()
+    res = photos.fetch_embeds([(i, code.removeprefix("tg:"), ext) for i, code, ext in jobs])
+    for lid, urls in res.items():
+        conn.execute("UPDATE listings SET photos = CASE WHEN %s THEN %s ELSE photos END, "
+                     "extra = COALESCE(extra, '{}'::jsonb) || '{\"embed\": 1}' WHERE id=%s", (bool(urls), Jsonb(urls), lid))
+    conn.commit()
+    print(f"фото из групп: {len(jobs)} постов, с фото {sum(bool(u) for u in res.values())}")
+
+
+def cmd_frames(conn, limit: int = 2500):
+    """Коллажи -> отдельные кадры (прямоугольники в долях; витрина вырезает при показе)."""
+    from psycopg.types.json import Jsonb
+    from dotavto import photos
+    jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0
+                           AND NOT (COALESCE(extra, '{}'::jsonb) ? 'frames') AND published_at > now() - interval '60 days'
+                           ORDER BY published_at DESC LIMIT %s""", (limit,)).fetchall()
+    res = photos.fetch_frames([(i, list(p)) for i, p in jobs])
+    for lid, fr in res.items():
+        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb({"frames": fr}), lid))
+    conn.commit()
+    n = sum(1 for fr in res.values() for f in fr if f)
+    print(f"коллажи: {len(jobs)} объявлений, разрезано фото {n} из {sum(len(fr) for fr in res.values())}")
+
+
 def cmd_reparse(conn):
     """Перепарсить сохранённые тексты текущей версией парсера (без сети). Хэш телефона сохраняем:
     вне UZ текст хранится маскированным, и телефона в нём уже нет."""
@@ -308,6 +348,8 @@ def main():
     p.add_argument("--days", type=int, default=90)
     sub.add_parser("tgcheck")
     sub.add_parser("photos")
+    sub.add_parser("embeds")
+    sub.add_parser("frames")
     sub.add_parser("dedup")
     p = sub.add_parser("discover")
     p.add_argument("--dir", default=".")
@@ -323,6 +365,10 @@ def main():
         cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
     elif a.cmd == "photos":
         cmd_photos(conn)
+    elif a.cmd == "embeds":
+        cmd_embeds(conn)
+    elif a.cmd == "frames":
+        cmd_frames(conn)
     elif a.cmd == "dedup":
         from dotavto import dedup
         print(dedup.assign(conn))

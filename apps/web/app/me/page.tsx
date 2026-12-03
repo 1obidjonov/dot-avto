@@ -19,7 +19,7 @@ export default function Me() {
       <div className="page-h"><h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>Профиль</h1></div>
       <div className="stack">
         <section className="blank">
-          <Glyph name="user" size={6} gap={3.5} />
+          <Glyph name="user" s="xl" />
           <p className="title" style={{ margin: 0 }}>Вход появится скоро</p>
           <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>Через Telegram — в одно касание. После входа избранное и поиски будут на всех устройствах, а о новых машинах по сохранённым поискам напишем в Telegram. Сейчас всё хранится на этом устройстве.</p>
           <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>

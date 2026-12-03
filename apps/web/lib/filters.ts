@@ -83,7 +83,7 @@ export function activeLabels(f: F): { label: string; keys: FKey[] }[] {
   if (f.ps) out.push({ label: `${f.ps} позиция`, keys: ["ps"] });
   if (f.cl) out.push({ label: f.cl, keys: ["cl"] });
   if (f.age) out.push({ label: `за ${AGES.find(([k]) => k === f.age)?.[1].toLowerCase() ?? f.age}`.replace("за сутки", "за сутки"), keys: ["age"] });
-  const flags: [FKey, string][] = [["rs", "рассрочка"], ["low", "ниже рынка"], ["pz", "без окраса"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
+  const flags: [FKey, string][] = [["rs", "рассрочка"], ["low", "ниже рынка"], ["pz", "чистая краска"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
   for (const [k, l] of flags) if (f[k]) out.push({ label: l, keys: [k] });
   return out;
 }

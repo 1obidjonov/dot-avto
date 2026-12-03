@@ -35,7 +35,7 @@ const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.repla
 const original = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/[ \t]{2,}/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 /** В ленту карточек «похожих» — облегчённая машина, как в listings.json. */
 const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefined, ph: x.ph.slice(0, 1), pc: x.ph.length,
-  cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, rs: x.x?.rs, dr: x.x?.drive });
+  cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "чистая" || x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, rs: x.x?.rs, dr: x.x?.drive });
 
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
 
@@ -59,7 +59,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
     c.e ? { g: "engine", k: "двигатель", v: <>{c.e.toFixed(1)}<small>л</small></> } : null,
     x.posn || x.pos ? { g: "bars", k: "позиция", v: x.posn ? <span style={{ display: "flex", alignItems: "center", gap: 10 }}>{x.posn}<DotScale on={x.posn} n={4} /></span> : x.pos,
       sub: x.posn && x.pos && x.pos.replace(/^\d\s*/, "") ? x.pos.replace(/^\d\s*/, "") : undefined } : null,
-    x.paint || c.pt ? { g: "drop", k: "окрас", v: x.paint ?? c.pt } : null,
+    x.paint || c.pt ? { g: "drop", k: "краска", v: x.paint === "без окраса" ? "чистая" : x.paint ?? c.pt } : null,
     x.cl ? { g: "color", k: "цвет", v: x.cl } : null,
     x.drive ? { g: "drive", k: "привод", v: x.drive } : null,
     x.body ? { g: "car", k: "кузов", v: x.body } : null,
@@ -127,7 +127,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
               <div className="specs">
                 {tiles.map((t, i) => (
                   <div key={t.k} className="spec-t" style={{ ["--i" as string]: i }}>
-                    <Glyph name={t.g} size={3} gap={1.6} />
+                    <Glyph name={t.g} s="md" />
                     <span className="lbl">{t.k}</span>
                     <span className={`v ${t.pix ? "pix" : ""}`}>{t.v}</span>
                     {t.sub && <span className="sub">{t.sub}</span>}
@@ -138,13 +138,13 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
           {x.opts && x.opts.length > 0 && (
             <section className="panel">
               <span className="lbl" style={{ marginBottom: 16 }}>комплектация и доработки</span>
-              <div className="opts">{x.opts.map((o) => <span key={o}><Glyph name="check" size={2.6} gap={1.3} />{o}</span>)}</div>
+              <div className="opts">{x.opts.map((o) => <span key={o}><Glyph name="check" s="sm" />{o}</span>)}</div>
             </section>)}
 
           {terms.length > 0 && (
             <section className="panel terms">
               <span className="lbl" style={{ marginBottom: 4 }}>условия сделки</span>
-              {terms.map(([g, k, v]) => <div key={k} className="row"><span className="t"><Glyph name={g} size={2.6} gap={1.3} />{k}</span><span className="sm dim">{v}</span></div>)}
+              {terms.map(([g, k, v]) => <div key={k} className="row"><span className="t"><Glyph name={g} s="sm" />{k}</span><span className="sm dim">{v}</span></div>)}
             </section>)}
 
           <section className="panel" style={{ display: "grid", gap: 14 }}>
@@ -181,13 +181,13 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
                 <a key={s.url} href={s.url} target="_blank" rel="noopener">
                   <span className="tl" />
                   <span style={{ display: "grid", gap: 4 }}><span className="mono">t.me/{s.src}</span><span className="xs dim">{ago(s.d)}</span></span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 12 }}>{s.p && <span className="p tnum">{fmt(s.p)} $</span>}<Glyph name="ext" size={2.2} gap={1.1} /></span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 12 }}>{s.p && <span className="p tnum">{fmt(s.p)} $</span>}<Glyph name="ext" s="sm" /></span>
                 </a>))}
             </div>
           </section>
 
           <section className="panel safe">
-            <Glyph name="lock" size={3.4} gap={1.8} />
+            <Glyph name="lock" s="sm" />
             <div style={{ display: "grid", gap: 6 }}>
               <b style={{ fontWeight: 500 }}>Не переводите деньги заранее</b>
               <span className="sm dim">Смотрите машину вживую, сверяйте документы и номер кузова. dot.avto не продаёт машины и не принимает оплату — контакты продавца в оригинальном объявлении.</span>

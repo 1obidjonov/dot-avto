@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 4
+PARSER_VERSION = 5
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -171,13 +171,21 @@ def _price(text: str):
     return None, None, None
 
 
+_HYBRID = re.compile(r"\b(gibrid\w*|hybrid\w*|phev|dm ?i|dmi|range ?extender|erev|posledovatel\w*)\b")
+# «электро» — топливо, а не «электро-стеклоподъёмники / электро-пакет / электрозеркала»
+_ELECTRIC = re.compile(r"\b(elektromobil\w*|electric|electro|elektro|elektr|ev)\b(?!\s*(oyna|oynalar|paket|ko.?zgu|zerkal\w*|privod|stekl\w*|rul|lyuk|bagaj\w*|podogrev))")
+
+
 def _fuel(text: str) -> str | None:
-    n = norm(_field(text, r"ёқилғи|yoqilgi|yoqilg.i|топливо|ёкилги") or text)
+    field = _field(text, r"ёқилғи|yoqilgi|yoqilg.i|топливо|ёкилги")
+    n, full = norm(field or text), norm(text)
     gas = bool(re.search(r"propan|metan|gaz", n))
-    if "elektr" in n or "electro" in n:
-        return "electric"
-    if "gibrid" in n or "hybrid" in n:
+    el = bool(_ELECTRIC.search(n))
+    # «бензин + электро», «гибрид» где угодно в тексте, DM-i / PHEV — гибрид, даже если в поле топлива написано «электро»
+    if _HYBRID.search(n) or _HYBRID.search(full) or el and "benzin" in n:
         return "hybrid"
+    if el:
+        return "electric"
     if "dizel" in n or "diesel" in n:
         return "diesel"
     if "metan" in n:

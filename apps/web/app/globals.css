@@ -220,7 +220,7 @@ button.hcol { cursor: pointer; }
 .ph .bot-l { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; }
 .ph .tag { background: var(--bg); }
 .ph .tag.new::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
-.fav { position: absolute; right: 10px; top: 10px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg); color: var(--dim); transition: transform 0.2s, color 0.2s; }
+.fav { position: absolute; right: 10px; top: 10px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bg); color: var(--dim); transition: transform 0.2s, color 0.2s; }
 .fav:hover { color: var(--fg); }
 .fav.on { color: var(--acc); }
 .fav .df { fill: var(--dim); }
@@ -231,11 +231,14 @@ button.hcol { cursor: pointer; }
 .card .name { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .card .name h3 { margin: 0; font: 500 18px/1.25 var(--font-sans); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .name .y { font: 13px/1 var(--font-mono); color: var(--dim); flex: none; }
-.price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font: 400 30px/1 var(--font-pixel); }
+.price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-height: 48px; font: 400 30px/1 var(--font-pixel); }
 .price .unit { font-size: 13px; }
 .price .alt { width: 100%; font: 12px/1.3 var(--font-mono); color: var(--dim); }
-.spec { display: flex; flex-wrap: wrap; gap: 4px 0; font: 12.5px/1.35 var(--font-mono); color: var(--dim); }
-.spec span:not(:last-child)::after { content: "·"; margin: 0 7px; }
+.spec { font: 12.5px/1.35 var(--font-mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .status { display: flex; align-items: center; height: 12px; }
+.price .alt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta span:last-child { flex: none; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .meta { display: flex; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--dim); }
 .card.seen .name h3 { color: var(--dim); }
@@ -461,7 +464,7 @@ button.hcol { cursor: pointer; }
   .grid.rows .card .body { padding: 12px 14px; gap: 6px; }
   .grid.rows .price { font-size: 22px; }
   .grid.rows .tags, .grid.rows .mk { display: none; }
-  .grid.rows .fav { width: 32px; height: 32px; right: auto; left: 6px; top: 6px; }
+  .grid.rows .fav { width: 28px; height: 28px; right: auto; left: 6px; top: 6px; }
   .grid.rows .ph .top-l, .grid.rows .ph .bot-l { display: none; }
   .num { font-size: 52px; }
   .pc .price-big { font-size: 52px; }

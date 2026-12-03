@@ -10,7 +10,7 @@ import { FilterPanel } from "../filters";
 import { CarCard, CardSkeleton, toast } from "../ui";
 
 const PAGE = 24;
-const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция без окраса", "малибу 2 ташкент", "нексия 3 газ до 8000$",
+const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
   "tracker 2023 кредит", "spark arzon", "byd song plus электро"];
 
 function Sheet({ title, onClose, children, foot }: { title: string; onClose: () => void; children: React.ReactNode; foot: React.ReactNode }) {
@@ -26,7 +26,7 @@ function Sheet({ title, onClose, children, foot }: { title: string; onClose: () 
       <div className="scrim" onClick={onClose} />
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="grab" />
-        <div className="sh"><span className="h2">{title}</span><button className="ibtn" onClick={onClose} aria-label="Закрыть"><Glyph name="x" size={2.6} gap={1.4} /></button></div>
+        <div className="sh"><span className="h2">{title}</span><button className="ibtn" onClick={onClose} aria-label="Закрыть"><Glyph name="x" s="sm" /></button></div>
         <div className="sc">{children}</div>
         <div className="sf">{foot}</div>
       </div>
@@ -158,7 +158,7 @@ export default function Catalog() {
 
         <div className="qs rise" style={{ ["--i" as string]: 4 }}>
           <form className="qbox" role="search" onSubmit={(e) => { e.preventDefault(); qRef.current?.blur(); setFocus(false); toResults(); }}>
-            <Glyph name="search" size={3.2} gap={1.4} />
+            <Glyph name="search" s="md" />
             <input ref={qRef} value={f.q} className={fade ? "fade" : ""} placeholder={EXAMPLES[ex]} aria-label="Поиск машины: модель, год, цена, город — как пишете продавцу"
               enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
               onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
@@ -169,7 +169,7 @@ export default function Catalog() {
                 if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, -1)); }
                 if (e.key === "Enter" && hi >= 0) { e.preventDefault(); applySuggestion(suggestions[hi]); }
               }} />
-            {f.q && <button type="button" className="ibtn" aria-label="Очистить" onClick={() => { set({ q: "" }); qRef.current?.focus(); }}><Glyph name="x" size={2.4} gap={1.3} /></button>}
+            {f.q && <button type="button" className="ibtn" aria-label="Очистить" onClick={() => { set({ q: "" }); qRef.current?.focus(); }}><Glyph name="x" s="sm" /></button>}
             <button className="btn" type="submit">Найти{feed ? ` ${fmt(list.length)}` : ""}</button>
           </form>
           {suggestions.length > 0 && (
@@ -177,17 +177,17 @@ export default function Catalog() {
               {suggestions.map((p, i) => (
                 <button key={p.mk + p.md} type="button" role="option" aria-selected={i === hi} className={i === hi ? "on" : ""}
                   onMouseDown={(e) => e.preventDefault()} onClick={() => applySuggestion(p)}>
-                  <Glyph name="car" size={2.6} gap={1.2} /><span>{p.mk} <b style={{ fontWeight: 500 }}>{p.md}</b></span><span className="c">{fmt(p.n)}</span>
+                  <Glyph name="car" s="sm" /><span>{p.mk} <b style={{ fontWeight: 500 }}>{p.md}</b></span><span className="c">{fmt(p.n)}</span>
                 </button>))}
             </div>)}
           <div className="understood" aria-live="polite">
             {parsed.chips.length > 0 ? (<>
               {parsed.chips.map((ch) => (
                 <button key={ch.label} className="chip on" title="Убрать из поиска" onClick={() => set({ q: dropTokens(f.q, ch.tokens) })}>
-                  {ch.label}<Glyph name="x" size={1.8} gap={1} /></button>))}
+                  {ch.label}<Glyph name="x" s="xs" /></button>))}
             </>) : (
               <div className="chips scroll" style={{ margin: 0, padding: 0 }}>
-                <button className={`chip ${f.low ? "on" : ""}`} onClick={() => set({ low: !f.low })}><Glyph name="percent" size={2.2} gap={1.1} />Ниже рынка<span className="c">{fmt(lowCount)}</span></button>
+                <button className={`chip ${f.low ? "on" : ""}`} onClick={() => set({ low: !f.low })}><Glyph name="percent" s="sm" />Ниже рынка<span className="c">{fmt(lowCount)}</span></button>
                 {popular.slice(0, 9).map((p) => (
                   <button key={p.md} className={`chip ${eff.md === p.md ? "on" : ""}`} onClick={() => set(eff.md === p.md ? { mk: "", md: "" } : { mk: p.mk, md: p.md })}>
                     {p.md}<span className="c">{fmt(p.n)}</span></button>))}
@@ -205,10 +205,10 @@ export default function Catalog() {
         <section aria-label="Машины" style={{ minWidth: 0 }}>
           <div className="res-top" ref={resultsTop}>
             <div className="found"><b className="tnum">{feed ? fmt(list.length) : "···"}</b><span className="unit">{plural(list.length, "машина", "машины", "машин")}</span></div>
-            <button className="btn soft sm only-m" onClick={() => setSheet(true)}><Glyph name="sliders" size={2.4} gap={1.2} />Фильтры{nActive > 0 && <span className="n">{nActive}</span>}</button>
+            <button className="btn soft sm only-m" onClick={() => setSheet(true)}><Glyph name="sliders" s="sm" />Фильтры{nActive > 0 && <span className="n">{nActive}</span>}</button>
             <div className="menu">
               <button className="btn soft sm" onClick={() => setSortOpen(!sortOpen)} aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`Сортировка: ${sortLabel}`}>
-                <Glyph name="sort" size={2.4} gap={1.2} /><span className="sort-l">{sortLabel}</span></button>
+                <Glyph name="sort" s="sm" /><span className="sort-l">{sortLabel}</span></button>
               {sortOpen && (<>
                 <div style={{ position: "fixed", inset: 0, zIndex: 34 }} onClick={() => setSortOpen(false)} />
                 <div className="pop" role="menu">
@@ -216,28 +216,28 @@ export default function Catalog() {
                 </div></>)}
             </div>
             <div className="seg" style={{ padding: 3 }} role="radiogroup" aria-label="Вид">
-              <button role="radio" aria-checked={view === "grid"} aria-label="Плиткой" className={view === "grid" ? "on" : ""} onClick={() => setView2("grid")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="grid5" size={2.4} gap={1.2} /></button>
-              <button role="radio" aria-checked={view === "rows"} aria-label="Списком" className={view === "rows" ? "on" : ""} onClick={() => setView2("rows")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="rows5" size={2.4} gap={1.2} /></button>
+              <button role="radio" aria-checked={view === "grid"} aria-label="Плиткой" className={view === "grid" ? "on" : ""} onClick={() => setView2("grid")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="grid5" s="sm" /></button>
+              <button role="radio" aria-checked={view === "rows"} aria-label="Списком" className={view === "rows" ? "on" : ""} onClick={() => setView2("rows")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="rows5" s="sm" /></button>
             </div>
-            <button className="btn soft sm" onClick={saveSearch} aria-label="Сохранить поиск" title="Сохранить поиск"><Glyph name="bell" size={2.4} gap={1.1} /><span className="save-l">Сохранить</span></button>
+            <button className="btn soft sm" onClick={saveSearch} aria-label="Сохранить поиск" title="Сохранить поиск"><Glyph name="bell" s="sm" /><span className="save-l">Сохранить</span></button>
           </div>
 
           {actives.length > 0 && (
             <div className="active">
               {actives.map((a) => (
                 <button key={a.label} className="chip" onClick={() => set(Object.fromEntries(a.keys.map((k) => [k, EMPTY[k]])) as Partial<F>)}>
-                  {a.label}<Glyph name="x" size={1.8} gap={1} /></button>))}
+                  {a.label}<Glyph name="x" s="xs" /></button>))}
               <button className="chip" onClick={() => set({ ...EMPTY, q: f.q, sort: f.sort })} style={{ boxShadow: "none" }}><span className="dim">Сбросить всё</span></button>
             </div>)}
 
           {!feed ? <div className="grid"><CardSkeleton n={6} /></div>
             : list.length === 0 ? (
               <div className="empty">
-                <Glyph name="search" size={7} gap={4} />
+                <Glyph name="search" s="xl" />
                 <p className="title">Таких машин сейчас нет</p>
                 <p className="sm dim" style={{ margin: 0, maxWidth: 420 }}>Ослабьте фильтры или сохраните поиск — покажем, когда появится подходящая машина.</p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  <button className="btn" onClick={saveSearch}><Glyph name="bell" size={2.6} gap={1.2} />Сохранить поиск</button>
+                  <button className="btn" onClick={saveSearch}><Glyph name="bell" s="sm" />Сохранить поиск</button>
                   <button className="btn ghost" onClick={() => set({ ...EMPTY, sort: f.sort })}>Сбросить фильтры</button>
                 </div>
               </div>

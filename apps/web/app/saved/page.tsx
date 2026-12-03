@@ -24,7 +24,7 @@ function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number |
   return (
     <div className={`saved-row ${gone ? "gone" : ""}`} style={{ ["--i" as string]: i }}>
       {gone ? body : <Link href={`/car/${s.id}/`} style={{ display: "contents" }}>{body}</Link>}
-      {onRemove && <button className="ibtn" onClick={onRemove} aria-label="Убрать"><Glyph name="x" size={2.4} gap={1.2} /></button>}
+      {onRemove && <button className="ibtn" onClick={onRemove} aria-label="Убрать"><Glyph name="x" s="sm" /></button>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ export default function Saved() {
       </div>
       {list.length === 0 ? (
         <div className="blank">
-          <Glyph name={tab === "fav" ? "heart" : "clock"} size={6} gap={3.5} />
+          <Glyph name={tab === "fav" ? "heart" : "clock"} s="xl" />
           <p className="title" style={{ margin: 0 }}>{tab === "fav" ? "Пока ничего не сохранено" : "Вы ещё не смотрели машины"}</p>
           <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>{tab === "fav" ? "Нажмите на сердце на карточке машины — она появится здесь. Покажем, если цена снизится или машину продадут." : "Открытые машины появятся здесь, чтобы к ним было легко вернуться."}</p>
           <Link href="/cars/" className="btn">Смотреть машины</Link>

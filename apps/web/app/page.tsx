@@ -9,7 +9,7 @@ import { useStore } from "@/lib/store";
 import { Glyph, HeroCar } from "./dots";
 import { CarCard, CardSkeleton } from "./ui";
 
-const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция без окраса", "малибу 2 ташкент", "нексия 3 газ до 8000$",
+const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
   "tracker 2023 кредит", "spark arzon", "byd song plus электро"];
 
 /** Число, которое «набегает» при первом показе. */
@@ -37,7 +37,7 @@ function Rail({ title, href, cars, feed }: { title: string; href: string; cars: 
   if (feed && !cars.length) return null;
   return (
     <section className="pick">
-      <div className="sec-h"><span className="h2">{title}</span><Link href={href} className="link">Все<Glyph name="right" size={1.8} gap={1} /></Link></div>
+      <div className="sec-h"><span className="h2">{title}</span><Link href={href} className="link">Все<Glyph name="right" s="xs" /></Link></div>
       <div className="rail">
         {!feed ? <CardSkeleton n={4} /> : cars.map((c, i) => <CarCard key={c.id} c={c} m={feed.market(c)} rate={feed.rate} i={i} seen={seen.has(c.id)} />)}
       </div>
@@ -95,7 +95,7 @@ export default function Home() {
         <div className="hero-art"><HeroCar /></div>
         <div className="qs rise" style={{ ["--i" as string]: 3 }}>
           <form className="qbox" role="search" onSubmit={go}>
-            <Glyph name="search" size={3.2} gap={1.4} />
+            <Glyph name="search" s="md" />
             <input value={q} className={fade ? "fade" : ""} placeholder={EXAMPLES[ex]} aria-label="Поиск машины"
               enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
               onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => setQ(e.target.value)} />
@@ -114,7 +114,7 @@ export default function Home() {
       <Rail title="Дешевле рынка" href="/cars/?low=1&sort=deal" cars={picks.deals} feed={feed} />
 
       <section className="pick">
-        <div className="sec-h"><span className="h2">Популярные модели</span><Link href="/cars/" className="link">Каталог<Glyph name="right" size={1.8} gap={1} /></Link></div>
+        <div className="sec-h"><span className="h2">Популярные модели</span><Link href="/cars/" className="link">Каталог<Glyph name="right" s="xs" /></Link></div>
         <div className="models">
           {picks.models.map((p) => (
             <Link key={p.mk + p.md} className="model" href={`/cars/?mk=${encodeURIComponent(p.mk)}&md=${encodeURIComponent(p.md)}`}>
@@ -125,7 +125,7 @@ export default function Home() {
         </div>
       </section>
 
-      <Rail title="Без окраса" href="/cars/?pz=1" cars={picks.clean} feed={feed} />
+      <Rail title="Чистая краска" href="/cars/?pz=1" cars={picks.clean} feed={feed} />
     </main>
   );
 }

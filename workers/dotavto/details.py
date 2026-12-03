@@ -166,24 +166,24 @@ def _color(v: str) -> str | None:
 
 
 def _paint(v: str) -> str | None:
-    """Нормализованное состояние окраса: «без окраса», «окрашено 2 эл.», «есть окрас» или исходная фраза."""
+    """Краска — как говорят покупатели: «чистая», «крашено 2 эл.», «крашено 30%», «есть пятна», «крашеная» или исходная фраза."""
     n = norm(v)
     if not n:
         return None
     if re.search(r"^(toza|tozza|toz|chist\w*|kraskasiz|bez kras\w*|zavod\w*|ideal|ideal toza|100 toza|bez okras\w*)\b", n) \
             or re.search(r"\b(toza|tozza|chistaya|kraskasiz|bez okras\w*|bez kras\w*)\b", n) and not re.search(r"\d", n):
-        return "без окраса"
+        return "чистая"
     if re.search(r"(petn\w*|pyatn\w*|dog\w*|xol\b|xollar)", n):
         return "есть пятна"
     if m := re.search(r"(\d{1,2})\s*%", v):
-        return f"окрас {m.group(1)}%"
+        return f"крашено {m.group(1)}%"
     if re.fullmatch(r"(yaxshi|yahshi|xoroshaya|normal\w*|zor|alo)", n):
         return "хорошая"
     m = re.search(r"(\d+)\s*(ta\s*)?(element|detal|joy|joyi|elem|eliment|ta joy)", n)
     if m:
-        return f"окрашено {m.group(1)} эл."
+        return f"крашено {m.group(1)} эл."
     if re.search(r"(lokal|pyatn\w*|dog\w*|qism\w*|bor\b|kraskali|okras\w*|chizil\w*|svarka|krasil\w*)", n):
-        return "есть окрас"
+        return "крашеная"
     return v.strip()[:40] or None
 
 

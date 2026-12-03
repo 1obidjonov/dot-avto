@@ -31,7 +31,7 @@ export default function Searches() {
       </div>
       {me.searches.length === 0 ? (
         <div className="blank">
-          <Glyph name="bell" size={6} gap={3.5} />
+          <Glyph name="bell" s="xl" />
           <p className="title" style={{ margin: 0 }}>Сохранённых поисков пока нет</p>
           <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>Найдите машину в ленте — например, «кобальт 2020 автомат до 12к» — и нажмите на колокольчик.</p>
           <Link href="/cars/" className="btn">Начать поиск</Link>
@@ -44,7 +44,7 @@ export default function Searches() {
               <div key={s.id} className="search-row" style={{ ["--i" as string]: i }}>
                 <div className="tp">
                   <span className="title">{s.name}</span>
-                  <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label="Удалить поиск"><Glyph name="trash" size={2.4} gap={1.2} /></button>
+                  <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label="Удалить поиск"><Glyph name="trash" s="sm" /></button>
                 </div>
                 <div className="tp">
                   {st ? <span className="newn">{st.fresh > 0 && <i />}{st.fresh > 0 ? `${fmt(st.fresh)} ${plural(st.fresh, "новая", "новые", "новых")} · ` : ""}{fmt(st.all)} {plural(st.all, "машина", "машины", "машин")}</span> : <DotLoader />}

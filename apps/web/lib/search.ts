@@ -66,7 +66,7 @@ const WORDS: [RegExp, (p: SearchFilters) => void, string][] = [
   [/^(gibrid\w*|hybrid\w*)$/, (p) => (p.f = "hybrid"), "гибрид"],
   [/^(deshev\w*|arzon\w*|vigodn\w*|nije|skidk\w*)$/, (p) => (p.low = true), "ниже рынка"],
   [/^(segodnya|bugun\w*|svej\w*|yangi|novie|novoe)$/, (p) => (p.age = "1"), "за сутки"],
-  [/^(toza|tozza|kraskasiz|neokrash\w*|bezokras\w*|chistaya|chistiy)$/, (p) => (p.pz = true), "без окраса"],
+  [/^(toza|tozza|kraskasiz|neokrash\w*|bezokras\w*|chistaya|chistiy)$/, (p) => (p.pz = true), "чистая краска"],
   [/^(kredit\w*)$/, (p) => (p.kr = true), "кредит"],
   [/^(rassrochk\w*|nasiya\w*|muddatli|boshiga|vznos)$/, (p) => (p.rs = true), "рассрочка"],
   [/^(obmen\w*|almash\w*|barter)$/, (p) => (p.ob = true), "обмен"],

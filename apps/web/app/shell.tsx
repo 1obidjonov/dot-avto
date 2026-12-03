@@ -8,10 +8,10 @@ import { Brand, Toaster } from "./ui";
 
 const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches" }[] = [
   { href: "/", label: "Главная", g: "feed" },
-  { href: "/cars/", label: "Каталог", g: "search5" },
-  { href: "/saved/", label: "Избранное", g: "heart5", key: "fav" },
-  { href: "/searches/", label: "Поиски", g: "bell5", key: "searches" },
-  { href: "/me/", label: "Профиль", g: "user5" },
+  { href: "/cars/", label: "Каталог", g: "search" },
+  { href: "/saved/", label: "Избранное", g: "heart", key: "fav" },
+  { href: "/searches/", label: "Поиски", g: "bell", key: "searches" },
+  { href: "/me/", label: "Профиль", g: "user" },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -46,7 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>))}
           </nav>
           <div className="end">
-            <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined}><Glyph name="user5" size={2.6} gap={1.4} />Войти</Link>
+            <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined}><Glyph name="user" s="sm" />Войти</Link>
           </div>
         </div>
       </header>
@@ -62,7 +62,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <nav className={`tabs ${hide && !onCar ? "hide" : ""}`} aria-label="Меню" style={onCar ? { display: "none" } : undefined}>
         {TABS.map((t) => (
           <Link key={t.href} href={t.href} className={isOn(t.href) ? "on" : ""} aria-current={isOn(t.href) ? "page" : undefined}>
-            <Glyph name={t.g} size={3.4} gap={1.6} />{t.label}
+            <Glyph name={t.g} s="md" />{t.label}
             {t.key === "fav" && count(t.key) > 0 && <span className="badge">{count(t.key)}</span>}
           </Link>))}
       </nav>

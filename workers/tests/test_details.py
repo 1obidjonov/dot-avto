@@ -30,18 +30,18 @@ TRACKER = """#Tracker сотилади ❗️
 
 def test_template_fields():
     x = details(GENTRA, "Chevrolet Gentra 2023")
-    assert x["posn"] == 4 and x["paint"] == "без окраса" and x["cl"] == "белый" and x["gas"] == "пропан"
+    assert x["posn"] == 4 and x["paint"] == "чистая" and x["cl"] == "белый" and x["gas"] == "пропан"
     assert x["torg"] == 1 and {"ABS", "Люк", "Кондиционер", "Мультимедиа"} <= set(x["opts"])
     assert "note" not in x or "Diqqat" not in x["note"] and "●" not in x["note"]
 
 
 def test_cyrillic_and_seller_words():
     x = details(TRACKER, "Chevrolet Tracker 2023")
-    assert x["cl"] == "чёрный" and x["paint"] == "без окраса" and x["gen"] == 1 and x["torg"] == 1
+    assert x["cl"] == "чёрный" and x["paint"] == "чистая" and x["gen"] == 1 and x["torg"] == 1
 
 
 def test_paint_variants():
-    for txt, want in (("Kraska: 2 element", "окрашено 2 эл."), ("Kraska: 30%", "окрас 30%"), ("Kraska: petno bor", "есть пятна")):
+    for txt, want in (("Kraska: 2 element", "крашено 2 эл."), ("Kraska: 30%", "крашено 30%"), ("Kraska: petno bor", "есть пятна")):
         assert details(txt)["paint"] == want
 
 
@@ -64,3 +64,12 @@ def test_installment():
     assert 6000 in details("Narxi: 6,000$ puli borga 1-2 yilga nasiyaga kelishiladi")["dp"]
     assert 10000 in details("Boshiga 10,000$ — 12 oy 1,500$")["dp"]
     assert "dp" not in details("tsena 69.900 nalichnie. nasiya savdo avto kredit lizing est")
+
+
+def test_fuel_hybrid_vs_electric():
+    from dotavto.sources.telegram import _fuel
+    assert _fuel("Ёқилғи: Бензин электр\nгибрид") == "hybrid"
+    assert _fuel("Ёқилғи: электро\nгибрид режими бор") == "hybrid"
+    assert _fuel("BYD Song Plus DM-i 2023") == "hybrid"
+    assert _fuel("Ёқилғиси: Электро") == "electric"
+    assert _fuel("benzin, elektr oynalar, konditsioner") == "petrol"

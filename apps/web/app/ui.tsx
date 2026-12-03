@@ -44,7 +44,7 @@ export function MarketMark({ m }: { m: Market }) {
 /** Цена в выбранной валюте; вторая валюта — мелкой строкой. */
 export function Price({ p, rate, big = false }: { p: number | null; rate: number; big?: boolean }) {
   const { settings } = useStore();
-  if (!p) return <div className={big ? "price-big" : "price"}><span className="unit">цена не указана</span></div>;
+  if (!p) return <div className={big ? "price-big" : "price"}><span className="unit">цена не указана</span>{!big && <span className="alt">{"\u00a0"}</span>}</div>;
   const uzs = settings.cur === "uzs" && rate;
   return (
     <div className={big ? "price-big" : "price"}>
@@ -56,7 +56,7 @@ export function Price({ p, rate, big = false }: { p: number | null; rate: number
 }
 
 /** Сердце: в избранное и обратно, с короткой отдачей. */
-export function FavButton({ c, className = "fav", size = 2.4 }: { c: Car; className?: string; size?: number }) {
+export function FavButton({ c, className = "fav" }: { c: Car; className?: string }) {
   const { fav } = useStore();
   const on = fav.some((f) => f.id === c.id);
   const [pop, setPop] = useState(false);
@@ -64,7 +64,7 @@ export function FavButton({ c, className = "fav", size = 2.4 }: { c: Car; classN
     <button type="button" className={`${className} ${on ? "on" : ""} ${pop ? "pop-in" : ""}`} aria-pressed={on}
       aria-label={on ? "Убрать из избранного" : "В избранное"} title={on ? "Убрать из избранного" : "В избранное"}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); const now = store.toggleFav(c); setPop(true); setTimeout(() => setPop(false), 420); toast(now ? "Добавлено в избранное" : "Убрано из избранного"); }}>
-      <Glyph name="heart" size={size} gap={size * 0.6} />
+      <Glyph name="heart" s="sm" />
     </button>
   );
 }
@@ -72,7 +72,7 @@ export function FavButton({ c, className = "fav", size = 2.4 }: { c: Car; classN
 /** Ярлыки из текста объявления — самое полезное для выбора, не больше трёх. */
 export function carTags(c: Car): string[] {
   const t: string[] = [];
-  if (c.pz) t.push("без окраса");
+  if (c.pz) t.push("чистая краска");
   if (c.ps) t.push(`${c.ps} позиция`);
   if (c.dr) t.push("полный привод");
   if (c.tg) t.push("торг");
@@ -82,7 +82,7 @@ export function carTags(c: Car): string[] {
 }
 
 export function specLine(c: Car): string[] {
-  return [fmtKm(c.km), c.tr ? TRANS[c.tr] : null, fuelLabel(c.f, c.gs), c.e ? `${c.e.toFixed(1)} л` : null].filter(Boolean) as string[];
+  return [fmtKm(c.km), c.tr ? TRANS[c.tr] : null, fuelLabel(c.f, c.gs)].filter(Boolean) as string[];
 }
 
 export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market; rate: number; i?: number; seen?: boolean }) {
@@ -101,13 +101,10 @@ export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market
       <div className="body">
         <div className="name"><h3>{carName(c)}</h3>{c.y && <span className="y">{c.y}</span>}</div>
         <Price p={c.p} rate={rate} />
-        {isRs(c) ? <span className="mk rs"><i />рассрочка · первый взнос</span> : <MarketMark m={m} />}
-        <div className="spec">{specLine(c).map((s) => <span key={s}>{s}</span>)}</div>
-        {carTags(c).length > 0 && <div className="tags">{carTags(c).map((t) => <span key={t} className="tag">{t}</span>)}</div>}
-        <div className="meta">
-          <span>{c.ct ?? c.rg ?? "Узбекистан"}</span>
-          <span>{c.n > 1 ? `${c.n} ${plural(c.n, "канал", "канала", "каналов")} · ` : ""}{ago(c.d)}</span>
-        </div>
+        {/* все строки карточки — по одной линии и всегда на месте: карточки в сетке одной высоты */}
+        <div className="status">{isRs(c) ? <span className="mk rs"><i />рассрочка · первый взнос</span> : <MarketMark m={m} />}</div>
+        <div className="spec">{specLine(c).join(" · ") || "\u00a0"}</div>
+        <div className="meta"><span>{c.ct ?? c.rg ?? "Узбекистан"}</span><span>{ago(c.d)}</span></div>
       </div>
     </Link>
   );

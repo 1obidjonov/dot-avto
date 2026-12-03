@@ -46,7 +46,7 @@ function Combo({ value, placeholder, options, onPick, label }: {
           }} />
       ) : (
         <button type="button" className="val" onClick={() => setOpen(true)} aria-haspopup="listbox" aria-label={`${label}: ${value || placeholder}`}>
-          <span className={value ? "" : "ph-t"}>{value || placeholder}</span><Glyph name="down" size={2.4} gap={1.2} />
+          <span className={value ? "" : "ph-t"}>{value || placeholder}</span><Glyph name="down" s="sm" />
         </button>
       )}
       {open && (
@@ -68,7 +68,7 @@ function Switch({ on, label, count, onToggle, glyph }: { on: boolean; label: str
   return (
     <button type="button" role="switch" aria-checked={on} className="sw" onClick={onToggle} disabled={!on && count === 0}
       style={!on && count === 0 ? { opacity: 0.4 } : undefined}>
-      <span className="t">{glyph && <Glyph name={glyph} size={2.6} gap={1.3} />}{label}</span>
+      <span className="t">{glyph && <Glyph name={glyph} s="sm" />}{label}</span>
       {count != null && <span className="c">{fmt(count)}</span>}
       <span className="tg" aria-hidden />
     </button>
@@ -213,7 +213,7 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
       <div className="fg">
         <span className="lbl">Состояние и сделка</span>
         <Switch on={f.low} label="Ниже рынка" count={flags.low} onToggle={() => tog("low")} glyph="percent" />
-        <Switch on={f.pz} label="Без окраса" count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
+        <Switch on={f.pz} label="Чистая краска" count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
         <Switch on={f.tg} label="Торг уместен" count={flags.tg} onToggle={() => tog("tg")} />
         <Switch on={f.kr} label="Возможен кредит" count={flags.kr} onToggle={() => tog("kr")} />
         <Switch on={f.rs} label="Только рассрочка" count={flags.rs} onToggle={() => tog("rs")} />

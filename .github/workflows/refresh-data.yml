@@ -57,4 +57,5 @@ jobs:
           git config user.name "dot.avto bot"
           git config user.email "noreply@anthropic.com"
           git add apps/web/full.json apps/web/public/data/listings.json apps/web/public/data/search.json
-          git diff --cached --quiet || { git commit -qm "data: обновление объявлений" && git pull -q --rebase origin main && git push; }
+          # пока шёл сбор, в main могли попасть данные прошлого запуска — при конфликте берём свежие (наши)
+          git diff --cached --quiet || { git commit -qm "data: обновление объявлений" && for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push && break; sleep 5; done; }

@@ -119,6 +119,16 @@ def test_dedup_rules():
     assert [1, 2] in groups and [3, 4] in groups and [5] in groups and [6] in groups and [7] in groups
 
 
+def test_dealer_phone_not_glued():
+    """Салон с одним номером: новые Gentra 2023 по разной цене и разные пробеги — разные машины."""
+    from dotavto.dedup import L, cluster
+    base = dict(make=1, model=2, other=False, year=2023, region="Ташкент", phone="dealer")
+    items = [L(1, price=15500, km=0, **base), L(2, price=15700, km=0, **base), L(3, price=16000, km=0, **base),
+             L(4, price=11200, km=40000, **base), L(5, price=11900, km=75000, **base), L(6, price=11300, km=40500, **base)]
+    groups = sorted(sorted(items[i].id for i in g) for g in cluster(items)[0])
+    assert groups == [[1], [2], [3], [4, 6], [5]]
+
+
 def test_not_car_ads_rejected():
     ad = ("#Xushxabar AKSIYA BOSHLANDI! 3-4-5-DEKABR da idea'da Katta 262 litrli Konnen sovutgich, Samsung Galaxy A18, "
           "50 dyuym Smart TV, Konditsionerlar oyiga 99 000 so'mdan!")

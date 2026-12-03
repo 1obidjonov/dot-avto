@@ -1,0 +1,28 @@
+# Раз в неделю ищет живые каналы и группы с объявлениями через аккаунт Telegram
+# и дописывает подходящие в workers/channels.txt и workers/groups.txt. Отчёт: docs/sources/discovered.json.
+name: discover
+on:
+  schedule: [{ cron: "41 2 * * 1" }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: dotavto-telegram
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    env:
+      TG_API_ID: ${{ secrets.TG_API_ID }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH }}
+      TG_SESSION: ${{ secrets.TG_SESSION }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: discover
+        working-directory: workers
+        run: uv run python -m dotavto.cli discover
+      - name: commit
+        run: |
+          git config user.name "dot.avto bot"
+          git config user.email "noreply@anthropic.com"
+          git add workers/channels.txt workers/groups.txt docs/sources/discovered.json
+          git diff --cached --quiet || { git commit -qm "sources: новые каналы и группы" && git pull -q --rebase origin main && git push; }

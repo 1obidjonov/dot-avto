@@ -6,7 +6,7 @@ on:
   schedule: [{ cron: "17 */3 * * *" }]
   workflow_dispatch:
 permissions: { contents: write }
-concurrency: refresh-data
+concurrency: dotavto-telegram  # одна сессия Telegram — не запускать параллельно с discover
 
 jobs:
   refresh:
@@ -20,6 +20,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:pg@localhost:5432/dotavto
       PHONE_HMAC_KEY: ${{ secrets.PHONE_HMAC_KEY }}
+      TG_API_ID: ${{ secrets.TG_API_ID }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH }}
+      TG_SESSION: ${{ secrets.TG_SESSION }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -35,6 +38,11 @@ jobs:
           uv run python -m dotavto.cli migrate
           # без сохранённой БД (первый запуск) — копаем глубже
           uv run python -m dotavto.cli tg "$(cat channels.txt)" --pages ${{ steps.db.outputs.cache-matched-key != '' && 15 || 40 }}
+          if [ -n "$TG_SESSION" ]; then
+            # группы — только через аккаунт; затем удалённые посты -> архив
+            [ -n "$(tr -d ',[:space:]' < groups.txt)" ] && uv run python -m dotavto.cli tgapi "$(cat groups.txt)"
+            uv run python -m dotavto.cli tgcheck || echo "tgcheck не удался — продолжаем"
+          fi
           uv run python -m dotavto.cli export --out ../apps/web
       - name: dump db
         run: mkdir -p state && docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc dotavto > state/db.dump && ls -lh state

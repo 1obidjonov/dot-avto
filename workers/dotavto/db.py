@@ -66,13 +66,15 @@ def _sold_event(conn, lid: int, price, reason: str | None):
                  (lid, Jsonb({"price": float(price) if price is not None else None, "reason": reason})))
 
 
-def mark_sold(conn, src_id: int, external_id: str, reason: str) -> bool:
-    """Пометить объявление проданным (архив). -> True, если было активным."""
-    row = conn.execute("UPDATE listings SET status='sold', removed_at=COALESCE(removed_at, now()) "
+def mark_sold(conn, src_id: int, external_id: str, reason: str, status: str = "sold") -> bool:
+    """Пометить объявление проданным (архив) или просто скрытым (removed). -> True, если было активным."""
+    row = conn.execute("UPDATE listings SET status=%s, removed_at=COALESCE(removed_at, now()) "
                        "WHERE source_id=%s AND external_id=%s AND status='active' RETURNING id, price_amount",
-                       (src_id, external_id)).fetchone()
-    if row:
+                       (status, src_id, external_id)).fetchone()
+    if row and status == "sold":
         _sold_event(conn, row[0], row[1], reason)
+    elif row:
+        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb({"removed_reason": reason}), row[0]))
     return bool(row)
 
 

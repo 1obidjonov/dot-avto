@@ -15,56 +15,136 @@ from dotavto import db, fx
 from dotavto.sources import telegram as tg
 
 
+def _ingest(conn, sid: int, name: str, batches, usd_rate, strict: bool = False):
+    """Общий цикл для веб-сбора и сбора через аккаунт. batches — итератор списков постов (от новых к старым).
+    strict: в группах много болтовни — берём только объявления с маркой и ценой."""
+    run = conn.execute("INSERT INTO ingest_runs (source_id) VALUES (%s) RETURNING id", (sid,)).fetchone()[0]
+    c, fill, fetched = Counter(), Counter(), 0
+    marks, no_contact = {}, []  # проданные: ответы «сотилди»; объявления без контакта
+    for posts in batches:
+        fetched += len(posts)
+        for p in posts:
+            if (t := tg.sold_target(p)) is not None:
+                marks[t] = "reply"
+                continue
+            try:
+                d = tg.extract(p)
+                if d and strict and not (d.get("make") and d.get("price_amount")):
+                    d = None
+                res = db.upsert_listing(conn, sid, d, usd_rate) if d else None
+            except Exception as e:  # noqa: BLE001 — один кривой пост не валит прогон
+                c["errors"] += 1
+                print(f"  {name}/{p.id}: {type(e).__name__}: {e}")
+                continue
+            if d is None:
+                c["skipped"] += 1
+                continue
+            c[res] += 1
+            c["contact"] += not d["no_contact"]
+            if d["no_contact"]:
+                no_contact.append(d["external_id"])
+            for k in ("model", "price_amount", "year", "mileage_km", "region"):
+                fill[k] += d.get(k) is not None
+    n = max(1, c["created"] + c["updated"] + c["same"])
+    # канал, где почти у всех есть номер: объявление без номера — номер закрыли после продажи
+    # Если номер был и пропал — это ловит upsert (phone_removed). Без номера с первой встречи — не объявление
+    # (новость, реклама) или продано до нас: скрываем, но в «продано» не считаем.
+    c["sold"] = sum(db.mark_sold(conn, sid, str(ext), why) for ext, why in marks.items())
+    if c["contact"] / n >= 0.9:
+        c["hidden"] = sum(db.mark_sold(conn, sid, str(x), "no_contact", "removed") for x in no_contact)
+    conn.execute(
+        "UPDATE ingest_runs SET finished_at=now(), fetched=%s, created=%s, updated=%s, skipped=%s, errors=%s, fill_rates=%s WHERE id=%s",
+        (fetched, c["created"], c["updated"], c["skipped"], c["errors"], Jsonb({k: round(v / n, 2) for k, v in fill.items()}), run))
+    conn.commit()
+    print(f"{name}: постов {fetched}, новых {c['created']}, обновлено {c['updated']}, пропущено {c['skipped']}, продано {c['sold']}, скрыто {c['hidden']}")
+
+
 def cmd_tg(conn, channels: list[str], pages: int):
+    """Публичные каналы через веб-превью t.me/s (без аккаунта, с фото)."""
     usd_rate = fx.usd_rate(conn)
     with tg.client() as http:
         for ch in channels:
             sid = db.source_id(conn, f"tg:{ch.lower()}", "telegram", ch)
-            run = conn.execute("INSERT INTO ingest_runs (source_id) VALUES (%s) RETURNING id", (sid,)).fetchone()[0]
-            c, fill, fetched, before = Counter(), Counter(), 0, None
-            marks, no_contact = {}, []  # проданные: ответы «сотилди»; объявления без контакта
-            for _ in range(pages):
-                try:
-                    posts = tg.parse_page(tg.fetch_page(http, ch, before), ch)
-                except Exception as e:  # noqa: BLE001 — ошибку пишем в прогон, идём дальше
-                    c["errors"] += 1
-                    print(f"  {ch}: {e}")
-                    break
-                if not posts:
-                    break
-                fetched += len(posts)
-                for p in posts:
-                    if (t := tg.sold_target(p)) is not None:
-                        marks[t] = "reply"
-                        continue
+
+            def pages_of(ch=ch):
+                before = None
+                for _ in range(pages):
                     try:
-                        d = tg.extract(p)
-                        res = db.upsert_listing(conn, sid, d, usd_rate) if d else None
-                    except Exception as e:  # noqa: BLE001 — один кривой пост не валит прогон
-                        c["errors"] += 1
-                        print(f"  {ch}/{p.id}: {type(e).__name__}: {e}")
-                        continue
-                    if d is None:
-                        c["skipped"] += 1
-                        continue
-                    c[res] += 1
-                    c["contact"] += not d["no_contact"]
-                    if d["no_contact"]:
-                        no_contact.append(d["external_id"])
-                    for k in ("model", "price_amount", "year", "mileage_km", "region"):
-                        fill[k] += d.get(k) is not None
-                before = min(p.id for p in posts)
-                time.sleep(1.0)  # вежливо
-            n = max(1, c["created"] + c["updated"] + c["same"])
-            # канал, где почти у всех есть номер: объявление без номера — номер закрыли после продажи
-            if c["contact"] / n >= 0.9:
-                marks.update({int(x): "no_contact" for x in no_contact})
-            c["sold"] = sum(db.mark_sold(conn, sid, str(ext), why) for ext, why in marks.items())
-            conn.execute(
-                "UPDATE ingest_runs SET finished_at=now(), fetched=%s, created=%s, updated=%s, skipped=%s, errors=%s, fill_rates=%s WHERE id=%s",
-                (fetched, c["created"], c["updated"], c["skipped"], c["errors"],
-                 Jsonb({k: round(v / n, 2) for k, v in fill.items()}), run))
-            print(f"{ch}: постов {fetched}, новых {c['created']}, обновлено {c['updated']}, пропущено {c['skipped']}, продано {c['sold']}")
+                        posts = tg.parse_page(tg.fetch_page(http, ch, before), ch)
+                    except Exception as e:  # noqa: BLE001 — сеть: идём к следующему каналу
+                        print(f"  {ch}: {e}")
+                        return
+                    if not posts:
+                        return
+                    yield posts
+                    before = min(p.id for p in posts)
+                    time.sleep(1.0)  # вежливо
+            _ingest(conn, sid, ch, pages_of(), usd_rate)
+
+
+def cmd_tgapi(conn, groups: list[str], days: int):
+    """Публичные группы через аккаунт: у групп нет веб-превью."""
+    from dotavto.sources import tg_api
+    usd_rate = fx.usd_rate(conn)
+    c = tg_api.client()
+    for g in groups:
+        try:
+            posts, _ = tg_api.messages(c, g, days)
+        except Exception as e:  # noqa: BLE001 — группа закрылась/переименована
+            print(f"  {g}: {type(e).__name__}: {e}")
+            continue
+        _ingest(conn, db.source_id(conn, f"tg:{g.lower()}", "telegram", g), g, [posts], usd_rate, strict=True)
+        time.sleep(2)
+    c.disconnect()
+
+
+def cmd_tgcheck(conn, days: int = 90):
+    """Удалённые посты: активные объявления последних `days` дней, которых больше нет в канале, — в архив (продано)."""
+    from dotavto.sources import tg_api
+    c = tg_api.client()
+    rows = conn.execute("""SELECT s.id, s.title, array_agg(l.external_id::bigint) FROM listings l JOIN sources s ON s.id = l.source_id
+                           WHERE s.kind = 'telegram' AND l.status = 'active' AND l.published_at > now() - make_interval(days => %s)
+                           GROUP BY 1, 2""", (days,)).fetchall()
+    total = 0
+    for sid, name, ids in rows:
+        try:
+            alive = tg_api.existing(c, name, ids)
+        except Exception as e:  # noqa: BLE001
+            print(f"  {name}: {type(e).__name__}: {e}")
+            continue
+        gone = [i for i in ids if i not in alive]
+        if len(gone) > 0.8 * len(ids) and len(ids) > 10:
+            print(f"  {name}: пропало {len(gone)} из {len(ids)} — похоже на сбой, пропускаю")
+            continue
+        n = sum(db.mark_sold(conn, sid, str(i), "deleted") for i in gone)
+        total += n
+        conn.commit()
+        print(f"{name}: удалено {n} из {len(ids)}")
+        time.sleep(1)
+    print("удалённых (в архив):", total)
+    c.disconnect()
+
+
+def cmd_discover(conn, out_dir: str):
+    """Поиск живых каналов и групп. Пишет docs/sources/discovered.json и дополняет channels.txt / groups.txt."""
+    import json
+    from pathlib import Path
+    from dotavto.sources import tg_api
+    root = Path(out_dir)
+    read = lambda f: [x for x in (root / f).read_text().strip().split(",") if x] if (root / f).exists() else []  # noqa: E731
+    channels, groups = read("channels.txt"), read("groups.txt")
+    c = tg_api.client()
+    res = tg_api.discover(c, channels + groups)
+    c.disconnect()
+    (root / "../docs/sources/discovered.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
+    have = {x.lower() for x in channels + groups}
+    for s in filter(tg_api.good, res):
+        if s["username"].lower() not in have:
+            (groups if s["group"] else channels).append(s["username"])
+            print(f"+ {'группа' if s['group'] else 'канал'} {s['username']}: {s['title']} · {s['members']} · {s['sale_share']:.0%} объявлений")
+    (root / "channels.txt").write_text(",".join(channels) + "\n")
+    (root / "groups.txt").write_text(",".join(groups) + "\n")
+    print(f"каналов {len(channels)}, групп {len(groups)}; подходящих {sum(map(tg_api.good, res))} из {len(res)}")
 
 
 def cmd_export(conn, out: str):
@@ -149,14 +229,26 @@ def main():
     p.add_argument("--pages", type=int, default=5)
     sub.add_parser("stats")
     sub.add_parser("reparse")
+    p = sub.add_parser("tgapi")
+    p.add_argument("groups")
+    p.add_argument("--days", type=int, default=90)
+    sub.add_parser("tgcheck")
+    p = sub.add_parser("discover")
+    p.add_argument("--dir", default=".")
     p = sub.add_parser("export")
     p.add_argument("--out", default="../apps/web")
     a = ap.parse_args()
-    conn = db.connect()
+    conn = None if a.cmd == "discover" else db.connect()
     if a.cmd == "migrate":
         print("применено:", db.migrate(conn) or "ничего нового")
     elif a.cmd == "tg":
         cmd_tg(conn, a.channels.split(","), a.pages)
+    elif a.cmd == "tgapi":
+        cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
+    elif a.cmd == "tgcheck":
+        cmd_tgcheck(conn)
+    elif a.cmd == "discover":
+        cmd_discover(conn, a.dir)
     elif a.cmd == "reparse":
         cmd_reparse(conn)
     elif a.cmd == "export":

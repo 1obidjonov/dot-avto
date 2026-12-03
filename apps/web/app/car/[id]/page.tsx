@@ -120,7 +120,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
         <div className="c-body">
           {tiles.length > 0 && (
             <section aria-label="Характеристики">
-              <div className="sec-h"><span className="h2">Характеристики</span><span className="lbl">из текста объявления</span></div>
+              <div className="sec-h"><span className="h2">Характеристики</span></div>
               <div className="specs">
                 {tiles.map((t, i) => (
                   <div key={t.k} className="spec-t" style={{ ["--i" as string]: i }}>

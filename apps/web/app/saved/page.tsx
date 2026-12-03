@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ago, fmt, fmtKm } from "@/lib/data";
+import { fmt, fmtKm } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { type Snap, store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
@@ -16,7 +16,7 @@ function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number |
         <b>{s.t}</b>
         <span className="mono">{live?.p ? `${fmt(live.p)} $` : s.p ? `${fmt(s.p)} $` : "цена не указана"}
           {delta !== 0 && <span className={`delta ${delta < 0 ? "down" : ""}`}> {delta < 0 ? "−" : "+"}{fmt(Math.abs(delta))} $</span>}</span>
-        <span className="xs dim">{gone ? "Продана или снята с продажи" : [fmtKm(s.km), s.rg, `сохранено ${ago(new Date(s.at).toISOString())}`].filter(Boolean).join(" · ")}</span>
+        <span className="xs dim">{gone ? "Продана или снята с продажи" : [fmtKm(s.km), s.rg].filter(Boolean).join(" · ")}</span>
       </div>
     </>
   );
@@ -52,7 +52,7 @@ export default function Saved() {
           <Glyph name={tab === "fav" ? "heart" : "clock"} size={6} gap={3.5} />
           <p className="title" style={{ margin: 0 }}>{tab === "fav" ? "Пока ничего не сохранено" : "Вы ещё не смотрели машины"}</p>
           <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>{tab === "fav" ? "Нажмите на сердце на карточке машины — она появится здесь. Покажем, если цена снизится или машину продадут." : "Открытые машины появятся здесь, чтобы к ним было легко вернуться."}</p>
-          <Link href="/" className="btn">Смотреть машины</Link>
+          <Link href="/cars/" className="btn">Смотреть машины</Link>
         </div>
       ) : (
         <div className="stack">

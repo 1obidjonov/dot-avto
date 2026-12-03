@@ -34,7 +34,7 @@ export default function Searches() {
           <Glyph name="bell" size={6} gap={3.5} />
           <p className="title" style={{ margin: 0 }}>Сохранённых поисков пока нет</p>
           <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>Найдите машину в ленте — например, «кобальт 2020 автомат до 12к» — и нажмите на колокольчик.</p>
-          <Link href="/" className="btn">Начать поиск</Link>
+          <Link href="/cars/" className="btn">Начать поиск</Link>
         </div>
       ) : (
         <div className="stack">
@@ -48,7 +48,7 @@ export default function Searches() {
                 </div>
                 <div className="tp">
                   {st ? <span className="newn">{st.fresh > 0 && <i />}{st.fresh > 0 ? `${fmt(st.fresh)} ${plural(st.fresh, "новая", "новые", "новых")} · ` : ""}{fmt(st.all)} {plural(st.all, "машина", "машины", "машин")}</span> : <DotLoader />}
-                  <Link className="btn sm" href={`/?${s.q}`} onClick={() => store.seenSearch(s.id)}>Смотреть</Link>
+                  <Link className="btn sm" href={`/cars/?${s.q}`} onClick={() => store.seenSearch(s.id)}>Смотреть</Link>
                 </div>
               </div>);
           })}

@@ -7,7 +7,8 @@ import { Glyph, type GlyphName } from "./dots";
 import { Brand, Toaster } from "./ui";
 
 const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches" }[] = [
-  { href: "/", label: "Машины", g: "feed" },
+  { href: "/", label: "Главная", g: "feed" },
+  { href: "/cars/", label: "Каталог", g: "search5" },
   { href: "/saved/", label: "Избранное", g: "heart5", key: "fav" },
   { href: "/searches/", label: "Поиски", g: "bell5", key: "searches" },
   { href: "/me/", label: "Профиль", g: "user5" },
@@ -39,7 +40,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="wrap">
           <Link href="/" aria-label="dot.avto — на главную"><Brand /></Link>
           <nav className="nav" aria-label="Разделы">
-            {TABS.slice(0, 3).map((t) => (
+            {TABS.slice(1, 4).map((t) => (
               <Link key={t.href} href={t.href} className={isOn(t.href) ? "on" : ""} aria-current={isOn(t.href) ? "page" : undefined}>
                 {t.label}{count(t.key) > 0 && <span className="cnt">{count(t.key)}</span>}
               </Link>))}

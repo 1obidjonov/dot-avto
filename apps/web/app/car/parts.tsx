@@ -11,7 +11,7 @@ export function Back() {
   const [fromFeed, setFromFeed] = useState(false);
   useEffect(() => { setFromFeed(!!document.referrer && new URL(document.referrer).origin === location.origin || history.length > 1); }, []);
   return (
-    <Link href="/" className="link" onClick={(e) => { if (fromFeed && history.length > 1) { e.preventDefault(); history.back(); } }}>
+    <Link href="/cars/" className="link" onClick={(e) => { if (fromFeed && history.length > 1) { e.preventDefault(); history.back(); } }}>
       <Glyph name="left" size={2.4} gap={1.2} /> К поиску
     </Link>
   );

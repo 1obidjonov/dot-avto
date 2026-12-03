@@ -436,7 +436,7 @@ button.hcol { cursor: pointer; }
   .hero-art { display: block; }
   .qs { grid-column: 1 / -1; }
   .feed { grid-template-columns: 296px minmax(0, 1fr); gap: 32px; align-items: start; }
-  .side { display: block; position: sticky; top: calc(var(--top) + 8px); max-height: calc(100dvh - var(--top) - 16px); overflow: auto; padding-right: 8px; scrollbar-width: thin; }
+  .side { display: block; position: sticky; top: calc(var(--top) + 8px); max-height: calc(100dvh - var(--top) - 16px); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; min-width: 0; padding-right: 8px; scrollbar-width: thin; }
   .res-top { margin: 0; padding: 12px 0; }
   .res-top .only-m { display: none; }
   .gal .nav-b { display: inline-grid; }
@@ -476,3 +476,19 @@ button.hcol { cursor: pointer; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .hero-car .hn { opacity: 0; }
 }
+
+/* ── каталог и главная ────────────────────────────── */
+.cat-head { display: grid; gap: 20px; padding: 28px 0 0; }
+.cat-head .display { font-size: clamp(32px, 5vw, 48px); }
+.pick { padding-top: 20px; }
+.pick .sec-h .link { display: inline-flex; align-items: center; gap: 8px; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 72%); gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 0 16px; }
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { scroll-snap-align: start; min-width: 0; }
+.models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.model { display: grid; gap: 6px; padding: 16px 18px; border-radius: var(--radius-panel); background: var(--card); transition: background 0.2s, transform 0.15s; }
+.model b { font: 500 20px/1.1 var(--font-sans); letter-spacing: -0.02em; }
+.model:hover { background: var(--line); }
+.model:active { transform: scale(0.98); }
+@media (min-width: 640px) { .rail { grid-auto-columns: minmax(260px, 40%); } .models { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .rail { grid-auto-columns: calc((100% - 48px) / 4); margin: 0; padding: 0 0 4px; } .models { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

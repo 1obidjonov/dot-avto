@@ -4,7 +4,8 @@
 
 export type Dict = { models: [string, string, string][]; makes: [string, string][]; regions: [string, string, string | null][]; usd: number };
 export type SearchFilters = Partial<{ mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string;
-  kmTo: string; rg: string; f: string; tr: string; age: string; low: boolean }>;
+  kmTo: string; rg: string; f: string; tr: string; age: string; low: boolean;
+  ps: string; cl: string; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean }>;
 export type Chip = { label: string; tokens: number[] };
 export type Parsed = { filters: SearchFilters; chips: Chip[]; rest: string[] };
 
@@ -65,8 +66,21 @@ const WORDS: [RegExp, (p: SearchFilters) => void, string][] = [
   [/^(gibrid\w*|hybrid\w*)$/, (p) => (p.f = "hybrid"), "гибрид"],
   [/^(deshev\w*|arzon\w*|vigodn\w*|nije|skidk\w*)$/, (p) => (p.low = true), "ниже рынка"],
   [/^(segodnya|bugun\w*|svej\w*|yangi|novie|novoe)$/, (p) => (p.age = "1"), "за сутки"],
+  [/^(toza|tozza|kraskasiz|neokrash\w*|bezokras\w*|chistaya|chistiy)$/, (p) => (p.pz = true), "без окраса"],
+  [/^(kredit\w*|rassrochk\w*|nasiya\w*|muddatli)$/, (p) => (p.kr = true), "кредит"],
+  [/^(obmen\w*|almash\w*|barter)$/, (p) => (p.ob = true), "обмен"],
+  [/^(torg\w*|kelish\w*)$/, (p) => (p.tg = true), "торг"],
+  [/^(4x4|4wd|awd|polniy|polnyy|polnoprivod\w*|4matic|xdrive|quattro)$/, (p) => (p.dr = true), "полный привод"],
+  [/^(oq|oppoq|beliy|belaya|beloy|belogo|white)$/, (p) => (p.cl = "белый"), "белый"],
+  [/^(qora|cherniy|chernaya|chernogo|black)$/, (p) => (p.cl = "чёрный"), "чёрный"],
+  [/^(mokriy|mokrogo|asfalt)$/, (p) => (p.cl = "мокрый асфальт"), "мокрый асфальт"],
+  [/^(kulrang|seriy|seraya|serogo|grey|gray)$/, (p) => (p.cl = "серый"), "серый"],
+  [/^(kumush\w*|serebr\w*|silver)$/, (p) => (p.cl = "серебристый"), "серебристый"],
+  [/^(qizil|krasniy|krasnaya|red)$/, (p) => (p.cl = "красный"), "красный"],
+  [/^(kok|siniy|sinyaya|blue)$/, (p) => (p.cl = "синий"), "синий"],
 ];
-const NOISE = /^(i|va|bilan|s|na|v|v|ili|mashina|moshina|avto|avtomobil|kupit|prodaja|sotiladi|sotilad\w*|prodam|kerak|nado|xochu|ishu|ищу|god|goda|yil|yili|yilgi)$/;
+const POS = /^(poz\w*|pozits\w*|pozis\w*|pozitsiya|pozitsiy\w*)$/;
+const NOISE = /^(i|va|bez|kraska|kraskasi|okras\w*|tsvet\w*|rang\w*|bilan|s|na|v|v|ili|mashina|moshina|avto|avtomobil|kupit|prodaja|sotiladi|sotilad\w*|prodam|kerak|nado|xochu|ishu|ищу|god|goda|yil|yili|yilgi)$/;
 const FROM = /^(ot|s|dan|posle|from|min|>)$/;
 const TO = /^(do|gacha|deshevle|max|ne|dorozhe|<|под|pod)$/;
 const KM = /^(km|kilometr\w*|probeg\w*|probeg|yurgan\w*|yurgani|probegom)$/;  // слово перед числом
@@ -148,6 +162,15 @@ export function parseQuery(q: string, dict: Dict | null): Parsed {
   } else {
     for (const t of toks) for (const [re, set, label] of WORDS) if (re.test(t.n)) { set(filters); add(label, [t]); break; }
   }
+
+  // позиция: «4 позиция», «pozitsiya 3», «4poz»
+  for (let k = 0; k < toks.length; k++) {
+    const t = toks[k];
+    if (t.used || !/^[1-5]$/.test(t.n)) continue;
+    const nb = [toks[k + 1], toks[k - 1]].find((x) => x && !x.used && POS.test(x.n));
+    if (nb) { filters.ps = t.n; add(`${t.n} позиция`, [t, nb]); }
+  }
+  for (const t of toks) if (!t.used && POS.test(t.n)) t.used = true;
 
   // 2) числа с контекстом: «от/до», единицы, ключевые слова
   const usd = dict?.usd ?? 12100;

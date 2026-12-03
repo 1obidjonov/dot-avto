@@ -1,0 +1,253 @@
+"""Подробности машины из текста объявления: цвет, позиция, краска, газ, привод, опции, условия сделки
+и «слова продавца» — строки, которые не разобраны в поля и не являются шаблоном канала.
+
+Работает построчно по нормализованному тексту (кириллица -> латиница), поэтому одинаково понимает
+«ранги қора», «Rangi: Qora» и «цвет чёрный».
+"""
+import re
+
+from dotavto.text import norm
+
+# цвет: ключ нормализованного слова -> подпись
+COLORS = [
+    (r"oq|ok|ak|bel\w*|white|sut\w*|oppoq", "белый"),
+    (r"qora|kora|chern\w*|black|qop qora", "чёрный"),
+    (r"mokr\w*|mork\w*|asfalt", "мокрый асфальт"),
+    (r"qaymoq\w*|kaymok\w*|krem\w*", "кремовый"),
+    (r"jemchu\w*|perlamut\w*|marvarid\w*", "жемчужный"),
+    (r"moloch\w*|maloch\w*", "молочный"),
+    (r"stal\w*", "стальной"),
+    (r"choko\w*|shoko\w*", "шоколадный"),
+    (r"dark ?moon\w*|tyomno ?sin\w*|temno ?sin\w*", "тёмно-синий"),
+    (r"delfin\w*|dolphin", "дельфин"),
+    (r"kumush\w*|serebr\w*|silver|metallik", "серебристый"),
+    (r"kulrang\w*|ser\w*|temnoser\w*|grey|gray|kul rang", "серый"),
+    (r"kok|kuk|sin\w*|blue|havorang\w*|goluboy|moviy", "синий"),
+    (r"qizil|kizil|krasn\w*|red|olcha\w*|vishn\w*|bordo\w*", "красный"),
+    (r"jigar\w*|korich\w*|brown|shokolad\w*|kofe\w*", "коричневый"),
+    (r"yashil|zelen\w*|green|xaki", "зелёный"),
+    (r"sariq|jelt\w*|yellow|oltin\w*|zolot\w*|bej\w*|bejev\w*|beige|qum\w*", "бежевый"),
+    (r"tilla\w*", "золотистый"),
+]
+_COLOR_RE = [(re.compile(rf"^(?:{p})\b"), name) for p, name in COLORS]
+
+# опции: шаблон по нормализованному тексту -> подпись
+OPTIONS = [
+    (r"konditsion\w*|kondits\w*|kondi\b|konder\w*", "Кондиционер"),
+    (r"klimat\w*", "Климат-контроль"),
+    (r"panoram\w*", "Панорама"),
+    (r"lyuk\w*|luk\b", "Люк"),
+    (r"\babs\b", "ABS"),
+    (r"\besp\b", "ESP"),
+    (r"kamera\w*|kameri", "Камера"),
+    (r"datchik\w*|parktron\w*|parkovk\w*", "Парктроники"),
+    (r"tonir\w*|tanir\w*", "Тонировка"),
+    (r"\bled\b|lad fara", "LED-фары"),
+    (r"ksenon\w*|xenon", "Ксенон"),
+    (r"magnit\w*|multimed\w*|monitor\w*|android\w*|planshet\w*|ekran\w*", "Мультимедиа"),
+    (r"koj\w* salon|kojan\w*|charm\w* salon|teri salon", "Кожаный салон"),
+    (r"podogrev\w*|isitgich\w*|obogrev\w*", "Подогрев"),
+    (r"signaliz\w*|signalizats\w*", "Сигнализация"),
+    (r"kruiz\w*|kruz kontrol\w*", "Круиз-контроль"),
+    (r"start stop|knopk\w* start|knopka|start knop\w*|bez klyuch\w*|keyless", "Запуск с кнопки"),
+    (r"lit\w* disk\w*|litoy\w*|lityo\w*|kovan\w* disk\w*|\bdisk\w*", "Литые диски"),
+    (r"shumk\w*|shumoizol\w*", "Шумоизоляция"),
+    (r"podushk\w*|airbag\w*|xavfsizlik yostiq\w*", "Подушки безопасности"),
+    (r"elektro oyna|stekloped\w*|steklopod\w*|avto oyna", "Электростёкла"),
+    (r"avtozapusk\w*|avto zapusk\w*", "Автозапуск"),
+    (r"servo\w*|gur\b|gidrousil\w*|elektrousil\w*", "Усилитель руля"),
+]
+_OPT_RE = [(re.compile(p), name) for p, name in OPTIONS]
+
+LABEL = r"[^\w\n]*"
+_F = {
+    "model": r"(moshina|mashina|avto|avtomobil)\s*(modeli|nomi)|model|модель|марка",
+    "pos": r"pozit\w*|pozis\w*|positsiya|komplekt\w*|позиция|комплектация",
+    "paint": r"kraska\w*|kraskasi|boyoq\w*|bo.?yoq\w*|окрас|краска",
+    "color": r"rangi|rang|ranggi|tsvet|цвет",
+    "year": r"yili|yil|god|года|год|ishlab chiqarilgan",
+    "km": r"probeg\w*|yurgan\w*|пробег|probek",
+    "price": r"narxi|narx|tsena|цена|price|нархи",
+    "tel": r"tel\w*|aloqa|связь|контакт\w*|murojaat\w*|nomer",
+    "region": r"manzil|shahar|viloyat|hudud|адрес|город|регион|joylashuv",
+    "cond": r"holati|xolati|holat|xolat|sostoyan\w*",
+    "body": r"kuzov\w*|кузов|tip kuzov\w*",
+    "fuel": r"yoqilg\w*|yokilg\w*|toplivo|топливо|dvigatel\w*|motor\w*|двигатель",
+}
+_FIELD_RE = {k: re.compile(rf"^(?:{v})\b\s*[:\-–]?\s*(.*)$") for k, v in _F.items()}
+
+# строки шаблона канала, ссылки, призывы и предупреждения — не слова продавца
+_PROMO = re.compile(
+    r"(t\.me|telegram\.me|https?|www\.|@\w|kanal|канал|obuna|подпис|guruh|группа|reklama|реклама|admin|адмін|"
+    r"diqqat|диққат|pul tashla|пул ташла|предоплат|javobgar|жавобгар|ulanish|уланиш|qo.?shiling|қўшилинг|"
+    r"savdoga|bizning|наш канал|e.?lon berish|эълон бериш|elon joylash|sotiladi\s*$|сотилади\s*$|"
+    r"murojaat|мурожаат|bog.?lanish|боғланиш|tel\s*:|aloqa|batafsil|батафсил|kuzatib|кузатиб|youtube|video|видео|"
+    r"izlayotgan|излаётган|bozori\s*$|бозори\s*$|ko.?rsatilmagan|instagram|sotmoqchimisiz|сотмоқчимисиз|xarid qilmoqchi|харид қилмоқчи)", re.I)
+_EMOJI = re.compile(
+    "[\U0001F000-\U0001FAFF☀-➿⬀-⯿⌀-⏿️‍⃣←-⇿■-◿"
+    "✀-➿〰〽㊗㊙©®™ℹ↔-↙↩↪⌚⌛⌨"
+    "⏏⏩-⏳⏸-⏺Ⓜ⤴⤵\U000E0020-\U000E007F]+")
+_FUEL_LINE = re.compile(r"^(benzin|бензин|propan|metan|gaz|dizel|elektr\w*|electro|gibrid|hybrid|benzin\s*\+?\s*(propan|metan|gaz))\b")
+_TRANS_LINE = re.compile(r"^(avtomat|aftomat|mexanika|mehanika|variator|robot|akpp|mkpp)\b")
+_REGIONS = re.compile(r"^(toshkent|tashkent|samarqand|samarkand|buxoro|buhara|andijon|andijan|fargona|fergana|namangan|"
+                      r"qashqadaryo|qarshi|surxondaryo|termiz|jizzax|navoiy|sirdaryo|guliston|xorazm|urganch|nukus|"
+                      r"qoraqalpog\w*|chirchiq|chirchik|olmaliq|angren|qoqon|kokand|margilon|bekobod|yangiyol|shahrisabz)\b")
+
+
+def _color(v: str) -> str | None:
+    v = norm(v)
+    for rx, name in _COLOR_RE:
+        if rx.search(v):
+            return name
+    return None
+
+
+def _paint(v: str) -> str | None:
+    """Нормализованное состояние окраса: «без окраса», «окрашено 2 эл.», «есть окрас» или исходная фраза."""
+    n = norm(v)
+    if not n:
+        return None
+    if re.search(r"^(toza|tozza|toz|chist\w*|kraskasiz|bez kras\w*|zavod\w*|ideal|ideal toza|100 toza|bez okras\w*)\b", n) \
+            or re.search(r"\b(toza|tozza|chistaya|kraskasiz|bez okras\w*|bez kras\w*)\b", n) and not re.search(r"\d", n):
+        return "без окраса"
+    if re.search(r"(petn\w*|pyatn\w*|dog\w*|xol\b|xollar)", n):
+        return "есть пятна"
+    if m := re.search(r"(\d{1,2})\s*%", v):
+        return f"окрас {m.group(1)}%"
+    if re.fullmatch(r"(yaxshi|yahshi|xoroshaya|normal\w*|zor|alo)", n):
+        return "хорошая"
+    m = re.search(r"(\d+)\s*(ta\s*)?(element|detal|joy|joyi|elem|eliment|ta joy)", n)
+    if m:
+        return f"окрашено {m.group(1)} эл."
+    if re.search(r"(lokal|pyatn\w*|dog\w*|qism\w*|bor\b|kraskali|okras\w*|chizil\w*|svarka|krasil\w*)", n):
+        return "есть окрас"
+    return v.strip()[:40] or None
+
+
+def _cond(v: str) -> str | None:
+    n = norm(v)
+    if re.search(r"\b(yangi|novaya|noviy|salondan)\b", n):
+        return "как новая"
+    if re.search(r"\b(ideal\w*|alo|zor|otlichn\w*|super|odelno|5\+?)\b", n):
+        return "отличное"
+    if re.search(r"\b(yaxshi|yahshi|xorosh\w*|normal\w*)\b", n):
+        return "хорошее"
+    return None
+
+
+def _body(v: str) -> str | None:
+    n = norm(v)
+    for p, name in ((r"sedan", "седан"), (r"xetch\w*|xechbek|hatch\w*|xetchbek", "хэтчбек"), (r"univers\w*", "универсал"),
+                    (r"kross\w*|suv|vnedor\w*|djip|jip", "кроссовер"), (r"miniv\w*|miniven", "минивэн"), (r"pikap|pickup", "пикап"),
+                    (r"kupe|coupe", "купе"), (r"furgon|van\b", "фургон")):
+        if re.search(p, n):
+            return name
+    return None
+
+
+def _color_free(v: str) -> str | None:
+    """Нераспознанный цвет: только слово(а) без цифр, иначе это код краски или мусор."""
+    w = v.strip(" .,;()")
+    if re.search(r"\d|x{3,}|rasm|foto|фото|расм", w, re.I) or not 3 <= len(w) <= 24 or len(w.split()) > 2:
+        return None
+    return w.lower()
+
+
+def details(text: str, title: str = "") -> dict:
+    """-> {cl, pos, posn, paint, gas, drive, opts, torg, obmen, kredit, owners, cond, note}; пустые ключи отброшены."""
+    text = text or ""
+    out: dict = {}
+    opts: list[str] = []
+    note: list[str] = []
+    tn = norm(title)
+    for raw in text.splitlines():
+        line = _EMOJI.sub(" ", raw).strip(" \t-–—•*·:|>")
+        line = re.sub(r"\s{2,}", " ", line).strip(" .,")
+        if not line:
+            continue
+        n = norm(line)
+        if not n or "●" in raw or _PROMO.search(raw) or _PROMO.search(n):
+            continue
+        field = next(((k, m.group(1)) for k, rx in _FIELD_RE.items() if (m := rx.match(n))), None)
+        if field:
+            k, v = field
+            # значение берём из исходной строки (с регистром), а не из нормализованной
+            orig_v = re.sub(rf"^{LABEL}\S+(\s+(modeli|nomi))?\s*[:\-–]?\s*", "", line, count=1).strip() or v
+            if k == "color" and "cl" not in out:
+                out["cl"] = _color(v) or _color_free(orig_v)
+            elif k == "pos" and "pos" not in out:
+                out["pos"] = orig_v[:60]
+                if (m := re.match(r"(\d)\b", v)) and 1 <= int(m.group(1)) <= 5:
+                    out["posn"] = int(m.group(1))
+            elif k == "paint" and "paint" not in out:
+                out["paint"] = _paint(orig_v)
+            elif k == "cond" and "cond" not in out:
+                out["cond"] = _cond(v) or orig_v[:40]
+            elif k == "body":
+                out["body"] = _body(v)
+            continue
+        words = n.split()
+        if len(words) <= 3 and (c := _color(re.sub(r"\b(rang\w*|tsvet\w*)\b", "", n).strip())):
+            out.setdefault("cl", c)  # строка из одного цвета: «белый цвет», «мокрый асфальт»
+            continue
+        if len(words) <= 4 and re.search(r"\b(petn\w*|pyatn\w*)\b", n):
+            out.setdefault("paint", "есть пятна")
+            continue
+        if len(words) <= 5 and re.search(r"\b(holati|xolati|holat)\b", n) and _cond(n):
+            out.setdefault("cond", _cond(n))
+            continue
+        if len(words) <= 4 and re.search(r"\b(gen|general\w*|ген\w*)\b", n) and re.search(r"\b(beril\w*|bor|beraman|beramiz|chiqadi|chiqaraman)\b", n):
+            out["gen"] = 1
+            continue
+        if tn and (n in tn or tn in n) and len(n.split()) <= 6:
+            continue  # заголовок: «Kia Sportage 2023»
+        if line.startswith("#") and len(line.split()) <= 4:
+            continue  # хэштег-заголовок вида «#Gentra сотилади»
+        if _FUEL_LINE.match(n) or _TRANS_LINE.match(n) or _REGIONS.match(n) and len(n.split()) <= 3:
+            continue
+        if "$" in line and len(words) <= 5 or re.fullmatch(r"(navarot\w*|navorot\w*|navrot\w*|opts\w*|optsii)", n) \
+                or re.match(r"^(sedan|xetchbek|krossover|universal)\b", n) and len(words) <= 3:
+            continue
+        if re.fullmatch(r"[\d\s.,$y]+(km|км|yil|god)?", n):
+            continue
+        note.append(line)
+
+    t = norm(text)
+    if "cl" not in out or not out["cl"]:
+        if m := re.search(r"\b(rangi|rang|tsvet)\s+(\w+(?: \w+)?)", t):
+            out["cl"] = _color(m.group(2))
+    if "posn" not in out and (m := re.search(r"\b(\d)\s*(?:chi\s*)?(?:-?\s*)?(?:pozitsiya|pozitsiy\w*|pozisiya|pozitsya|poz\b|позиция)", t)):
+        out["posn"] = int(m.group(1)) if 1 <= int(m.group(1)) <= 5 else None
+    if "posn" not in out and (m := re.search(r"\b(?:pozitsiya|pozitsiy\w*|pozisiya|pozitsya|poz)\s*(\d)\b", t)):
+        out["posn"] = int(m.group(1)) if 1 <= int(m.group(1)) <= 5 else None
+    if "paint" not in out and (m := re.search(r"\b(?:kraska|kraskasi|boyoq\w*)\s+(\w+(?: \w+){0,2})", t)):
+        out["paint"] = _paint(m.group(1))
+    if re.search(r"\bpropan\w*", t):
+        out["gas"] = "пропан"
+    elif re.search(r"\bmetan\w*", t):
+        out["gas"] = "метан"
+    if re.search(r"\b(4x4|4 x 4|4/4|4wd|awd|4matic|xdrive|quattro|polniy privod|polnyy privod|полный привод|4 ved\w*)\b", t):
+        out["drive"] = "полный"
+    if re.search(r"\b(kelish\w*|torg\w*|kami bor|ozgina kami|ozroq kami|kamiga|kamaytir\w*|chegirma)\b", t):
+        out["torg"] = 1
+    if re.search(r"\b(obmen\w*|almash\w*|almashtir\w*|barter\w*)\b", t):
+        out["obmen"] = 1
+    if re.search(r"\b(kredit\w*|rassrochk\w*|bolib tolash|bolib tolov|muddatli|nasiya\w*|lizing\w*)\b", t):
+        out["kredit"] = 1
+    if m := re.search(r"\b(\d)\s*(?:-?\s*)?(?:chi\s*)?(?:xojayin\w*|xozyain\w*|hozyain\w*|egasi|egadan|qol\b|vladel\w*)", t):
+        if 1 <= int(m.group(1)) <= 5:
+            out["owners"] = int(m.group(1))
+    if re.search(r"\b(gen|general\w*)\s+(beril\w*|bor|beraman|beramiz|chiqadi|doverennost\w*)|\bgeneraln\w* doverennost", t):
+        out["gen"] = 1
+    if re.search(r"\b(avariyasiz|bez dtp|urilmagan|avariya bolmagan|bit\w* emas|nebit\w*)\b", t):
+        out["cond"] = "без ДТП"
+    elif "cond" not in out and re.search(r"\b(ideal|idealniy|zor holat|alo holat|otlichn\w*|holati yaxshi|holati alo|holati ideal|zamechaniy\w* yoq|bez zamechaniy)\b", t):
+        out["cond"] = "отличное"
+    for rx, name in _OPT_RE:
+        if rx.search(t) and name not in opts:
+            opts.append(name)
+    if opts:
+        out["opts"] = opts
+    if note:
+        out["note"] = "\n".join(note)[:600]
+    return {k: v for k, v in out.items() if v not in (None, "", [])}

@@ -1,0 +1,93 @@
+// Фильтры ленты: состояние, применение, счётчики по вариантам (фасеты), подписи активных фильтров.
+import { type Car, LOW, TRANS, ageDays, fmt } from "./data";
+import type { marketIndex } from "./data";
+
+export type F = {
+  q: string; mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
+  rg: string; f: string; tr: string; age: string; ps: string; cl: string;
+  low: boolean; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean; photo: boolean; sort: string;
+};
+export const EMPTY: F = {
+  q: "", mk: "", md: "", yFrom: "", yTo: "", pFrom: "", pTo: "", kmTo: "", rg: "", f: "", tr: "", age: "", ps: "", cl: "",
+  low: false, pz: false, tg: false, ob: false, kr: false, dr: false, photo: false, sort: "new",
+};
+const BOOL = new Set(["low", "pz", "tg", "ob", "kr", "dr", "photo"]);
+export type FKey = keyof F;
+
+export const FUEL_GROUPS: [string, string][] = [["petrol", "Бензин"], ["gas", "Газ"], ["diesel", "Дизель"], ["hybrid", "Гибрид"], ["electric", "Электро"]];
+export const AGES: [string, string][] = [["1", "Сутки"], ["3", "3 дня"], ["7", "Неделя"], ["30", "Месяц"]];
+export const SORTS: [string, string][] = [
+  ["new", "Сначала новые"], ["deal", "Выгоднее рынка"], ["cheap", "Сначала дешевле"], ["dear", "Сначала дороже"],
+  ["year", "Год: новее"], ["km", "Пробег: меньше"],
+];
+
+export const toQuery = (f: F) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v !== EMPTY[k as FKey]) q.set(k, v === true ? "1" : String(v));
+  return q.toString();
+};
+export const fromQuery = (s: string): F => {
+  const q = new URLSearchParams(s);
+  const out = { ...EMPTY } as Record<string, string | boolean>;
+  for (const k of Object.keys(EMPTY)) if (q.has(k)) out[k] = BOOL.has(k) ? q.get(k) === "1" : q.get(k)!;
+  return out as F;
+};
+export const activeCount = (f: F) =>
+  (Object.keys(EMPTY) as FKey[]).filter((k) => k !== "q" && k !== "sort" && k !== "md" && f[k] !== EMPTY[k]).length;
+
+const num = (s: string) => (s ? Number(String(s).replace(/\s/g, "")) : null);
+const fuelOk = (c: Car, f: string) => (f === "gas" ? c.f === "gas_petrol" || c.f === "methane_petrol" : c.f === f);
+
+/** Предикат по фильтрам; `skip` — какой фильтр не учитывать (для счётчиков его же вариантов). */
+export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKey | FKey[]) {
+  const sk = new Set(Array.isArray(skip) ? skip : skip ? [skip] : []);
+  const [y1, y2, p1, p2, km2] = [num(f.yFrom), num(f.yTo), num(f.pFrom), num(f.pTo), num(f.kmTo)];
+  const on = (k: FKey) => !sk.has(k) && f[k] !== EMPTY[k];
+  return (c: Car) =>
+    (!on("mk") || c.mk === f.mk) && (!on("md") || c.md === f.md) &&
+    (sk.has("yFrom") || !y1 || (c.y ?? 0) >= y1) && (sk.has("yTo") || !y2 || (c.y ?? 9999) <= y2) &&
+    (sk.has("pFrom") || !p1 || (c.p ?? 0) >= p1) && (sk.has("pTo") || !p2 || (c.p != null && c.p <= p2)) &&
+    (sk.has("kmTo") || !km2 || (c.km != null && c.km <= km2)) &&
+    (!on("rg") || c.rg === f.rg) && (!on("f") || fuelOk(c, f.f)) && (!on("tr") || c.tr === f.tr) &&
+    (!on("age") || ageDays(c.d) <= Number(f.age)) && (!on("ps") || String(c.ps ?? "") === f.ps) && (!on("cl") || c.cl === f.cl) &&
+    (!on("low") || (market(c)?.diff ?? 0) <= LOW) && (!on("pz") || !!c.pz) && (!on("tg") || !!c.tg) &&
+    (!on("ob") || !!c.ob) && (!on("kr") || !!c.kr) && (!on("dr") || !!c.dr) && (!on("photo") || c.ph.length > 0);
+}
+
+export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
+  const by: Record<string, (a: Car, b: Car) => number> = {
+    new: (a, b) => (b.d ?? "").localeCompare(a.d ?? ""),
+    cheap: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9),
+    dear: (a, b) => (b.p ?? 0) - (a.p ?? 0),
+    year: (a, b) => (b.y ?? 0) - (a.y ?? 0) || (b.d ?? "").localeCompare(a.d ?? ""),
+    km: (a, b) => (a.km ?? 1e9) - (b.km ?? 1e9),
+    // выгодность с поправкой на свежесть: месячное объявление «дороже» на 10 п. п. — его, скорее всего, уже продали
+    deal: (a, b) => (market(a)?.diff ?? 1) + Math.min(ageDays(a.d), 90) / 300 - (market(b)?.diff ?? 1) - Math.min(ageDays(b.d), 90) / 300,
+  };
+  return by[sort] ?? by.new;
+}
+
+/** Подписи активных фильтров с ключами, которые сбрасывает крестик. */
+export function activeLabels(f: F): { label: string; keys: FKey[] }[] {
+  const out: { label: string; keys: FKey[] }[] = [];
+  if (f.mk) out.push({ label: f.md ? `${f.mk} ${f.md}` : f.mk, keys: ["mk", "md"] });
+  const range = (a: string, b: string, u: string) => (a && b ? (a === b ? `${a}${u}` : `${fmt(+a)}–${fmt(+b)}${u}`) : a ? `от ${fmt(+a)}${u}` : `до ${fmt(+b)}${u}`);
+  if (f.yFrom || f.yTo) out.push({ label: range(f.yFrom, f.yTo, " г.").replace(/(\d)\s(\d{3})/g, "$1$2"), keys: ["yFrom", "yTo"] });
+  if (f.pFrom || f.pTo) out.push({ label: range(f.pFrom, f.pTo, " $"), keys: ["pFrom", "pTo"] });
+  if (f.kmTo) out.push({ label: `до ${fmt(+f.kmTo)} км`, keys: ["kmTo"] });
+  if (f.tr) out.push({ label: TRANS[f.tr] ?? f.tr, keys: ["tr"] });
+  if (f.f) out.push({ label: (FUEL_GROUPS.find(([k]) => k === f.f)?.[1] ?? f.f).toLowerCase(), keys: ["f"] });
+  if (f.rg) out.push({ label: f.rg, keys: ["rg"] });
+  if (f.ps) out.push({ label: `${f.ps} позиция`, keys: ["ps"] });
+  if (f.cl) out.push({ label: f.cl, keys: ["cl"] });
+  if (f.age) out.push({ label: `за ${AGES.find(([k]) => k === f.age)?.[1].toLowerCase() ?? f.age}`.replace("за сутки", "за сутки"), keys: ["age"] });
+  const flags: [FKey, string][] = [["low", "ниже рынка"], ["pz", "без окраса"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
+  for (const [k, l] of flags) if (f[k]) out.push({ label: l, keys: [k] });
+  return out;
+}
+
+/** Имя сохранённого поиска: «Chevrolet Cobalt · 2020 г. · до 12 000 $». */
+export const describe = (f: F) => {
+  const parts = activeLabels(f).map((a) => a.label);
+  return parts.length ? parts.slice(0, 4).join(" · ") : f.q || "Все машины";
+};

@@ -1,18 +1,27 @@
-// Данные витрины v0 и общие форматтеры.
+// Данные витрины и общие форматтеры.
+
+/** Подробности из текста объявления (только в full.json — страница машины). */
+export type Details = {
+  cl?: string; pos?: string; posn?: number; paint?: string; gas?: string; drive?: string; body?: string;
+  opts?: string[]; torg?: 1; obmen?: 1; kredit?: 1; gen?: 1; owners?: number; cond?: string; note?: string;
+};
 
 export type Car = {
-  id: number; src: string; url: string; t: string; mk: string; md: string;
-  y: number | null; km: number | null; p: number | null; pn: string | null;
-  f: string | null; tr: string | null; e: number | null; pt: string | null;
-  rg: string | null; ct: string | null; ph: string[]; pc?: number; d: string | null; tx: string; n: number;
+  id: number; src: string; url?: string; t: string; mk: string; md: string;
+  y: number | null; km: number | null; p: number | null; pn?: string | null;
+  f: string | null; tr: string | null; e: number | null; pt?: string | null;
+  rg: string | null; ct: string | null; ph: string[]; pc?: number; d: string | null; tx?: string; n: number;
   fd?: string | null;  // первое появление машины в любом канале
   also?: { src: string; url: string; p: number | null; d: string | null }[];  // та же машина в других каналах
+  x?: Details;
+  // короткие поля ленты для фильтров
+  cl?: string; ps?: number; pz?: 1; gs?: string; tg?: 1; ob?: 1; kr?: 1; dr?: string;
 };
+export type Data = { updated: string; sold7?: number; items: Car[] };
 
 /** «1 канал», «3 канала», «5 каналов». */
 export const plural = (n: number, one: string, few: string, many: string) =>
   n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
-export type Data = { updated: string; sold7?: number; items: Car[] };
 
 export const FUEL: Record<string, string> = {
   petrol: "бензин", gas_petrol: "бензин + газ", methane_petrol: "бензин + метан",
@@ -22,37 +31,58 @@ export const TRANS: Record<string, string> = { automatic: "автомат", manu
 
 const nf = new Intl.NumberFormat("ru-RU");
 export const fmt = (n: number) => nf.format(Math.round(n));
-export const fmtKm = (km: number | null) => (km == null ? null : `${fmt(km)} км`);
+export const fmtKm = (km: number | null) => (km == null ? null : km === 0 ? "без пробега" : `${fmt(km)} км`);
+
+/** Сумма в сумах коротко: «128,5 млн сум», «1,2 млрд сум». */
+export function fmtUzs(usd: number, rate: number) {
+  const s = usd * rate;
+  if (s >= 1e9) return `${(s / 1e9).toFixed(s >= 1e10 ? 0 : 1).replace(".", ",")} млрд сум`;
+  return `${(s / 1e6).toFixed(s >= 1e8 ? 0 : 1).replace(".", ",").replace(",0", "")} млн сум`;
+}
+
+/** Топливо с уточнением газа: «бензин + пропан». */
+export const fuelLabel = (f: string | null, gas?: string) =>
+  !f ? null : gas && (f === "gas_petrol" || f === "methane_petrol") ? `бензин + ${gas}` : FUEL[f] ?? null;
 
 /** Возраст объявления в днях. */
-export const ageDays = (iso: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : 999);
+export const ageDays = (iso: string | null | undefined) => (iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : 999);
 
-export function ago(iso: string | null): string {
+export function ago(iso: string | null | undefined): string {
   if (!iso) return "";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (m < 60) return `${Math.max(1, m)} мин назад`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h} ч назад`;
   const d = Math.round(h / 24);
-  return d === 1 ? "вчера" : `${d} дн. назад`;
+  return d === 1 ? "вчера" : `${d} ${plural(d, "день", "дня", "дней")} назад`;
 }
 
 export const OTHER_MODEL = "другая модель";
+/** «Chevrolet Cobalt» — без года (год показываем отдельно). Для «другой модели» — только марка. */
+export const carName = (c: Pick<Car, "mk" | "md" | "t">) => (c.mk ? (c.md && c.md !== OTHER_MODEL ? `${c.mk} ${c.md}` : c.mk) : c.t);
 
-/** Рынок v1: медиана цен той же модели ±1 год. Нужно минимум 8 машин; «другая модель» не сравнивается. */
+export type Market = { median: number; diff: number; count: number; prices: number[] } | null;
+
+/** Рынок: медиана цен той же модели ±1 год. Нужно минимум 8 машин; «другая модель» не сравнивается. */
 export function marketIndex(items: Car[]) {
   const by = new Map<string, number[]>();
   for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL) {
     const k = `${c.mk}|${c.md}|${c.y}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c.p);
   }
-  return (c: Car) => {
+  const cache = new Map<string, number[]>();
+  return (c: Car): Market => {
     if (!c.p || !c.y || c.md === OTHER_MODEL) return null;
-    const ps = [-1, 0, 1].flatMap((dy) => by.get(`${c.mk}|${c.md}|${c.y! + dy}`) ?? []).sort((a, b) => a - b);
+    const key = `${c.mk}|${c.md}|${c.y}`;
+    let ps = cache.get(key);
+    if (!ps) {
+      ps = [-1, 0, 1].flatMap((dy) => by.get(`${c.mk}|${c.md}|${c.y! + dy}`) ?? []).sort((a, b) => a - b);
+      cache.set(key, ps);
+    }
     if (ps.length < 8) return null;
     const med = ps[Math.floor(ps.length / 2)];
-    return { median: med, diff: (c.p - med) / med, count: ps.length };
+    return { median: med, diff: (c.p - med) / med, count: ps.length, prices: ps };
   };
 }
 
-export const SOURCE_LABEL = (src: string) => `t.me/${src}`;
+export const LOW = -0.1;  // «ниже рынка» — на 10% и больше

@@ -195,15 +195,22 @@ def cmd_export(conn, out: str):
         if not it["p"]:
             it["p"] = usd(r[8])
     items = list(by_v.values())
+    from dotavto.details import details
     for it in items:
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
+        it["x"] = details(it["tx"], it["t"] or "")
+    # в ленту — только то, что нужно фильтрам и карточке
+    lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") == "без окраса" else None,  # noqa: E731
+                                        "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"),
+                                        "dr": x.get("drive")}.items() if v}
     # full.json — для сборки страниц машин (не публикуется), listings.json — лёгкая лента без текстов
     updated = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="minutes")
     dump = lambda path, its: (Path(path).parent.mkdir(parents=True, exist_ok=True),  # noqa: E731
                               Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7, "items": its}, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", items)
     dump(Path(out) / "public/data/listings.json",
-         [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} for it in items])
+         [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "fd", "pn")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
+          for it in items])
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
     print(f"экспорт: {len(items)} машин из {len(rows)} объявлений; лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")

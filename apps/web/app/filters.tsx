@@ -1,0 +1,231 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type Car, LOW, OTHER_MODEL, fmt, marketIndex } from "@/lib/data";
+import { AGES, EMPTY, type F, type FKey, FUEL_GROUPS, matcher } from "@/lib/filters";
+import { norm } from "@/lib/search";
+import { DotHisto, Glyph } from "./dots";
+
+type Set = (p: Partial<F>) => void;
+type Mk = ReturnType<typeof marketIndex>;
+
+const countBy = <T,>(xs: Car[], key: (c: Car) => T | null | undefined) => {
+  const m = new Map<T, number>();
+  for (const c of xs) { const k = key(c); if (k != null && k !== "") m.set(k, (m.get(k) ?? 0) + 1); }
+  return m;
+};
+
+/** Выпадающий список с поиском внутри и счётчиками. */
+function Combo({ value, placeholder, options, onPick, label }: {
+  value: string; placeholder: string; options: [string, number][]; onPick: (v: string) => void; label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [hi, setHi] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", off);
+    return () => document.removeEventListener("mousedown", off);
+  }, [open]);
+  const list = useMemo(() => {
+    const n = norm(q);
+    return n ? options.filter(([o]) => norm(o).includes(n) || norm(o).split(" ").some((w) => w.startsWith(n))) : options;
+  }, [q, options]);
+  const pick = (v: string) => { onPick(v); setOpen(false); setQ(""); };
+  return (
+    <div className="combo" ref={box}>
+      {open ? (
+        <input className="inp" autoFocus placeholder={`Найти: ${label.toLowerCase()}`} value={q} aria-label={label}
+          onChange={(e) => { setQ(e.target.value); setHi(0); }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") { e.preventDefault(); setHi((h) => Math.min(h + 1, list.length)); }
+            if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+            if (e.key === "Enter") { e.preventDefault(); pick(hi === 0 ? "" : list[hi - 1]?.[0] ?? ""); }
+            if (e.key === "Escape") setOpen(false);
+          }} />
+      ) : (
+        <button type="button" className="val" onClick={() => setOpen(true)} aria-haspopup="listbox" aria-label={`${label}: ${value || placeholder}`}>
+          <span className={value ? "" : "ph-t"}>{value || placeholder}</span><Glyph name="down" size={2.4} gap={1.2} />
+        </button>
+      )}
+      {open && (
+        <div className="list" role="listbox">
+          <button type="button" className={hi === 0 ? "on" : ""} onMouseDown={(e) => e.preventDefault()} onClick={() => pick("")}>{placeholder}</button>
+          {list.slice(0, 120).map(([o, n], i) => (
+            <button type="button" key={o} role="option" aria-selected={o === value} className={hi === i + 1 || o === value ? "on" : ""}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o)}>
+              <span>{o}</span><span className="c">{fmt(n)}</span>
+            </button>))}
+          {list.length === 0 && <p className="sm dim" style={{ padding: "8px 12px", margin: 0 }}>Ничего не нашлось</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Switch({ on, label, count, onToggle, glyph }: { on: boolean; label: string; count?: number; onToggle: () => void; glyph?: Parameters<typeof Glyph>[0]["name"] }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="sw" onClick={onToggle} disabled={!on && count === 0}
+      style={!on && count === 0 ? { opacity: 0.4 } : undefined}>
+      <span className="t">{glyph && <Glyph name={glyph} size={2.6} gap={1.3} />}{label}</span>
+      {count != null && <span className="c">{fmt(count)}</span>}
+      <span className="tg" aria-hidden />
+    </button>
+  );
+}
+
+const PRICE_MAX = 60000;
+const BINS = 30;
+
+export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: Car[]; market: Mk }) {
+  // счётчики вариантов: для каждого фильтра — по выборке без него самого
+  const facet = (skip: FKey | FKey[]) => items.filter(matcher(f, market, skip));
+  const makes = useMemo(() => [...countBy(facet(["mk", "md"]), (c) => c.mk)].sort((a, b) => b[1] - a[1]), [items, f, market]);
+  const models = useMemo(() => !f.mk ? [] : [...countBy(facet("md").filter((c) => c.mk === f.mk), (c) => (c.md === OTHER_MODEL ? null : c.md))].sort((a, b) => b[1] - a[1]), [items, f, market]);
+  const regions = useMemo(() => [...countBy(facet("rg"), (c) => c.rg)].sort((a, b) => b[1] - a[1]), [items, f, market]);
+  const fuels = useMemo(() => countBy(facet("f"), (c) => (c.f === "gas_petrol" || c.f === "methane_petrol" ? "gas" : c.f)), [items, f, market]);
+  const poss = useMemo(() => countBy(facet("ps"), (c) => (c.ps ? String(c.ps) : null)), [items, f, market]);
+  const colors = useMemo(() => [...countBy(facet("cl"), (c) => c.cl)].sort((a, b) => b[1] - a[1]).slice(0, 10), [items, f, market]);
+  const priced = useMemo(() => facet(["pFrom", "pTo"]).filter((c) => c.p), [items, f, market]);
+  const flags = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const k of ["low", "pz", "tg", "ob", "kr", "dr", "photo"] as FKey[]) {
+      const xs = facet(k);
+      out[k] = xs.filter((c) => k === "low" ? (market(c)?.diff ?? 0) <= LOW : k === "photo" ? c.ph.length > 0 : !!c[k as "pz"]).length;
+    }
+    return out;
+  }, [items, f, market]);
+
+  // гистограмма цен: 30 столбцов до 60 000 $; выделен выбранный диапазон
+  const bins = useMemo(() => {
+    const b = Array<number>(BINS).fill(0);
+    for (const c of priced) b[Math.min(BINS - 1, Math.floor((c.p! / PRICE_MAX) * BINS))]++;
+    return b;
+  }, [priced]);
+  const bw = PRICE_MAX / BINS;
+  const sel: [number, number] | undefined = f.pFrom || f.pTo
+    ? [Math.floor((+f.pFrom || 0) / bw), Math.min(BINS - 1, Math.floor(((+f.pTo || PRICE_MAX) - 1) / bw))] : undefined;
+  const pick = (i: number) => {
+    // нажатие на столбец: первый — «до», рядом с текущим краем — сдвигает край
+    const lo = i * bw, hi = (i + 1) * bw;
+    if (!f.pFrom && !f.pTo) set({ pFrom: String(lo), pTo: String(hi) });
+    else if (lo < (+f.pFrom || 0)) set({ pFrom: String(lo) });
+    else set({ pTo: String(hi) });
+  };
+
+  const tog = (k: FKey) => set({ [k]: !f[k] } as Partial<F>);
+  const yearNow = new Date().getFullYear();
+
+  return (
+    <div className="fl">
+      <div className="fg">
+        <span className="lbl">Марка и модель</span>
+        <div style={{ display: "grid", gap: 6 }}>
+          <Combo label="Марка" value={f.mk} placeholder="Любая марка" options={makes} onPick={(v) => set({ mk: v, md: "" })} />
+          {f.mk && models.length > 0 && <Combo label="Модель" value={f.md} placeholder="Любая модель" options={models} onPick={(v) => set({ md: v })} />}
+        </div>
+      </div>
+
+      <div className="fg">
+        <div className="hd"><span className="lbl">Цена, $</span>{(f.pFrom || f.pTo) && <button className="link" onClick={() => set({ pFrom: "", pTo: "" })}>сбросить</button>}</div>
+        <DotHisto bins={bins} rows={8} sel={sel} onPick={pick} />
+        <div className="pair">
+          <label><span className="pre">от</span><input className="inp" inputMode="numeric" value={f.pFrom ? fmt(+f.pFrom) : ""} placeholder="0" aria-label="Цена от"
+            onChange={(e) => set({ pFrom: e.target.value.replace(/\D/g, "") })} /></label>
+          <label><span className="pre">до</span><input className="inp" inputMode="numeric" value={f.pTo ? fmt(+f.pTo) : ""} placeholder="любая" aria-label="Цена до"
+            onChange={(e) => set({ pTo: e.target.value.replace(/\D/g, "") })} /></label>
+        </div>
+        <div className="chips" style={{ marginTop: 12 }}>
+          {[5000, 8000, 12000, 20000].map((v) => (
+            <button key={v} className={`chip ${f.pTo === String(v) && !f.pFrom ? "on" : ""}`} onClick={() => set({ pFrom: "", pTo: f.pTo === String(v) && !f.pFrom ? "" : String(v) })}>до {fmt(v)}</button>))}
+        </div>
+      </div>
+
+      <div className="fg">
+        <span className="lbl">Год выпуска</span>
+        <div className="pair">
+          <label><span className="pre">от</span><input className="inp" inputMode="numeric" maxLength={4} value={f.yFrom} placeholder="1990" aria-label="Год от"
+            onChange={(e) => set({ yFrom: e.target.value.replace(/\D/g, "") })} /></label>
+          <label><span className="pre">до</span><input className="inp" inputMode="numeric" maxLength={4} value={f.yTo} placeholder={String(yearNow)} aria-label="Год до"
+            onChange={(e) => set({ yTo: e.target.value.replace(/\D/g, "") })} /></label>
+        </div>
+        <div className="chips" style={{ marginTop: 12 }}>
+          {[yearNow - 1, 2020, 2015, 2010].map((y) => (
+            <button key={y} className={`chip ${f.yFrom === String(y) && !f.yTo ? "on" : ""}`} onClick={() => set({ yTo: "", yFrom: f.yFrom === String(y) && !f.yTo ? "" : String(y) })}>от {y}</button>))}
+        </div>
+      </div>
+
+      <div className="fg">
+        <span className="lbl">Пробег</span>
+        <div className="chips">
+          {[30000, 60000, 100000, 150000].map((v) => (
+            <button key={v} className={`chip ${f.kmTo === String(v) ? "on" : ""}`} onClick={() => set({ kmTo: f.kmTo === String(v) ? "" : String(v) })}>до {fmt(v / 1000)} тыс.</button>))}
+        </div>
+      </div>
+
+      <div className="fg">
+        <span className="lbl">Коробка</span>
+        <div className="seg" role="radiogroup" aria-label="Коробка">
+          {[["", "Любая"], ["automatic", "Автомат"], ["manual", "Механика"]].map(([k, l]) => (
+            <button key={k} role="radio" aria-checked={f.tr === k} className={f.tr === k ? "on" : ""} onClick={() => set({ tr: k })}>{l}</button>))}
+        </div>
+      </div>
+
+      <div className="fg">
+        <span className="lbl">Топливо</span>
+        <div className="chips">
+          {FUEL_GROUPS.map(([k, l]) => {
+            const n = fuels.get(k) ?? 0;
+            return <button key={k} className={`chip ${f.f === k ? "on" : ""} ${!n && f.f !== k ? "zero" : ""}`} onClick={() => set({ f: f.f === k ? "" : k })}>{l}<span className="c">{fmt(n)}</span></button>;
+          })}
+        </div>
+      </div>
+
+      <div className="fg">
+        <span className="lbl">Регион</span>
+        <Combo label="Регион" value={f.rg} placeholder="Весь Узбекистан" options={regions} onPick={(v) => set({ rg: v })} />
+      </div>
+
+      {poss.size > 0 && (
+        <div className="fg">
+          <span className="lbl">Позиция комплектации</span>
+          <div className="chips">
+            {["1", "2", "3", "4"].map((k) => {
+              const n = poss.get(k) ?? 0;
+              return <button key={k} className={`chip ${f.ps === k ? "on" : ""} ${!n && f.ps !== k ? "zero" : ""}`} onClick={() => set({ ps: f.ps === k ? "" : k })}>{k}<span className="c">{fmt(n)}</span></button>;
+            })}
+          </div>
+        </div>)}
+
+      {colors.length > 0 && (
+        <div className="fg">
+          <span className="lbl">Цвет</span>
+          <div className="chips">
+            {colors.map(([k, n]) => <button key={k} className={`chip ${f.cl === k ? "on" : ""}`} onClick={() => set({ cl: f.cl === k ? "" : k })}>{k}<span className="c">{fmt(n)}</span></button>)}
+          </div>
+        </div>)}
+
+      <div className="fg">
+        <span className="lbl">Состояние и сделка</span>
+        <Switch on={f.low} label="Ниже рынка" count={flags.low} onToggle={() => tog("low")} glyph="percent" />
+        <Switch on={f.pz} label="Без окраса" count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
+        <Switch on={f.tg} label="Торг уместен" count={flags.tg} onToggle={() => tog("tg")} />
+        <Switch on={f.kr} label="Кредит или рассрочка" count={flags.kr} onToggle={() => tog("kr")} />
+        <Switch on={f.ob} label="Обмен" count={flags.ob} onToggle={() => tog("ob")} />
+        <Switch on={f.dr} label="Полный привод" count={flags.dr} onToggle={() => tog("dr")} />
+        <Switch on={f.photo} label="Только с фото" count={flags.photo} onToggle={() => tog("photo")} glyph="camera" />
+      </div>
+
+      <div className="fg">
+        <span className="lbl">Опубликовано</span>
+        <div className="seg" role="radiogroup" aria-label="Опубликовано">
+          {[["", "Все"], ...AGES].map(([k, l]) => (
+            <button key={k} role="radio" aria-checked={f.age === k} className={f.age === k ? "on" : ""} onClick={() => set({ age: k })}>{l}</button>))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const isEmpty = (f: F) => (Object.keys(EMPTY) as FKey[]).every((k) => k === "sort" || f[k] === EMPTY[k]);

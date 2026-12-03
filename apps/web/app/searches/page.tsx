@@ -1,0 +1,59 @@
+"use client";
+import Link from "next/link";
+import { useMemo } from "react";
+import { fmt, plural } from "@/lib/data";
+import { useFeed } from "@/lib/feed";
+import { EMPTY, type FKey, fromQuery, matcher } from "@/lib/filters";
+import { parseQuery } from "@/lib/search";
+import { store, useStore } from "@/lib/store";
+import { DotLoader, Glyph } from "../dots";
+
+export default function Searches() {
+  const me = useStore();
+  const feed = useFeed();
+  // для каждого поиска: сколько машин сейчас и сколько новых с последнего просмотра
+  const stats = useMemo(() => {
+    if (!feed) return new Map<string, { all: number; fresh: number }>();
+    return new Map(me.searches.map((s) => {
+      const f = fromQuery(s.q);
+      const parsed = parseQuery(f.q, feed.dict);
+      const eff = { ...f } as Record<string, string | boolean>;
+      for (const [k, v] of Object.entries(parsed.filters)) if (eff[k] === EMPTY[k as FKey]) eff[k] = v as string | boolean;
+      const xs = feed.data.items.filter(matcher(eff as typeof f, feed.market));
+      return [s.id, { all: xs.length, fresh: xs.filter((c) => c.d && new Date(c.d).getTime() > s.seen).length }];
+    }));
+  }, [feed, me.searches]);
+  return (
+    <main className="wrap">
+      <div className="page-h">
+        <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>Мои поиски</h1>
+        <p className="sm dim" style={{ margin: 0, maxWidth: 560 }}>Сохраните поиск в ленте кнопкой с колокольчиком — здесь будет видно, сколько машин появилось с прошлого раза. Уведомления в Telegram — скоро.</p>
+      </div>
+      {me.searches.length === 0 ? (
+        <div className="blank">
+          <Glyph name="bell" size={6} gap={3.5} />
+          <p className="title" style={{ margin: 0 }}>Сохранённых поисков пока нет</p>
+          <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>Найдите машину в ленте — например, «кобальт 2020 автомат до 12к» — и нажмите на колокольчик.</p>
+          <Link href="/" className="btn">Начать поиск</Link>
+        </div>
+      ) : (
+        <div className="stack">
+          {me.searches.map((s, i) => {
+            const st = stats.get(s.id);
+            return (
+              <div key={s.id} className="search-row" style={{ ["--i" as string]: i }}>
+                <div className="tp">
+                  <span className="title">{s.name}</span>
+                  <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label="Удалить поиск"><Glyph name="trash" size={2.4} gap={1.2} /></button>
+                </div>
+                <div className="tp">
+                  {st ? <span className="newn">{st.fresh > 0 && <i />}{st.fresh > 0 ? `${fmt(st.fresh)} ${plural(st.fresh, "новая", "новые", "новых")} · ` : ""}{fmt(st.all)} {plural(st.all, "машина", "машины", "машин")}</span> : <DotLoader />}
+                  <Link className="btn sm" href={`/?${s.q}`} onClick={() => store.seenSearch(s.id)}>Смотреть</Link>
+                </div>
+              </div>);
+          })}
+        </div>
+      )}
+    </main>
+  );
+}

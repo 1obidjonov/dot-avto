@@ -15,7 +15,7 @@ from telethon.tl.functions.channels import GetChannelRecommendationsRequest, Get
 from telethon.tl.functions.contacts import SearchRequest
 from telethon.tl.types import Channel, MessageEntityStrike
 
-from dotavto.sources.telegram import Post, extract
+from dotavto.sources.telegram import Post, extract, mask_contacts
 
 QUERIES = [
     "avto bozor", "avtobozor", "mashina bozor", "moshina bozor", "moshinabozor", "mashinabozor", "авто бозор", "автобозор",
@@ -66,7 +66,7 @@ def score(c: TelegramClient, ent, sample: int = 60) -> dict | None:
     sales = sum(1 for p in posts if (d := extract(p)) and d.get("make") and d.get("price_amount"))
     full = _call(c, GetFullChannelRequest(ent))
     return {
-        "username": ent.username, "title": ent.title, "group": bool(ent.megagroup),
+        "username": ent.username, "title": mask_contacts(ent.title or ""), "group": bool(ent.megagroup),
         "members": full.full_chat.participants_count if full else None,
         "last": msgs[0].date.date().isoformat(), "days_idle": (now - msgs[0].date).days,
         "per_day": round(sum(m.date > now - timedelta(days=7) for m in msgs) / 7, 1),

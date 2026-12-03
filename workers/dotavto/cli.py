@@ -209,9 +209,12 @@ def cmd_export(conn, out: str):
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
         it["x"] = details(it["tx"], it["t"] or "")
         it["tx"] = seller_text(it["tx"])
+        # рассрочка: цена объявления — это первый взнос (совпадает с суммой у «бошига / puli borga / взнос»)
+        if it["p"] and any(abs(it["p"] - a) <= a * 0.03 for a in it["x"].pop("dp", [])):
+            it["x"]["rs"] = 1
     # в ленту — только то, что нужно фильтрам и карточке
     lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") == "без окраса" else None,  # noqa: E731
-                                        "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"),
+                                        "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"), "rs": x.get("rs"),
                                         "dr": x.get("drive")}.items() if v}
     # full.json — для сборки страниц машин (не публикуется), listings.json — лёгкая лента без текстов
     updated = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="minutes")

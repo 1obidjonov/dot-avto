@@ -1,17 +1,17 @@
 // Фильтры ленты: состояние, применение, счётчики по вариантам (фасеты), подписи активных фильтров.
-import { type Car, LOW, TRANS, ageDays, fmt } from "./data";
+import { type Car, LOW, TRANS, ageDays, fmt, isRs } from "./data";
 import type { marketIndex } from "./data";
 
 export type F = {
   q: string; mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
   rg: string; f: string; tr: string; age: string; ps: string; cl: string;
-  low: boolean; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean; photo: boolean; sort: string;
+  low: boolean; rs: boolean; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean; photo: boolean; sort: string;
 };
 export const EMPTY: F = {
   q: "", mk: "", md: "", yFrom: "", yTo: "", pFrom: "", pTo: "", kmTo: "", rg: "", f: "", tr: "", age: "", ps: "", cl: "",
-  low: false, pz: false, tg: false, ob: false, kr: false, dr: false, photo: false, sort: "new",
+  low: false, rs: false, pz: false, tg: false, ob: false, kr: false, dr: false, photo: false, sort: "new",
 };
-const BOOL = new Set(["low", "pz", "tg", "ob", "kr", "dr", "photo"]);
+const BOOL = new Set(["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo"]);
 export type FKey = keyof F;
 
 export const FUEL_GROUPS: [string, string][] = [["petrol", "Бензин"], ["gas", "Газ"], ["diesel", "Дизель"], ["hybrid", "Гибрид"], ["electric", "Электро"]];
@@ -50,6 +50,8 @@ export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKe
     (sk.has("kmTo") || !km2 || (c.km != null && c.km <= km2)) &&
     (!on("rg") || c.rg === f.rg) && (!on("f") || fuelOk(c, f.f)) && (!on("tr") || c.tr === f.tr) &&
     (!on("age") || ageDays(c.d) <= Number(f.age)) && (!on("ps") || String(c.ps ?? "") === f.ps) && (!on("cl") || c.cl === f.cl) &&
+    // рассрочка — отдельно: по умолчанию скрыта (цена в ней — первый взнос), переключателем — только она
+    (sk.has("rs") || (f.rs ? isRs(c) : !isRs(c))) &&
     (!on("low") || (market(c)?.diff ?? 0) <= LOW) && (!on("pz") || !!c.pz) && (!on("tg") || !!c.tg) &&
     (!on("ob") || !!c.ob) && (!on("kr") || !!c.kr) && (!on("dr") || !!c.dr) && (!on("photo") || c.ph.length > 0);
 }
@@ -81,7 +83,7 @@ export function activeLabels(f: F): { label: string; keys: FKey[] }[] {
   if (f.ps) out.push({ label: `${f.ps} позиция`, keys: ["ps"] });
   if (f.cl) out.push({ label: f.cl, keys: ["cl"] });
   if (f.age) out.push({ label: `за ${AGES.find(([k]) => k === f.age)?.[1].toLowerCase() ?? f.age}`.replace("за сутки", "за сутки"), keys: ["age"] });
-  const flags: [FKey, string][] = [["low", "ниже рынка"], ["pz", "без окраса"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
+  const flags: [FKey, string][] = [["rs", "рассрочка"], ["low", "ниже рынка"], ["pz", "без окраса"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
   for (const [k, l] of flags) if (f[k]) out.push({ label: l, keys: [k] });
   return out;
 }

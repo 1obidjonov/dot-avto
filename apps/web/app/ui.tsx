@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { type Car, type Market, LOW, TRANS, ago, ageDays, carName, fmt, fmtKm, fmtUzs, fuelLabel, plural } from "@/lib/data";
+import { type Car, type Market, LOW, TRANS, ago, ageDays, carName, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
 
@@ -98,7 +98,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market
       <div className="body">
         <div className="name"><h3>{carName(c)}</h3>{c.y && <span className="y">{c.y}</span>}</div>
         <Price p={c.p} rate={rate} />
-        <MarketMark m={m} />
+        {isRs(c) ? <span className="mk rs"><i />рассрочка · первый взнос</span> : <MarketMark m={m} />}
         <div className="spec">{specLine(c).map((s) => <span key={s}>{s}</span>)}</div>
         {carTags(c).length > 0 && <div className="tags">{carTags(c).map((t) => <span key={t} className="tag">{t}</span>)}</div>}
         <div className="meta">

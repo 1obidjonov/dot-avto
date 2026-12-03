@@ -5,7 +5,7 @@
 export type Dict = { models: [string, string, string][]; makes: [string, string][]; regions: [string, string, string | null][]; usd: number };
 export type SearchFilters = Partial<{ mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string;
   kmTo: string; rg: string; f: string; tr: string; age: string; low: boolean;
-  ps: string; cl: string; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean }>;
+  ps: string; cl: string; pz: boolean; tg: boolean; ob: boolean; kr: boolean; rs: boolean; dr: boolean }>;
 export type Chip = { label: string; tokens: number[] };
 export type Parsed = { filters: SearchFilters; chips: Chip[]; rest: string[] };
 
@@ -67,7 +67,8 @@ const WORDS: [RegExp, (p: SearchFilters) => void, string][] = [
   [/^(deshev\w*|arzon\w*|vigodn\w*|nije|skidk\w*)$/, (p) => (p.low = true), "ниже рынка"],
   [/^(segodnya|bugun\w*|svej\w*|yangi|novie|novoe)$/, (p) => (p.age = "1"), "за сутки"],
   [/^(toza|tozza|kraskasiz|neokrash\w*|bezokras\w*|chistaya|chistiy)$/, (p) => (p.pz = true), "без окраса"],
-  [/^(kredit\w*|rassrochk\w*|nasiya\w*|muddatli)$/, (p) => (p.kr = true), "кредит"],
+  [/^(kredit\w*)$/, (p) => (p.kr = true), "кредит"],
+  [/^(rassrochk\w*|nasiya\w*|muddatli|boshiga|vznos)$/, (p) => (p.rs = true), "рассрочка"],
   [/^(obmen\w*|almash\w*|barter)$/, (p) => (p.ob = true), "обмен"],
   [/^(torg\w*|kelish\w*)$/, (p) => (p.tg = true), "торг"],
   [/^(4x4|4wd|awd|polniy|polnyy|polnoprivod\w*|4matic|xdrive|quattro)$/, (p) => (p.dr = true), "полный привод"],

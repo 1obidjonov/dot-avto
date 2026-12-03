@@ -111,6 +111,25 @@ _AD = re.compile(
     r"batafsil|батафсил|kuzatib|кузатиб|youtube|instagram|sotmoqchimisiz|сотмоқчимисиз|xarid qilmoqchi|харид қилмоқчи|"
     r"tel\s*[:.]|телефон\s*:|☎|📞|●)", re.I)
 _INLINE_AD = re.compile(r"(https?://\S+|(?:t|telegram)\.me/\S+|www\.\S+|@\w+|(?:tel|тел)\w*\s*[:.]?\s*|\+?[\d●]{0,4}(?:[\s-]*●+)+)", re.I)
+# цена — первый взнос: «бошига 3000$», «бошланғич тўлов», «первоначальный взнос», «puli borga nasiya», «12 oy 1500$»
+_INSTALL = re.compile(
+    r"\b(boshiga|boshida|bosh tolov\w*|boshlangich\w*|pervonachaln\w*|pervyy vznos|perviy vznos|vznos\w*|puli borga)\b")
+_NUM = re.compile(r"\d{1,3}(?:[ .,]\d{3})+|\d{3,6}")
+
+
+def _down(t: str) -> list[float]:
+    """Сумма первого взноса — ближайшее число к «бошига / puli borga / взнос»: «3.000$ бошига», «boshiga 10,000$»."""
+    out: set[float] = set()
+    for m in _INSTALL.finditer(t):
+        near = [(m.start() - e, n) for n, e in ((x.group(0), x.end()) for x in _NUM.finditer(t, max(0, m.start() - 20), m.start()))]
+        near += [(x.start() - m.end(), x.group(0)) for x in _NUM.finditer(t, m.end(), m.end() + 20)]
+        if near:
+            v = float(re.sub(r"\D", "", min(near)[1]))
+            if 300 <= v <= 200_000:
+                out.add(v)
+    return sorted(out)
+
+
 _DECOR = re.compile(r"^[\W_#]*$|^(#\w+\s*)+$")
 
 
@@ -275,6 +294,8 @@ def details(text: str, title: str = "") -> dict:
         out["obmen"] = 1
     if _yes(t, r"\b(kredit\w*|rassrochk\w*|bolib tolash|bolib tolov|muddatli|nasiya\w*|lizing\w*)\b"):
         out["kredit"] = 1
+    if dp := _down(t):
+        out["dp"] = dp  # суммы первого взноса; если цена объявления равна одной из них — это рассрочка
     if m := re.search(r"\b(\d)\s*(?:-?\s*)?(?:chi\s*)?(?:xojayin\w*|xozyain\w*|hozyain\w*|egasi|egadan|qol\b|vladel\w*)", t):
         if 1 <= int(m.group(1)) <= 5:
             out["owners"] = int(m.group(1))

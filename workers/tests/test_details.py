@@ -57,3 +57,10 @@ def test_seller_text_drops_ads():
     assert seller_text(t) == "Gentra 2020\nHolati zo'r, kraska yo'q"
     long = "#Cobalt LTZ автомат сотилади 📅 йили 2024 👣 пробег 23,000 км 🎨 оқ ранг 💰 12 000$ 📞 +998 ●● ●●● ●● ●● 🔗 https://avtoelon.uz/a/show/1"
     assert seller_text(long) == "#Cobalt LTZ автомат сотилади йили 2024 пробег 23,000 км оқ ранг 12 000$"
+
+
+def test_installment():
+    assert 3000 in details("Nasiya\n- Нархи: 3.000$ бошига\n- 22 ой - 412$")["dp"]
+    assert 6000 in details("Narxi: 6,000$ puli borga 1-2 yilga nasiyaga kelishiladi")["dp"]
+    assert 10000 in details("Boshiga 10,000$ — 12 oy 1,500$")["dp"]
+    assert "dp" not in details("tsena 69.900 nalichnie. nasiya savdo avto kredit lizing est")

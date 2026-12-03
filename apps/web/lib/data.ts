@@ -3,7 +3,7 @@
 /** Подробности из текста объявления (только в full.json — страница машины). */
 export type Details = {
   cl?: string; pos?: string; posn?: number; paint?: string; gas?: string; drive?: string; body?: string;
-  opts?: string[]; torg?: 1; obmen?: 1; kredit?: 1; gen?: 1; owners?: number; cond?: string; note?: string;
+  opts?: string[]; rs?: 1; torg?: 1; obmen?: 1; kredit?: 1; gen?: 1; owners?: number; cond?: string; note?: string;
 };
 
 export type Car = {
@@ -15,7 +15,7 @@ export type Car = {
   also?: { src: string; url: string; p: number | null; d: string | null }[];  // та же машина в других каналах
   x?: Details;
   // короткие поля ленты для фильтров
-  cl?: string; ps?: number; pz?: 1; gs?: string; tg?: 1; ob?: 1; kr?: 1; dr?: string;
+  cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1; tg?: 1; ob?: 1; kr?: 1; dr?: string;
 };
 export type Data = { updated: string; sold7?: number; items: Car[] };
 
@@ -61,18 +61,21 @@ export const OTHER_MODEL = "другая модель";
 /** «Chevrolet Cobalt» — без года (год показываем отдельно). Для «другой модели» — только марка. */
 export const carName = (c: Pick<Car, "mk" | "md" | "t">) => (c.mk ? (c.md && c.md !== OTHER_MODEL ? `${c.mk} ${c.md}` : c.mk) : c.t);
 
+/** Продаётся в рассрочку: указанная цена — первый взнос, а не стоимость машины. */
+export const isRs = (c: Pick<Car, "rs" | "x">) => !!(c.rs || c.x?.rs);
+
 export type Market = { median: number; diff: number; count: number; prices: number[] } | null;
 
 /** Рынок: медиана цен той же модели ±1 год. Нужно минимум 8 машин; «другая модель» не сравнивается. */
 export function marketIndex(items: Car[]) {
   const by = new Map<string, number[]>();
-  for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL) {
+  for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL && !isRs(c)) {
     const k = `${c.mk}|${c.md}|${c.y}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c.p);
   }
   const cache = new Map<string, number[]>();
   return (c: Car): Market => {
-    if (!c.p || !c.y || c.md === OTHER_MODEL) return null;
+    if (!c.p || !c.y || c.md === OTHER_MODEL || isRs(c)) return null;
     const key = `${c.mk}|${c.md}|${c.y}`;
     let ps = cache.get(key);
     if (!ps) {

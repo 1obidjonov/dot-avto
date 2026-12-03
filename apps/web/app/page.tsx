@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { type Car, LOW, OTHER_MODEL, ageDays, fmt, plural } from "@/lib/data";
+import { type Car, LOW, OTHER_MODEL, ageDays, isRs, fmt, plural } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { sorter } from "@/lib/filters";
 import { useStore } from "@/lib/store";
@@ -62,7 +62,7 @@ export default function Home() {
   const items = feed?.data.items ?? [];
   const market = feed?.market ?? (() => null);
   const picks = useMemo(() => {
-    const withPh = items.filter((c) => c.ph.length > 0);
+    const withPh = items.filter((c) => c.ph.length > 0 && !isRs(c));
     const fresh = [...withPh].sort(sorter("new", market)).slice(0, 12);
     const deals = withPh.filter((c) => (market(c)?.diff ?? 0) <= LOW && (market(c)?.diff ?? 0) > -0.45 && ageDays(c.d) <= 7).sort(sorter("deal", market)).slice(0, 12);
     const clean = withPh.filter((c) => c.pz && ageDays(c.d) <= 7).sort(sorter("new", market)).slice(0, 12);

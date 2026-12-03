@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { type Car, type Data, LOW, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, marketIndex, plural } from "@/lib/data";
+import { type Car, type Data, LOW, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
 import { DotHisto, DotScale, Glyph, type GlyphName, MarketBar } from "../../dots";
 import { CarCard, MarketMark, Price } from "../../ui";
 import { Actions, Back, BuyBar, Gallery, Viewed } from "../parts";
@@ -35,7 +35,7 @@ const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.repla
 const original = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/[ \t]{2,}/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 /** В ленту карточек «похожих» — облегчённая машина, как в listings.json. */
 const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefined, ph: x.ph.slice(0, 1), pc: x.ph.length,
-  cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, dr: x.x?.drive });
+  cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, rs: x.x?.rs, dr: x.x?.drive });
 
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
 
@@ -110,6 +110,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
               <h1 className="h">{name}</h1>
             </div>
             <Price p={c.p} rate={rate} big />
+            {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />рассрочка</span> Это первый взнос, а не цена машины. Сроки и платежи — в описании продавца.</p>}
             {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? "Торг уместен" : "", note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} url={c.url!} title={`${name} ${c.y ?? ""}`} />
             {m && (

@@ -244,6 +244,8 @@ button.hcol { cursor: pointer; }
 .mk.low { color: var(--acc); }
 .mk.low i { background: var(--acc); }
 .mk.mid i { background: var(--fg); }
+.mk.rs { color: var(--fg); }
+.mk.rs i { background: none; box-shadow: inset 0 0 0 1.5px var(--fg); }
 
 .grid.rows .card { grid-template-columns: minmax(0, 300px) 1fr; grid-template-rows: none; }
 .grid.rows .ph { aspect-ratio: auto; min-height: 210px; }

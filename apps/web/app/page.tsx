@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { type Car, type Data, FUEL, TRANS, ageDays, ago, fmt, marketIndex } from "@/lib/data";
+import { type Dict, dropTokens, parseQuery, restScore } from "@/lib/search";
 import { CarCard } from "./ui";
 
 type F = { q: string; mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
@@ -14,11 +15,15 @@ const num = (s: string) => (s ? Number(s.replace(/\s/g, "")) : null);
 
 export default function Feed() {
   const [data, setData] = useState<Data | null>(null);
+  const [dict, setDict] = useState<Dict | null>(null);
   const [f, setF] = useState<F>(EMPTY);
   const [limit, setLimit] = useState(PAGE);
   const set = (p: Partial<F>) => { setF((o) => ({ ...o, ...p })); setLimit(PAGE); };
 
-  useEffect(() => { fetch("/data/listings.json").then((r) => r.json()).then(setData); }, []);
+  useEffect(() => {
+    fetch("/data/listings.json").then((r) => r.json()).then(setData);
+    fetch("/data/search.json").then((r) => (r.ok ? r.json() : null)).then(setDict).catch(() => setDict(null));
+  }, []);
 
   // фильтры живут в адресе: ссылкой на поиск можно поделиться, «назад» из карточки возвращает к нему
   useEffect(() => {
@@ -37,14 +42,22 @@ export default function Feed() {
   const items = data?.items ?? [];
   const market = useMemo(() => marketIndex(items), [items]);
   const makes = useMemo(() => uniq(items.map((c) => c.mk)), [items]);
-  const models = useMemo(() => uniq(items.filter((c) => !f.mk || c.mk === f.mk).map((c) => c.md)), [items, f.mk]);
   const regions = useMemo(() => uniq(items.map((c) => c.rg)), [items]);
 
+  // строка поиска -> фильтры; поля, заданные вручную, главнее
+  const parsed = useMemo(() => parseQuery(f.q, dict), [f.q, dict]);
+  const eff = useMemo(() => {
+    const e = { ...f } as Record<string, string | boolean>;
+    for (const [k, v] of Object.entries(parsed.filters)) if (e[k] === EMPTY[k as keyof F]) e[k] = v as string | boolean;
+    return e as F;
+  }, [f, parsed]);
+
+  const models = useMemo(() => uniq(items.filter((c) => !eff.mk || c.mk === eff.mk).map((c) => c.md)), [items, eff.mk]);
+
   const list = useMemo(() => {
-    const q = f.q.trim().toLowerCase();
+    const f = eff;
     const [y1, y2, p1, p2, km2] = [num(f.yFrom), num(f.yTo), num(f.pFrom), num(f.pTo), num(f.kmTo)];
     const out = items.filter((c) =>
-      (!q || `${c.t} ${c.ct ?? ""} ${c.rg ?? ""}`.toLowerCase().includes(q)) &&
       (!f.mk || c.mk === f.mk) && (!f.md || c.md === f.md) &&
       (!y1 || (c.y ?? 0) >= y1) && (!y2 || (c.y ?? 9999) <= y2) &&
       (!p1 || (c.p ?? 0) >= p1) && (!p2 || (c.p != null && c.p <= p2)) &&
@@ -61,8 +74,14 @@ export default function Feed() {
       // выгодность с поправкой на свежесть: месячное объявление «дороже» на 10 п.п. — его, скорее всего, уже продали
       deal: (a, b) => (market(a)?.diff ?? 1) + Math.min(ageDays(a.d), 90) / 300 - (market(b)?.diff ?? 1) - Math.min(ageDays(b.d), 90) / 300,
     };
-    return out.sort(by[f.sort]);
-  }, [items, f, market]);
+    out.sort(by[f.sort]);
+    // нераспознанные слова не отсекают, а поднимают совпавшие машины
+    if (parsed.rest.length) {
+      const sc = new Map(out.map((c) => [c.id, restScore(`${c.t} ${c.ct ?? ""} ${c.rg ?? ""}`, parsed.rest)]));
+      out.sort((a, b) => sc.get(b.id)! - sc.get(a.id)!);
+    }
+    return out;
+  }, [items, eff, market, parsed]);
 
   const lowCount = useMemo(() => items.filter((c) => (market(c)?.diff ?? 0) <= -0.1).length, [items, market]);
 
@@ -78,7 +97,14 @@ export default function Feed() {
       <section className="panel">
         <div className="filters">
           <label className="fld wide"><span className="lbl">поиск</span>
-            <input className="inp" placeholder="Cobalt, Gentra 2022, автомат…" value={f.q} onChange={(e) => set({ q: e.target.value })} /></label>
+            <input className="inp" placeholder="кобальт 2020 автомат до 12к ташкент" value={f.q} onChange={(e) => set({ q: e.target.value })}
+              enterKeyHint="search" autoComplete="off" spellCheck={false} /></label>
+          {parsed.chips.length > 0 && (
+            <div className="chips wide" aria-label="Распознано в поиске">
+              {parsed.chips.map((ch) => (
+                <button key={ch.label} className="chip on" title="Убрать из поиска" onClick={() => set({ q: dropTokens(f.q, ch.tokens) })}>
+                  {ch.label} ×</button>))}
+            </div>)}
           <label className="fld"><span className="lbl">марка</span>
             <select className="inp" value={f.mk} onChange={(e) => set({ mk: e.target.value, md: "" })}>
               <option value="">Все</option>{makes.map((x) => <option key={x}>{x}</option>)}</select></label>

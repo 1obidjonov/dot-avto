@@ -6,6 +6,7 @@
   stats                            короткая сводка по базе
 """
 import argparse
+import re
 import time
 from pathlib import Path
 from datetime import datetime, timezone
@@ -224,9 +225,11 @@ def _search_dict(conn, path):
             if not slug.startswith("_"):
                 models.extend([norm(a), spec["_name"], al[0]] for a in dict.fromkeys(al))
     known = {(m[1], m[2]) for m in models}
-    for mk, md in conn.execute("SELECT mk.name, md.name FROM catalog_models md JOIN catalog_makes mk ON mk.id = md.make_id "
-                               "WHERE md.slug <> 'other'"):
-        if (mk, md) not in known:  # модели из запасного разбора («Farizon», «Velite 6»)
+    junk = re.compile(r"^(mexanika|mehanika|avtomat|luxe|lyuks|full|kraska|toza|pozi|motor|gaz|benzin|propan|metan|\d+)\b")
+    for mk, md in conn.execute("""SELECT mk.name, md.name FROM catalog_models md JOIN catalog_makes mk ON mk.id = md.make_id
+                                  JOIN listings l ON l.model_id = md.id AND l.status = 'active'
+                                  WHERE md.slug <> 'other' GROUP BY 1, 2 HAVING count(*) >= 2"""):
+        if (mk, md) not in known and not junk.match(norm(md)):  # модели из запасного разбора («Farizon», «Velite 6»)
             models.append([norm(md), mk, md])
     regions = []
     rj = json.loads((Path(catalog.__file__).parent / "regions.json").read_text())

@@ -92,7 +92,7 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
     reason = d.pop("sold_reason", None)
     no_contact = d.pop("no_contact", False)
     hashes = d.pop("photo_hashes", None)
-    row = conn.execute("SELECT id, price_amount, status, phone_hash FROM listings WHERE source_id=%s AND external_id=%s",
+    row = conn.execute("SELECT id, price_amount, status, phone_hash, photos FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]
     if row is None:
@@ -106,17 +106,20 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
         if hashes:
             conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s", (hashes, lid))
         return "created"
-    lid, old_price, old_status, old_ph = row
+    lid, old_price, old_status, old_ph, old_photos = row
+    new = d.get("photos").obj if d.get("photos") else []
+    real = lambda ps: bool(ps) and not str(ps[0]).startswith("embed:")  # noqa: E731
+    if real(old_photos) and (not new or not real(new)):
+        vals[COLS.index("photos")] = Jsonb(old_photos)  # уже найденные фото не затираем пустыми или заготовками
     if hashes:
         conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s AND photo_hashes IS NULL", (hashes, lid))
     if old_ph and not d.get("phone_hash") and no_contact and status == "active":
         status, reason = "sold", "phone_removed"  # номер убрали из объявления — продано
     if old_status == "sold":
         status = "sold"  # проданное не воскрешаем: ответ «сотилди» мог обработаться раньше самого поста
-    # фото не затираем пустым списком: у групп их подтягивает отдельный шаг (embeds)
-    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=COALESCE(NULLIF(%s::jsonb, %s::jsonb), {c})' if c == 'photos' else f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
+    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
                  "removed_at = CASE WHEN %s = 'sold' THEN COALESCE(removed_at, now()) END WHERE id=%s",
-                 [*(v for c, x in zip(COLS, vals) for v in ((x, "[]") if c == "photos" else (x,))), status, status, lid])
+                 [*vals, status, status, lid])
     if status == "sold" and old_status != "sold":
         _sold_event(conn, lid, old_price, reason)
         return "updated"

@@ -51,3 +51,28 @@ def test_big_plus_two():
 
 def test_framed_single_photo():
     assert frames(grid([(40, 40, 720, 520)], (800, 600))) is None
+
+
+def test_sky_not_cut():
+    """Обычное фото: ровное небо сверху, машина снизу — не режем."""
+    im = Image.new("RGB", (800, 600), (150, 190, 230))
+    im.paste(photo(800, 330), (0, 270))
+    assert frames(jpg(im)) is None
+
+
+def test_big_plus_two_keeps_width():
+    f = frames(grid([(0, 0, 530, 600), (540, 0, 260, 295), (540, 305, 260, 295)], (800, 600)))
+    assert f and f["w"] == 800
+
+
+def test_group_media_neighbors():
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace as M
+    from dotavto.sources.tg_api import _media
+    t = datetime(2026, 1, 1)
+    msgs = [M(id=10, photo=None, grouped_id=None, sender_id=1, date=t, message="Gentra 2020 narxi 10000$"),
+            M(id=9, photo=1, grouped_id=5, sender_id=1, date=t - timedelta(seconds=30), message=""),
+            M(id=8, photo=1, grouped_id=5, sender_id=1, date=t - timedelta(seconds=31), message=""),
+            M(id=7, photo=1, grouped_id=None, sender_id=2, date=t - timedelta(seconds=40), message="")]
+    assert [m.id for m in _media(msgs, 0)] == [8, 9]
+    assert [m.id for m in _media(msgs, 1)] == [8, 9]

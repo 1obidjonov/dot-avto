@@ -117,23 +117,45 @@ def messages(c: TelegramClient, name: str, days: int = 90, limit: int = 1500, th
     Для объявлений с фото считаем хэш миниатюры (до `thumbs` штук за проход) — для склейки дублей."""
     from dotavto.photos import dhash
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    posts, complete = [], True
+    complete, msgs = True, []
     for i, m in enumerate(c.iter_messages(name, limit=limit)):
         if m.date < since:
             break
         if i == limit - 1:
             complete = False
-        if p := to_post(m, name):
-            if thumbs and m.photo and (d := extract(p)) and d.get("make") and d.get("price_amount"):
-                try:
-                    data = _call(c.download_media, m, bytes, thumb=-1 if len(m.photo.sizes) < 3 else 1)
-                    if data:
-                        p.photo_hashes = [dhash(data)]
-                        thumbs -= 1
-                except Exception:  # noqa: BLE001 — без хэша склеим по телефону/тексту
-                    pass
-            posts.append(p)
+        msgs.append(m)
+    posts = []
+    for k, m in enumerate(msgs):
+        if not (p := to_post(m, name)):
+            continue
+        media = _media(msgs, k)
+        # ссылки на фото — через публичный виджет поста (шаг embeds): «embed:<id сообщения с фото>»
+        p.photos = [f"embed:{x.id}" for x in media][:10]
+        if thumbs and media and (d := extract(p)) and d.get("make") and d.get("price_amount"):
+            try:
+                ph = media[0].photo
+                data = _call(c.download_media, media[0], bytes, thumb=-1 if len(ph.sizes) < 3 else 1)
+                if data:
+                    p.photo_hashes = [dhash(data)]
+                    thumbs -= 1
+            except Exception:  # noqa: BLE001 — без хэша склеим по телефону/тексту
+                pass
+        posts.append(p)
     return posts, complete
+
+
+def _media(msgs: list, k: int) -> list:
+    """Фото объявления в группе: само сообщение, его альбом, а если текст отправлен отдельно —
+    фото того же автора, присланные в пределах трёх минут до или после (без своего длинного текста)."""
+    m = msgs[k]
+    near = msgs[max(0, k - 12):k + 13]
+    out = [m] if m.photo else []
+    if m.grouped_id:
+        out += [x for x in near if x is not m and x.grouped_id == m.grouped_id and x.photo]
+    if not out and m.sender_id:
+        out = [x for x in near if x is not m and x.photo and x.sender_id == m.sender_id
+               and abs((x.date - m.date).total_seconds()) <= 180 and len(x.message or "") < 40]
+    return sorted(out, key=lambda x: x.id)
 
 
 def existing(c: TelegramClient, name: str, ids: list[int]) -> set[int]:

@@ -162,9 +162,12 @@ def cmd_discover(conn, out_dir: str):
 def _cut(urls: list[str], fr: list | None, cap: int = 12) -> list[str]:
     """Фото карточки: коллаж -> отдельные кадры «url#x,y,w,h,ar» (доли исходника; витрина вырезает кадр сама)."""
     out: list[str] = []
+    urls = [u for u in urls if not str(u).startswith("embed:")]
     for i, u in enumerate(urls[:6]):
         f = fr[i] if fr and i < len(fr) else None
-        out += [f"{u}#{x},{y},{w},{h},{f['ar']}" for x, y, w, h in f["r"]] if f else [u]
+        # кадры уже 300 px в исходнике на сайте будут мыльными — такой коллаж показываем целиком
+        big = [r for r in f["r"] if r[2] * f.get("w", 1280) >= 300] if f else []
+        out += [f"{u}#{x},{y},{w},{h},{f['ar']}" for x, y, w, h in big] if len(big) >= 2 and len(big) == len(f["r"]) else [u]
     return out[:cap]
 
 
@@ -274,35 +277,42 @@ def cmd_photos(conn, days: int = 120):
     print(f"фото: {len(jobs)} объявлений, с хэшами {sum(bool(h) for h in res.values())}")
 
 
-def cmd_embeds(conn, limit: int = 3000):
-    """Фото постов из групп (собраны через аккаунт, ссылок на фото нет) — через публичный виджет поста."""
+def cmd_embeds(conn, limit: int = 4000):
+    """Фото постов из групп: заготовки «embed:<id>» (и старые посты без фото) -> ссылки из публичного виджета поста."""
     from psycopg.types.json import Jsonb
     from dotavto import photos
-    jobs = conn.execute("""SELECT l.id, s.code, l.external_id FROM listings l JOIN sources s ON s.id = l.source_id
-                           WHERE s.kind = 'telegram' AND l.status = 'active' AND jsonb_array_length(l.photos) = 0
-                             AND NOT (COALESCE(l.extra, '{}'::jsonb) ? 'embed') AND l.published_at > now() - interval '60 days'
+    rows = conn.execute("""SELECT l.id, s.code, l.external_id, l.photos FROM listings l JOIN sources s ON s.id = l.source_id
+                           WHERE s.kind = 'telegram' AND l.status = 'active' AND l.published_at > now() - interval '60 days'
+                             AND (l.photos->>0 LIKE 'embed:%%'
+                                  OR jsonb_array_length(l.photos) = 0 AND NOT (COALESCE(l.extra, '{}'::jsonb) ? 'embed'))
                            ORDER BY l.published_at DESC LIMIT %s""", (limit,)).fetchall()
-    res = photos.fetch_embeds([(i, code.removeprefix("tg:"), ext) for i, code, ext in jobs])
+    jobs = []
+    for lid, code, ext, ph in rows:
+        ids = [p.removeprefix("embed:") for p in ph if str(p).startswith("embed:")] or [ext]
+        jobs.append((lid, code.removeprefix("tg:"), ids[:4]))  # альбом виджет обычно показывает целиком — хватает пары запросов
+    res = photos.fetch_embeds(jobs)
     for lid, urls in res.items():
-        conn.execute("UPDATE listings SET photos = CASE WHEN %s THEN %s ELSE photos END, "
-                     "extra = COALESCE(extra, '{}'::jsonb) || '{\"embed\": 1}' WHERE id=%s", (bool(urls), Jsonb(urls), lid))
+        conn.execute("UPDATE listings SET photos = %s, extra = (COALESCE(extra, '{}'::jsonb) - 'frames') || '{\"embed\": 1}' WHERE id=%s",
+                     (Jsonb(urls), lid))
     conn.commit()
     print(f"фото из групп: {len(jobs)} постов, с фото {sum(bool(u) for u in res.values())}")
 
 
-def cmd_frames(conn, limit: int = 2500):
+def cmd_frames(conn, limit: int = 5000):
     """Коллажи -> отдельные кадры (прямоугольники в долях; витрина вырезает при показе)."""
     from psycopg.types.json import Jsonb
     from dotavto import photos
     jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0
-                           AND NOT (COALESCE(extra, '{}'::jsonb) ? 'frames') AND published_at > now() - interval '60 days'
+                           AND COALESCE(extra->>'fv', '') <> '2' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '60 days'
                            ORDER BY published_at DESC LIMIT %s""", (limit,)).fetchall()
     res = photos.fetch_frames([(i, list(p)) for i, p in jobs])
     for lid, fr in res.items():
-        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb({"frames": fr}), lid))
+        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb({"frames": fr, "fv": "2"}), lid))
     conn.commit()
     n = sum(1 for fr in res.values() for f in fr if f)
-    print(f"коллажи: {len(jobs)} объявлений, разрезано фото {n} из {sum(len(fr) for fr in res.values())}")
+    ws = sorted(f["w"] for fr in res.values() for f in fr if f)
+    print(f"коллажи: {len(jobs)} объявлений, разрезано фото {n} из {sum(len(fr) for fr in res.values())}; "
+          f"ширина коллажей: медиана {ws[len(ws) // 2] if ws else 0} px")
 
 
 def cmd_reparse(conn):

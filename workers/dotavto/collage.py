@@ -9,7 +9,7 @@ from PIL import Image
 SIDE = 360        # длинная сторона рабочей копии
 FLAT = 7.0        # СКО цвета вдоль линии, ниже которого линия — однотонная (рамка, разделитель)
 EDGE = 28.0       # перепад между соседними линиями пикселей, который считаем краем
-SEAM = 0.62       # доля длины линии, на которой есть край, чтобы считать её разрезом
+SEAM = 0.8        # доля длины линии, на которой есть край, чтобы считать её разрезом
 MIN = 0.16        # кадр не уже этой доли картинки
 Rect = tuple[int, int, int, int]  # x, y, w, h в пикселях рабочей копии
 
@@ -55,7 +55,8 @@ def _cuts(a: np.ndarray, r: Rect, axis: int, lim: int) -> list[tuple[int, int]]:
             if j < hi + int(n * 0.05):
                 out.append((i, j))
             i = j
-        elif edge[i - 1] >= SEAM and edge[i - 1] >= edge[max(i - 3, 0):i + 2].max():  # прямой шов без рамки
+        elif edge[i - 1] >= SEAM and edge[i - 1] >= edge[max(i - 3, 0):i + 2].max() \
+                and min(abs(i / n - q) for q in (1 / 2, 1 / 3, 2 / 3, 1 / 4, 3 / 4)) < 0.025:  # прямой шов без рамки — только на ровной доле
             out.append((i, i))
             i += 3
         else:
@@ -90,16 +91,28 @@ def _split(a: np.ndarray, r: Rect, lim: tuple[int, int], depth: int = 0) -> list
     return [r]
 
 
+def _detail(a: np.ndarray, p: Rect) -> float:
+    """Насколько кусок «живой»: средний перепад яркости. У неба, стены, пустого фона он маленький."""
+    x, y, w, h = p
+    g = a[y:y + h, x:x + w].mean(axis=-1)
+    return float(np.abs(np.diff(g, axis=0)).mean() + np.abs(np.diff(g, axis=1)).mean())
+
+
 def frames(data: bytes) -> dict | None:
-    """Кадры коллажа -> {"ar": ширина/высота исходника, "r": [[x, y, w, h], ...] в долях} или None, если это одно фото."""
+    """Кадры коллажа -> {"ar": ширина/высота, "w": ширина исходника в px, "r": [[x, y, w, h], ...] в долях} или None.
+    Сомневаемся — не режем: лучше целый коллаж, чем кадр с одним небом."""
     try:
+        im = Image.open(io.BytesIO(data))
+        W0 = im.width
         a = _load(data)
     except Exception:  # noqa: BLE001 — битая картинка
         return None
     H, W = a.shape[:2]
     parts = _split(a, (0, 0, W, H), (int(W * MIN), int(H * MIN)))
-    # выкидываем полоски-плашки (номер телефона, логотип) и почти однотонные куски
-    good = [p for p in parts if 0.45 <= p[2] / p[3] <= 2.4 and a[p[1]:p[1] + p[3], p[0]:p[0] + p[2]].std() > 14]
-    if len(good) < 2:
+    if len(parts) < 2 or any(not 0.45 <= p[2] / p[3] <= 2.4 for p in parts):
         return None
-    return {"ar": round(W / H, 4), "r": [[round(x / W, 4), round(y / H, 4), round(w / W, 4), round(h / H, 4)] for x, y, w, h in good]}
+    det = [_detail(a, p) for p in parts]
+    if min(det) < 2.5 or min(det) < 0.4 * float(np.median(det)):
+        return None  # в одном из кусков пусто — скорее всего, разрезали обычное фото по горизонту
+    return {"ar": round(W / H, 4), "w": W0,
+            "r": [[round(x / W, 4), round(y / H, 4), round(w / W, 4), round(h / H, 4)] for x, y, w, h in parts]}

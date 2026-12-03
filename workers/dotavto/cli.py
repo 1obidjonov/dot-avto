@@ -7,6 +7,7 @@
 """
 import argparse
 import time
+from datetime import datetime, timezone
 from collections import Counter
 
 from psycopg.types.json import Jsonb
@@ -66,8 +67,9 @@ def cmd_tg(conn, channels: list[str], pages: int):
         for ch in channels:
             sid = db.source_id(conn, f"tg:{ch.lower()}", "telegram", ch)
 
-            def pages_of(ch=ch):
-                before = None
+            def pages_of(ch=ch, sid=sid):
+                before, idle = None, 0
+                top = conn.execute("SELECT max(external_id::bigint) FROM listings WHERE source_id=%s", (sid,)).fetchone()[0] or 0
                 for _ in range(pages):
                     try:
                         posts = tg.parse_page(tg.fetch_page(http, ch, before), ch)
@@ -77,6 +79,10 @@ def cmd_tg(conn, channels: list[str], pages: int):
                     if not posts:
                         return
                     yield posts
+                    # две страницы подряд без новых постов — дальше уже виденное, хватит
+                    idle = idle + 1 if max(p.id for p in posts) <= top else 0
+                    if idle >= 2:
+                        return
                     before = min(p.id for p in posts)
                     time.sleep(1.0)  # вежливо
             _ingest(conn, sid, ch, pages_of(), usd_rate)
@@ -88,12 +94,16 @@ def cmd_tgapi(conn, groups: list[str], days: int):
     usd_rate = fx.usd_rate(conn)
     c = tg_api.client()
     for g in groups:
+        sid = db.source_id(conn, f"tg:{g.lower()}", "telegram", g)
+        last = conn.execute("SELECT max(published_at) FROM listings WHERE source_id=%s", (sid,)).fetchone()[0]
         try:
-            posts, _ = tg_api.messages(c, g, days)
+            # уже собранная группа — только последние сутки сверх виденного, иначе весь период
+            d = days if last is None else min(days, max(1, (datetime.now(timezone.utc) - last).days + 1))
+            posts, _ = tg_api.messages(c, g, d)
         except Exception as e:  # noqa: BLE001 — группа закрылась/переименована
             print(f"  {g}: {type(e).__name__}: {e}")
             continue
-        _ingest(conn, db.source_id(conn, f"tg:{g.lower()}", "telegram", g), g, [posts], usd_rate, strict=True)
+        _ingest(conn, sid, g, [posts], usd_rate, strict=True)
         time.sleep(2)
     c.disconnect()
 

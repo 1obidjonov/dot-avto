@@ -1,0 +1,111 @@
+{
+  "_": "make -> model -> алиасы (латиница или кириллица; нормализуются при загрузке). Первым идёт отображаемое имя.",
+  "chevrolet": {
+    "_name": "Chevrolet",
+    "cobalt": ["Cobalt", "кобальт", "kobalt", "r4"],
+    "gentra": ["Gentra", "жентра", "джентра", "jentra"],
+    "lacetti": ["Lacetti", "ласетти", "ласети", "laceti", "lasetti"],
+    "nexia": ["Nexia", "нексия", "нексиа", "neksiya", "neksia", "r3", "nexia 3"],
+    "spark": ["Spark", "спарк", "r2"],
+    "malibu": ["Malibu", "малибу"],
+    "tracker": ["Tracker", "трекер", "treker"],
+    "onix": ["Onix", "оникс", "oniks"],
+    "captiva": ["Captiva", "каптива", "kaptiva"],
+    "epica": ["Epica", "эпика", "епика", "epika"],
+    "orlando": ["Orlando", "орландо"],
+    "equinox": ["Equinox", "эквинокс", "ekvinoks"],
+    "damas": ["Damas", "дамас"],
+    "labo": ["Labo", "лабо"],
+    "matiz": ["Matiz", "матиз"],
+    "monza": ["Monza", "монза"],
+    "traverse": ["Traverse", "траверс"],
+    "tahoe": ["Tahoe", "тахо"],
+    "trailblazer": ["Trailblazer", "трейлблейзер"]
+  },
+  "daewoo": {
+    "_name": "Daewoo",
+    "tico": ["Tico", "тико"],
+    "nexia-classic": ["Nexia (Daewoo)", "nexia 1", "nexia 2", "нексия 1", "нексия 2"],
+    "espero": ["Espero", "эсперо", "есперо"],
+    "matiz-classic": ["Matiz (Daewoo)"]
+  },
+  "ravon": {
+    "_name": "Ravon",
+    "r2": ["Ravon R2", "ravon r2"],
+    "r3": ["Ravon R3", "ravon r3"],
+    "r4": ["Ravon R4", "ravon r4"]
+  },
+  "lada": {
+    "_name": "Lada",
+    "granta": ["Granta", "гранта"],
+    "vesta": ["Vesta", "веста"],
+    "niva": ["Niva", "нива"],
+    "priora": ["Priora", "приора"],
+    "2107": ["2107", "семёрка", "семерка"]
+  },
+  "byd": {
+    "_name": "BYD",
+    "song-plus": ["Song Plus", "song plus", "сонг плюс"],
+    "song-pro": ["Song Pro", "song pro"],
+    "chazor": ["Chazor", "чазор"],
+    "han": ["Han", "byd han"],
+    "seal": ["Seal", "byd seal"],
+    "e2": ["E2", "byd e2"],
+    "qin-plus": ["Qin Plus", "qin plus"]
+  },
+  "chery": {
+    "_name": "Chery",
+    "tiggo-7": ["Tiggo 7", "tiggo 7", "тигго 7"],
+    "tiggo-8": ["Tiggo 8", "tiggo 8", "тигго 8"],
+    "tiggo-4": ["Tiggo 4", "tiggo 4"],
+    "arrizo-6": ["Arrizo 6", "arrizo 6"],
+    "arrizo-8": ["Arrizo 8", "arrizo 8"]
+  },
+  "haval": {
+    "_name": "Haval",
+    "jolion": ["Jolion", "жолион", "джолион"],
+    "h6": ["H6", "haval h6"],
+    "m6": ["M6", "haval m6"],
+    "dargo": ["Dargo", "дарго"]
+  },
+  "kia": {
+    "_name": "Kia",
+    "k5": ["K5", "kia k5", "к5"],
+    "sportage": ["Sportage", "спортейж", "спортаж"],
+    "sorento": ["Sorento", "соренто"],
+    "carnival": ["Carnival", "карнивал"],
+    "rio": ["Rio", "kia rio", "рио"],
+    "seltos": ["Seltos", "селтос"]
+  },
+  "hyundai": {
+    "_name": "Hyundai",
+    "sonata": ["Sonata", "соната"],
+    "elantra": ["Elantra", "элантра"],
+    "tucson": ["Tucson", "туксон", "тусан"],
+    "santa-fe": ["Santa Fe", "санта фе"],
+    "accent": ["Accent", "акцент"],
+    "creta": ["Creta", "крета"]
+  },
+  "toyota": {
+    "_name": "Toyota",
+    "camry": ["Camry", "камри"],
+    "corolla": ["Corolla", "королла"],
+    "land-cruiser": ["Land Cruiser", "ленд крузер", "land cruiser", "lc200", "lc300"],
+    "rav4": ["RAV4", "рав4", "rav 4"],
+    "prado": ["Prado", "прадо"]
+  },
+  "mercedes-benz": {
+    "_name": "Mercedes-Benz",
+    "e-class": ["E-Class", "e class", "w211", "w212", "w213"],
+    "s-class": ["S-Class", "s class", "w221", "w222", "w223"]
+  },
+  "volkswagen": {
+    "_name": "Volkswagen",
+    "id-4": ["ID.4", "id4", "id 4"],
+    "id-6": ["ID.6", "id6", "id 6"]
+  },
+  "zeekr": {"_name": "Zeekr", "001": ["001", "zeekr 001"], "7x": ["7X", "zeekr 7x"]},
+  "li-auto": {"_name": "Li Auto", "l7": ["L7", "li l7"], "l9": ["L9", "li l9"]},
+  "tesla": {"_name": "Tesla", "model-3": ["Model 3", "tesla model 3"], "model-y": ["Model Y", "tesla model y"]},
+  "isuzu": {"_name": "Isuzu", "npr": ["NPR", "isuzu npr"]}
+}

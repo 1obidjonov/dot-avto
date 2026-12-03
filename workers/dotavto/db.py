@@ -1,0 +1,87 @@
+"""Postgres: миграции, upsert объявлений с историей событий."""
+import os
+from pathlib import Path
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+MIGRATIONS = Path(__file__).resolve().parents[2] / "db" / "migrations"
+
+
+def connect() -> psycopg.Connection:
+    return psycopg.connect(os.environ.get("DATABASE_URL", "postgresql:///dotavto"), autocommit=True)
+
+
+def migrate(conn) -> list[str]:
+    conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
+    done = {r[0] for r in conn.execute("SELECT version FROM schema_migrations")}
+    applied = []
+    for f in sorted(MIGRATIONS.glob("*.sql")):
+        if f.stem in done:
+            continue
+        sql = f.read_text().replace("CREATE TABLE schema_migrations", "CREATE TABLE IF NOT EXISTS schema_migrations")
+        with conn.transaction():
+            conn.execute(sql)
+            conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (f.stem,))
+        applied.append(f.stem)
+    return applied
+
+
+def source_id(conn, code: str, kind: str, title: str | None = None) -> int:
+    return conn.execute(
+        "INSERT INTO sources (code, kind, title) VALUES (%s,%s,%s) "
+        "ON CONFLICT (code) DO UPDATE SET title = COALESCE(EXCLUDED.title, sources.title) RETURNING id",
+        (code, kind, title)).fetchone()[0]
+
+
+_catalog_ids: dict = {}
+
+
+def catalog_ids(conn, make: str | None, model: str | None):
+    if not make:
+        return None, None
+    key = (make, model)
+    if key not in _catalog_ids:
+        from dotavto import catalog
+        mk_name, models = catalog._models()[1][make]
+        mk = conn.execute("INSERT INTO catalog_makes (slug, name) VALUES (%s,%s) ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name RETURNING id",
+                          (make, mk_name)).fetchone()[0]
+        md = None
+        if model:
+            md = conn.execute("INSERT INTO catalog_models (make_id, slug, name) VALUES (%s,%s,%s) "
+                              "ON CONFLICT (make_id, slug) DO UPDATE SET name=EXCLUDED.name RETURNING id",
+                              (mk, model, models[model])).fetchone()[0]
+        _catalog_ids[key] = (mk, md)
+    return _catalog_ids[key]
+
+
+COLS = ["url", "published_at", "title", "description", "price_amount", "price_currency", "price_usd", "price_note",
+        "make_id", "model_id", "raw_model", "year", "mileage_km", "engine_l", "fuel", "transmission", "paint",
+        "region", "city", "phone_hash", "photos", "parser_version", "parse_confidence"]
+
+
+def upsert_listing(conn, src_id: int, d: dict) -> str:
+    """-> 'created' | 'updated' | 'same'."""
+    d = dict(d)
+    d["make_id"], d["model_id"] = catalog_ids(conn, d.pop("make", None), d.pop("model", None))
+    d["price_usd"] = d["price_amount"] if d.get("price_currency") == "USD" else None
+    d["photos"] = Jsonb(d.get("photos") or [])
+    row = conn.execute("SELECT id, price_amount FROM listings WHERE source_id=%s AND external_id=%s",
+                       (src_id, d["external_id"])).fetchone()
+    vals = [d.get(c) for c in COLS]
+    if row is None:
+        lid = conn.execute(
+            f"INSERT INTO listings (source_id, external_id, {', '.join(COLS)}) VALUES (%s,%s,{', '.join(['%s'] * len(COLS))}) RETURNING id",
+            [src_id, d["external_id"], *vals]).fetchone()[0]
+        conn.execute("INSERT INTO listing_events (listing_id, type, new) VALUES (%s,'created',%s)",
+                     (lid, Jsonb({"price": d.get("price_amount")})))
+        return "created"
+    lid, old_price = row
+    conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status='active' WHERE id=%s",
+                 [*vals, lid])
+    new_price = d.get("price_amount")
+    if new_price is not None and old_price is not None and float(old_price) != float(new_price):
+        conn.execute("INSERT INTO listing_events (listing_id, type, old, new) VALUES (%s,'price_changed',%s,%s)",
+                     (lid, Jsonb({"price": float(old_price)}), Jsonb({"price": new_price})))
+        return "updated"
+    return "same"

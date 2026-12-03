@@ -1,0 +1,34 @@
+# Источники: разведка (декабрь 2026)
+
+| Источник | Доступ из облака (не UZ IP) | Как брать | Статус |
+|---|---|---|---|
+| OLX.uz | ❌ 403 от CloudFront на любой URL, включая API | `/api/v1/offers/` (JSON), нужен IP из Узбекистана | ждёт UZ-сервер |
+| Avtoelon.uz | ❌ главная открывается, а объявления и каталог отдают 404 (гео-фильтр, проверено и в Chromium) | HTML `/a/show/<id>`, каталог `/avto/<марка>/`. Фото на `kluz-photos-*.kcdn.online` (группа Kolesa). На сайте ~42 тыс. объявлений | ждёт UZ-сервер |
+| Telegram-каналы | ✅ `t.me/s/<канал>` без аккаунта, листаем назад через `?before=<id>` | Парсер `workers/dotavto/sources/telegram.py` | **работает** |
+| Telegram-группы (чаты) | превью нет | Telethon с аккаунтом, только с сервера | позже |
+
+**Вывод:** сборщики OLX и Avtoelon запускаются только с UZ-сервера. Telegram-каналы можно собирать откуда угодно.
+
+## Telegram: найденные каналы
+
+Посты в основном по шаблону (узбекская кириллица): «#Модель сотилади / Йили / Пробег / Краска / Ёқилғи / 💰 цена$ / ☎️ / 🏠 регион». Хватает разбора правилами, LLM пока не нужна.
+
+| Канал | Подписчики | Примечание |
+|---|---|---|
+| `mashinabozor` (=`namangan`) | 203K | Наманган, крупнейший |
+| `moshinabozor` (=`mashina_bozori`) | 35.9K | вся страна |
+| `avtobozor` | 20K | Фергана |
+| `avto_bozor` (=`shopirlar_xaydovchilar`) | 16.8K | |
+| `avto_elon` | 2.15K | |
+| `moshin_bozor_buxoro` | 1.43K | Бухара |
+| `avtobozor_qashqadaryo` | 1.36K | Кашкадарья |
+| `Avtosalon` | 1.62K | |
+| Сеть каналов по моделям: `CobaltR4bozor`, `LacettiGentraBozor`, `NexiaR3bozor`, `SparkR2bozor`, `DamasLabo_Bozor`, `MatizBozorUZB`, `TrackerBozori`, `MalibuBozorUZ`, `CaptivaBozorUZ`, `OnixBozori`, `EpicaBozori`, `OrlandoBozor`, `EquinoxBozor`, `TicoBozoriUz`, `LadaVAZbozor`, `RusAvtoBozor`, `InomarkaAvtoBozor`, `InomarkaBozorMercedesBMW`, `AvariyaMoshinalar` | 60–600 | мало подписчиков, но постят много и всегда по шаблону |
+
+Не объявления (исключены): `chevroletUzbekistan`, `uzautomotorscom` (официальные новости), `avtoelon` (канал сайта).
+
+**Как искать дальше:** каналы почти не ссылаются друг на друга, поэтому путь по упоминаниям даёт мало. Нужен поиск Telegram и похожие каналы (`channels.getChannelRecommendations`) через аккаунт (Telethon) на сервере. Это следующий шаг, когда будет сервер.
+
+## Первый прогон (8 каналов × 10 страниц)
+
+1214 объявлений. Заполненность полей: год 90–100%, модель 84–100%, цена 67–97%, пробег 80–90%, регион 78–100%. Нераспознанные модели — пробелы справочника (Chery Arrizo с опечатками, Changan, Jetour, Nissan, Kia Bongo) → фаза 3.

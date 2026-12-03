@@ -73,12 +73,14 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
   if (x.gen) terms.push(["doc", "Генеральная доверенность", "оформит"]);
 
   // рынок: распределение цен той же модели ±1 год, эта машина — красная
-  let histo: { bins: number[]; mark: number; cheaperThan: number } | null = null;
+  let histo: { bins: number[]; lo: number; hi: number; mark: number; cheaperThan: number } | null = null;
   if (m && c.p) {
-    const ps = m.prices, lo = ps[0], hi = ps[ps.length - 1], n = 20, w = Math.max(1, (hi - lo) / n);
+    // края — 5-й и 95-й перцентили: единичные выбросы (опечатки в цене) не сжимают шкалу
+    const ps = m.prices, q = (k: number) => ps[Math.min(ps.length - 1, Math.floor(ps.length * k))];
+    const lo = Math.min(q(0.05), c.p), hi = Math.max(q(0.95), c.p), n = 24, w = Math.max(1, (hi - lo) / n);
     const bins = Array<number>(n).fill(0);
-    for (const p of ps) bins[Math.min(n - 1, Math.floor((p - lo) / w))]++;
-    histo = { bins, mark: Math.min(n - 1, Math.floor((c.p - lo) / w)), cheaperThan: Math.round((ps.filter((p) => p > c.p!).length / ps.length) * 100) };
+    for (const p of ps) if (p >= lo && p <= hi) bins[Math.min(n - 1, Math.floor((p - lo) / w))]++;
+    histo = { bins, lo, hi, mark: Math.min(n - 1, Math.floor((c.p - lo) / w)), cheaperThan: Math.round((ps.filter((p) => p > c.p!).length / ps.length) * 100) };
   }
 
   const sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
@@ -90,6 +92,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
     .slice(0, 8).map(lite);
   const full = clean(c.tx ?? "");
   const me = lite(c);
+  const note = c.pn ? clean(c.pn).replace(/\$|сум|so.?m/gi, "").trim() : "";
 
   return (
     <main className="wrap">
@@ -105,7 +108,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
               <h1 className="h">{name}</h1>
             </div>
             <Price p={c.p} rate={rate} big />
-            {(x.torg || c.pn) && <span className="sm dim" style={{ marginTop: -8 }}>{x.torg ? "Торг уместен" : ""}{x.torg && c.pn ? " · " : ""}{c.pn ?? ""}</span>}
+            {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? "Торг уместен" : "", note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} url={c.url!} title={`${name} ${c.y ?? ""}`} />
             {m && (
               <div className="mkt">
@@ -119,8 +122,8 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
             <section aria-label="Характеристики">
               <div className="sec-h"><span className="h2">Характеристики</span><span className="lbl">из текста объявления</span></div>
               <div className="specs">
-                {tiles.map((t) => (
-                  <div key={t.k} className="spec-t">
+                {tiles.map((t, i) => (
+                  <div key={t.k} className="spec-t" style={{ ["--i" as string]: i }}>
                     <Glyph name={t.g} size={3} gap={1.6} />
                     <span className="lbl">{t.k}</span>
                     <span className={`v ${t.pix ? "pix" : ""}`}>{t.v}</span>
@@ -158,7 +161,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
                 <span className="mono dim">{m.count} {plural(m.count, "похожая машина", "похожие машины", "похожих машин")} · {c.y! - 1}–{c.y! + 1}</span>
               </div>
               <DotHisto bins={histo.bins} rows={7} mark={histo.mark} />
-              <div style={{ display: "flex", justifyContent: "space-between" }} className="mono dim"><span>{fmt(m.prices[0])} $</span><span>{fmt(m.prices[m.prices.length - 1])} $</span></div>
+              <div style={{ display: "flex", justifyContent: "space-between" }} className="mono dim"><span>{fmt(histo.lo)} $</span><span>{fmt(histo.hi)} $</span></div>
               <p className="title" style={{ margin: 0 }}>
                 {histo.cheaperThan >= 50 ? `Дешевле, чем ${histo.cheaperThan}% похожих` : `Дороже, чем ${100 - histo.cheaperThan}% похожих`}
               </p>

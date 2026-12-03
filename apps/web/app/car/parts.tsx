@@ -107,8 +107,8 @@ async function share(title: string) {
 export function Actions({ c, url, title }: { c: Car; url: string; title: string }) {
   return (
     <div className="actions">
-      <a className="btn" href={url} target="_blank" rel="noopener">Связаться с продавцом<Glyph name="ext" size={2.2} gap={1.1} /></a>
-      <FavButton c={c} className="ibtn" size={3} />
+      <a className="btn" href={url} target="_blank" rel="noopener"><span>Связаться<span className="long"> с продавцом</span></span><Glyph name="ext" size={2.2} gap={1.1} /></a>
+      <FavButton c={c} className="ibtn" />
       <button className="ibtn" onClick={() => share(title)} aria-label="Поделиться" title="Поделиться"><Glyph name="share" size={3} gap={1.4} /></button>
     </div>
   );
@@ -129,7 +129,7 @@ export function BuyBar({ c, url, rate }: { c: Car; url: string; rate: number }) 
   return (
     <div className={`buybar ${show ? "show" : ""}`} aria-hidden={!show}>
       <div className="pp"><b className="tnum">{main.replace(/ (млн|млрд) сум| \$/, "")}</b><span className="lbl">{/млрд/.test(main) ? "млрд сум" : /млн/.test(main) ? "млн сум" : "$"}</span></div>
-      <FavButton c={c} className="ibtn" size={3} />
+      <FavButton c={c} className="ibtn" />
       <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>Связаться<Glyph name="ext" size={2.2} gap={1.1} /></a>
     </div>
   );

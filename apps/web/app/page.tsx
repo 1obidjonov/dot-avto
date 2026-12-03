@@ -252,7 +252,7 @@ export default function Home() {
               <button role="radio" aria-checked={view === "grid"} aria-label="Плиткой" className={view === "grid" ? "on" : ""} onClick={() => setView2("grid")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="grid5" size={2.4} gap={1.2} /></button>
               <button role="radio" aria-checked={view === "rows"} aria-label="Списком" className={view === "rows" ? "on" : ""} onClick={() => setView2("rows")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="rows5" size={2.4} gap={1.2} /></button>
             </div>
-            <button className="ibtn" onClick={saveSearch} aria-label="Сохранить поиск" title="Сохранить поиск"><Glyph name="bell" size={2.6} gap={1.2} /></button>
+            <button className="btn soft sm" onClick={saveSearch} aria-label="Сохранить поиск" title="Сохранить поиск"><Glyph name="bell" size={2.4} gap={1.1} /><span className="save-l">Сохранить</span></button>
           </div>
 
           {actives.length > 0 && (

@@ -38,7 +38,7 @@ export function Price({ p, rate, big = false }: { p: number | null; rate: number
 }
 
 /** Сердце: в избранное и обратно, с короткой отдачей. */
-export function FavButton({ c, className = "fav", size = 3 }: { c: Car; className?: string; size?: number }) {
+export function FavButton({ c, className = "fav", size = 2.4 }: { c: Car; className?: string; size?: number }) {
   const { fav } = useStore();
   const on = fav.some((f) => f.id === c.id);
   const [pop, setPop] = useState(false);
@@ -46,7 +46,7 @@ export function FavButton({ c, className = "fav", size = 3 }: { c: Car; classNam
     <button type="button" className={`${className} ${on ? "on" : ""} ${pop ? "pop-in" : ""}`} aria-pressed={on}
       aria-label={on ? "Убрать из избранного" : "В избранное"} title={on ? "Убрать из избранного" : "В избранное"}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); const now = store.toggleFav(c); setPop(true); setTimeout(() => setPop(false), 420); toast(now ? "Добавлено в избранное" : "Убрано из избранного"); }}>
-      <Glyph name="heart" size={size} gap={size * 0.45} />
+      <Glyph name="heart" size={size} gap={size * 0.6} />
     </button>
   );
 }

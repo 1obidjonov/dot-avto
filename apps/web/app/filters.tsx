@@ -75,8 +75,7 @@ function Switch({ on, label, count, onToggle, glyph }: { on: boolean; label: str
   );
 }
 
-const PRICE_MAX = 60000;
-const BINS = 30;
+const BINS = 28;
 
 export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: Car[]; market: Mk }) {
   // счётчики вариантов: для каждого фильтра — по выборке без него самого
@@ -97,12 +96,16 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
     return out;
   }, [items, f, market]);
 
-  // гистограмма цен: 30 столбцов до 60 000 $; выделен выбранный диапазон
+  // гистограмма цен: шкала до 97-го перцентиля всей ленты (дорогие единичные машины — в последнем столбце)
+  const PRICE_MAX = useMemo(() => {
+    const ps = items.map((c) => c.p).filter(Boolean).sort((a, b) => a! - b!) as number[];
+    return Math.max(10000, Math.ceil((ps[Math.floor(ps.length * 0.97)] ?? 60000) / 5000) * 5000);
+  }, [items]);
   const bins = useMemo(() => {
     const b = Array<number>(BINS).fill(0);
     for (const c of priced) b[Math.min(BINS - 1, Math.floor((c.p! / PRICE_MAX) * BINS))]++;
-    return b;
-  }, [priced]);
+    return b.map((v) => Math.sqrt(v));  // корень: видны и редкие цены, и пик
+  }, [priced, PRICE_MAX]);
   const bw = PRICE_MAX / BINS;
   const sel: [number, number] | undefined = f.pFrom || f.pTo
     ? [Math.floor((+f.pFrom || 0) / bw), Math.min(BINS - 1, Math.floor(((+f.pTo || PRICE_MAX) - 1) / bw))] : undefined;
@@ -130,6 +133,7 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
       <div className="fg">
         <div className="hd"><span className="lbl">Цена, $</span>{(f.pFrom || f.pTo) && <button className="link" onClick={() => set({ pFrom: "", pTo: "" })}>сбросить</button>}</div>
         <DotHisto bins={bins} rows={8} sel={sel} onPick={pick} />
+        <div className="mono dim" style={{ display: "flex", justifyContent: "space-between", margin: "0 0 10px", fontSize: 11 }}><span>0</span><span>{fmt(PRICE_MAX / 2)}</span><span>{fmt(PRICE_MAX)}+</span></div>
         <div className="pair">
           <label><span className="pre">от</span><input className="inp" inputMode="numeric" value={f.pFrom ? fmt(+f.pFrom) : ""} placeholder="0" aria-label="Цена от"
             onChange={(e) => set({ pFrom: e.target.value.replace(/\D/g, "") })} /></label>

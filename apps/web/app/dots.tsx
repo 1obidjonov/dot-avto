@@ -95,7 +95,7 @@ export function HeroCar({ size = 9, gap = 5 }: { size?: number; gap?: number }) 
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const ch = CAR[y - oy]?.[x - ox] ?? ".";
     const r = rnd();
-    const cls = ch === "#" ? "df hc" : ch === "o" ? "da hc ha" : r < 0.16 ? "dn hn" : "dg";
+    const cls = ch === "#" ? "df hc" : ch === "o" ? "da hc ha" : r < 0.18 ? "dg hn" : "dg";
     const delay = ch === "#" ? 0.9 + (x - ox) * 0.025 : ch === "o" ? 1.9 : r * 0.6;
     cells.push(<circle key={`${x}.${y}`} cx={x * step + size / 2} cy={y * step + size / 2} r={size / 2} className={cls}
       style={{ animationDelay: `${delay.toFixed(2)}s` }} />);

@@ -1,0 +1,34 @@
+# Демо: каждые 3 часа собирает Telegram-каналы во временную БД и обновляет JSON витрины.
+# Коммит в main запускает деплой на Vercel. На UZ-сервере это заменят постоянные воркеры.
+name: refresh-data
+on:
+  schedule: [{ cron: "17 */3 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pg, POSTGRES_DB: dotavto }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:pg@localhost:5432/dotavto
+      PHONE_HMAC_KEY: ${{ secrets.PHONE_HMAC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: collect
+        working-directory: workers
+        run: |
+          uv run python -m dotavto.cli migrate
+          uv run python -m dotavto.cli tg "$(cat channels.txt)" --pages 15
+          uv run python -m dotavto.cli export --out ../apps/web
+      - name: commit
+        run: |
+          git config user.name "dot.avto bot"
+          git config user.email "noreply@anthropic.com"
+          git add apps/web/full.json apps/web/public/data/listings.json
+          git diff --cached --quiet || git commit -m "data: обновление объявлений" && git push

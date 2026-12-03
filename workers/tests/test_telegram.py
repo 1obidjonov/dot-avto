@@ -45,3 +45,21 @@ def test_fixture_fill_rate():
     with_price = sum(d["price_amount"] is not None for d in sells) / len(sells)
     print(f"\nsells={len(sells)} model={with_model:.0%} price={with_price:.0%}")
     assert with_model >= 0.8 and with_price >= 0.8
+
+
+def test_contacts_only_with_flag(monkeypatch):
+    post = tg.Post("x", 4, None, "#Cobalt сотилади\nЙили: 2020\n💰 9000$\n☎️ +998901234567")
+    assert tg.extract(post)["contacts"] is None
+    monkeypatch.setenv("STORE_CONTACTS", "1")
+    d = tg.extract(post)
+    assert d["contacts"]["phones"] == ["+998901234567"] and "901234567" in d["description"]
+
+
+def test_mileage_thousand_separator():
+    for raw, km in (("42.000 км", 42000), ("45 минг", 45000), ("117 000 км", 117000), ("1,400 км", 1400)):
+        assert tg._mileage(f"Пробег: {raw}") == km, raw
+
+
+def test_price_uzs_with_separators():
+    assert tg._price("Нархи: 150.000.000 млн сўм")[:2] == (150_000_000, "UZS")
+    assert tg._price("Нархи: 95 млн")[:2] == (95_000_000, "UZS")

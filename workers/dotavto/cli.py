@@ -2,6 +2,7 @@
 
   migrate                          применить db/migrations
   tg <ch1,ch2,...> [--pages N]     собрать каналы (N страниц по ~20 постов назад)
+  export [--out DIR]               JSON для витрины (DIR/full.json + DIR/public/data/listings.json)
   stats                            короткая сводка по базе
 """
 import argparse
@@ -10,11 +11,12 @@ from collections import Counter
 
 from psycopg.types.json import Jsonb
 
-from dotavto import db
+from dotavto import db, fx
 from dotavto.sources import telegram as tg
 
 
 def cmd_tg(conn, channels: list[str], pages: int):
+    usd_rate = fx.usd_rate(conn)
     with tg.client() as http:
         for ch in channels:
             sid = db.source_id(conn, f"tg:{ch.lower()}", "telegram", ch)
@@ -31,11 +33,17 @@ def cmd_tg(conn, channels: list[str], pages: int):
                     break
                 fetched += len(posts)
                 for p in posts:
-                    d = tg.extract(p)
+                    try:
+                        d = tg.extract(p)
+                        res = db.upsert_listing(conn, sid, d, usd_rate) if d else None
+                    except Exception as e:  # noqa: BLE001 — один кривой пост не валит прогон
+                        c["errors"] += 1
+                        print(f"  {ch}/{p.id}: {type(e).__name__}: {e}")
+                        continue
                     if d is None:
                         c["skipped"] += 1
                         continue
-                    c[db.upsert_listing(conn, sid, d)] += 1
+                    c[res] += 1
                     for k in ("model", "price_amount", "year", "mileage_km", "region"):
                         fill[k] += d.get(k) is not None
                 before = min(p.id for p in posts)
@@ -46,6 +54,42 @@ def cmd_tg(conn, channels: list[str], pages: int):
                 (fetched, c["created"], c["updated"], c["skipped"], c["errors"],
                  Jsonb({k: round(v / n, 2) for k, v in fill.items()}), run))
             print(f"{ch}: постов {fetched}, новых {c['created']}, обновлено {c['updated']}, пропущено {c['skipped']}")
+
+
+def cmd_export(conn, out: str):
+    """JSON для витрины v0. Дубли (тот же телефон + модель + год + цена) склеиваем, оставляя свежий."""
+    import json
+    from pathlib import Path
+    rows = conn.execute("""
+        SELECT l.id, s.code, l.url, l.title, mk.name, md.name, md.slug, l.year, l.mileage_km, l.price_usd, l.price_note,
+               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description,
+               l.phone_hash
+        FROM listings l JOIN sources s ON s.id = l.source_id
+        LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
+        WHERE l.status = 'active' AND s.enabled AND l.model_id IS NOT NULL
+        ORDER BY l.published_at DESC NULLS LAST""").fetchall()
+    seen, items = {}, []
+    for r in rows:
+        key = (r[20], r[6], r[7], r[9]) if r[20] else None
+        if key and key in seen:
+            seen[key]["n"] += 1  # то же объявление в другом канале
+            continue
+        price = float(r[9]) if r[9] and 300 <= float(r[9]) <= 500_000 else None
+        it = {"id": r[0], "src": r[1].removeprefix("tg:"), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[7],
+              "km": r[8], "p": price, "pn": r[10], "f": r[11], "tr": r[12], "e": float(r[13]) if r[13] else None,
+              "pt": r[14], "rg": r[15], "ct": r[16], "ph": r[17][:6], "d": r[18].isoformat() if r[18] else None,
+              "tx": (r[19] or "")[:900], "n": 1}
+        if key:
+            seen[key] = it
+        items.append(it)
+    # full.json — для сборки страниц машин (не публикуется), listings.json — лёгкая лента без текстов
+    updated = __import__("datetime").datetime.now().isoformat(timespec="minutes")
+    dump = lambda path, its: (Path(path).parent.mkdir(parents=True, exist_ok=True),  # noqa: E731
+                              Path(path).write_text(json.dumps({"updated": updated, "items": its}, ensure_ascii=False, separators=(",", ":"))))
+    dump(Path(out) / "full.json", items)
+    dump(Path(out) / "public/data/listings.json", [{k: v for k, v in it.items() if k not in ("tx", "pt", "url")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} for it in items])
+    size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
+    print(f"экспорт: {len(items)} объявлений (из {len(rows)}); лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
 
 
 def cmd_stats(conn):
@@ -63,12 +107,16 @@ def main():
     p.add_argument("channels")
     p.add_argument("--pages", type=int, default=5)
     sub.add_parser("stats")
+    p = sub.add_parser("export")
+    p.add_argument("--out", default="../apps/web")
     a = ap.parse_args()
     conn = db.connect()
     if a.cmd == "migrate":
         print("применено:", db.migrate(conn) or "ничего нового")
     elif a.cmd == "tg":
         cmd_tg(conn, a.channels.split(","), a.pages)
+    elif a.cmd == "export":
+        cmd_export(conn, a.out)
     else:
         cmd_stats(conn)
 

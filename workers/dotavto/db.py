@@ -57,15 +57,19 @@ def catalog_ids(conn, make: str | None, model: str | None):
 
 COLS = ["url", "published_at", "title", "description", "price_amount", "price_currency", "price_usd", "price_note",
         "make_id", "model_id", "raw_model", "year", "mileage_km", "engine_l", "fuel", "transmission", "paint",
-        "region", "city", "phone_hash", "photos", "parser_version", "parse_confidence"]
+        "region", "city", "phone_hash", "contacts", "photos", "parser_version", "parse_confidence"]
 
 
-def upsert_listing(conn, src_id: int, d: dict) -> str:
+def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) -> str:
     """-> 'created' | 'updated' | 'same'."""
     d = dict(d)
     d["make_id"], d["model_id"] = catalog_ids(conn, d.pop("make", None), d.pop("model", None))
-    d["price_usd"] = d["price_amount"] if d.get("price_currency") == "USD" else None
+    amt, cur = d.get("price_amount"), d.get("price_currency")
+    if amt is not None and not (0 < amt < 1e13):
+        d["price_amount"] = d["price_currency"] = amt = cur = None
+    d["price_usd"] = amt if cur == "USD" else round(amt / usd_rate, 2) if cur == "UZS" and usd_rate else None
     d["photos"] = Jsonb(d.get("photos") or [])
+    d["contacts"] = Jsonb(d["contacts"]) if d.get("contacts") else None
     row = conn.execute("SELECT id, price_amount FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]

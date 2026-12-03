@@ -25,9 +25,8 @@
   "daewoo": {
     "_name": "Daewoo",
     "tico": ["Tico", "тико"],
-    "nexia-classic": ["Nexia (Daewoo)", "nexia 1", "nexia 2", "нексия 1", "нексия 2"],
-    "espero": ["Espero", "эсперо", "есперо"],
-    "matiz-classic": ["Matiz (Daewoo)"]
+    "nexia-classic": ["Nexia 1–2", "nexia 1", "nexia 2", "нексия 1", "нексия 2"],
+    "espero": ["Espero", "эсперо", "есперо"]
   },
   "ravon": {
     "_name": "Ravon",

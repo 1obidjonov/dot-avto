@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -77,6 +77,11 @@ def phone_hash(phone: str) -> str:
     return hmac.new(key, digits.encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def store_contacts() -> bool:
+    """Контакты в открытом виде — только на UZ-сервере (STORE_CONTACTS=1). Вне UZ — маска и хеш."""
+    return os.environ.get("STORE_CONTACTS") == "1"
+
+
 def mask_contacts(text: str) -> str:
     text = PHONE_RE.sub("+998 ●● ●●● ●● ●●", text)
     return USER_RE.sub("@●●●", text)
@@ -102,6 +107,7 @@ def _mileage(text: str) -> int | None:
     if not v:
         return None
     n = norm(v)
+    n = re.sub(r"(?<=\d)[.,](?=\d{3}\b)", "", n)  # 42.000 / 42,000 -> 42000
     m = re.search(r"(\d[\d ,.]*)", n)
     if not m:
         return None
@@ -135,8 +141,13 @@ def _price(text: str):
             return amt, "USD", note
         m = re.search(r"(\d[\d\s,.]*)\s*(млн|mln|million)", n)
         if m:
-            amt = float(m.group(1).replace(" ", "").replace(",", ".")) * 1_000_000
-            return amt, "UZS", None
+            raw = m.group(1).strip().replace(" ", "")
+            if re.fullmatch(r"\d{1,3}([.,]\d{3})+", raw):  # «150.000.000 млн» — уже в сумах
+                return float(re.sub(r"\D", "", raw)), "UZS", None
+            try:
+                return float(raw.replace(",", ".")) * 1_000_000, "UZS", None
+            except ValueError:
+                continue
     return None, None, None
 
 
@@ -215,7 +226,8 @@ def extract(post: Post) -> dict | None:
         "url": f"https://t.me/{post.channel}/{post.id}",
         "published_at": post.date,
         "title": title,
-        "description": mask_contacts(text),
+        "description": text if store_contacts() else mask_contacts(text),
+        "contacts": {"phones": phones, "users": USER_RE.findall(text)} if store_contacts() and phones else None,
         "price_amount": amount,
         "price_currency": cur,
         "price_note": note,

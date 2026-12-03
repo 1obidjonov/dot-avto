@@ -5,18 +5,26 @@ import { notFound } from "next/navigation";
 import { type Data, FUEL, TRANS, ago, fmt, fmtKm, marketIndex } from "@/lib/data";
 import { MarketBar, MarketMark } from "../../ui";
 
-const load = (): Data => JSON.parse(readFileSync(join(process.cwd(), "full.json"), "utf8"));
+// Файл читается один раз на процесс сборки, а не на каждую страницу.
+let cache: { data: Data; byId: Map<string, Data["items"][number]>; market: ReturnType<typeof marketIndex> } | null = null;
+const load = () => {
+  if (!cache) {
+    const data: Data = JSON.parse(readFileSync(join(process.cwd(), "full.json"), "utf8"));
+    cache = { data, byId: new Map(data.items.map((c) => [String(c.id), c])), market: marketIndex(data.items) };
+  }
+  return cache;
+};
 
 export function generateStaticParams() {
-  return load().items.map((c) => ({ id: String(c.id) }));
+  return load().data.items.map((c) => ({ id: String(c.id) }));
 }
 
 export default async function CarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const data = load();
-  const c = data.items.find((x) => String(x.id) === id);
+  const { byId, market } = load();
+  const c = byId.get(id);
   if (!c) notFound();
-  const m = marketIndex(data.items)(c);
+  const m = market(c);
   const rows: [string, string | null][] = [
     ["год", c.y ? String(c.y) : null], ["пробег", fmtKm(c.km)], ["двигатель", c.e ? `${c.e} л` : null],
     ["коробка", c.tr ? TRANS[c.tr] : null], ["топливо", c.f ? FUEL[c.f] : null], ["краска", c.pt],

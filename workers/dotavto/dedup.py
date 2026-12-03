@@ -1,7 +1,7 @@
 """Склейка дублей: одна машина, выставленная в нескольких каналах и группах, — одна карточка (vehicle).
 
 Признаки одной машины (любой из трёх, при совместимых характеристиках):
-  1. телефон: тот же phone_hash + цена в пределах 15%;
+  1. телефон: тот же phone_hash + тот же пробег (±5%) и цена в пределах 10% (без пробега — 3%; новые машины — нет);
   2. фото: перцептивный хэш любой пары фото на расстоянии ≤ 6 бит (баннеры каналов отсеиваются);
   3. текст: та же модель и год, цена в пределах 3%, тот же пробег или регион и похожий текст (Жаккар ≥ 0.6).
 Несовместимы: разные марки/модели/годы, пробег отличается > 20%, цена > 35%,
@@ -68,13 +68,24 @@ def compatible(a: L, b: L, pd: int | None) -> bool:
     return True
 
 
+def _phone_ok(a: L, b: L) -> bool:
+    """Один телефон — ещё не одна машина: у перекупщиков и салонов на номере десятки похожих машин.
+    Нужен тот же пробег (±5%) и цена в пределах 10%; без пробега у одного из двух — цена в пределах 3%.
+    Новые машины (0 км) по телефону не склеиваем: у салона они одинаковые."""
+    if a.km == 0 or b.km == 0:
+        return False
+    if a.km and b.km:
+        return _rel(a.km, b.km) <= 0.05 and _rel(a.price, b.price) <= 0.10
+    return _rel(a.price, b.price) <= 0.03
+
+
 def same(a: L, b: L) -> str | None:
     pd = _photo_rel(a, b)
     if not compatible(a, b, pd):
         return None
     if pd is not None and pd <= PHOTO_SAME:
         return "photo"
-    if a.phone and a.phone == b.phone and _rel(a.price, b.price) <= 0.15:
+    if a.phone and a.phone == b.phone and _phone_ok(a, b):
         return "phone"
     if (a.model == b.model and a.year and a.year == b.year and a.price and b.price and _rel(a.price, b.price) <= 0.03
             and ((a.km and a.km == b.km) or (a.region and a.region == b.region))):

@@ -192,7 +192,7 @@ def cmd_export(conn, out: str):
             by_v[r[0]] = {"id": r[0], "src": src(r[1]), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[6],
                           "km": r[7], "p": usd(r[8]), "pn": r[9], "f": r[10], "tr": r[11], "e": float(r[12]) if r[12] else None,
                           "pt": r[13], "rg": r[14], "ct": r[15], "ph": _cut(r[16], r[19]), "d": r[17].isoformat() if r[17] else None,
-                          "fd": r[17].isoformat() if r[17] else None, "tx": (r[18] or "")[:900], "n": 1, "also": []}
+                          "fd": r[17].isoformat() if r[17] else None, "tx": r[18] or "", "n": 1, "also": []}
             continue
         # то же объявление в другом канале: дополняем пробелы, запоминаем ссылку и цену
         it["also"].append({"src": src(r[1]), "url": r[2], "p": usd(r[8]), "d": r[17].isoformat() if r[17] else None})

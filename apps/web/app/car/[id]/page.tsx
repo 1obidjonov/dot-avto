@@ -31,6 +31,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
 const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/^[\s\-–—•*·:|>]+/, "").replace(/\s{2,}/g, " ").trim()).filter(Boolean).join("\n");
+/** Текст объявления как есть: убираем только эмодзи и лишние пустые строки. */
+const original = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/[ \t]{2,}/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 /** В ленту карточек «похожих» — облегчённая машина, как в listings.json. */
 const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefined, ph: x.ph.slice(0, 1), pc: x.ph.length,
   cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, dr: x.x?.drive });
@@ -90,7 +92,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
     .filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && (!c.y || !y.y || Math.abs(y.y - c.y) <= 1))
     .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
     .slice(0, 8).map(lite);
-  const full = clean(c.tx ?? "");
+  const full = original(c.tx ?? "");
   const me = lite(c);
   const note = c.pn ? clean(c.pn).replace(/\$|сум|so.?m/gi, "").trim() : "";
 
@@ -145,13 +147,8 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
             </section>)}
 
           <section className="panel" style={{ display: "grid", gap: 14 }}>
-            <span className="lbl">слова продавца</span>
-            {x.note ? <p className="quote">{x.note}</p> : <p className="sm dim" style={{ margin: 0 }}>Продавец описал машину только характеристиками — они выше.</p>}
-            {full && (
-              <details>
-                <summary className="link" style={{ cursor: "pointer", listStyle: "none" }}>Весь текст объявления</summary>
-                <p className="quote full" style={{ marginTop: 12 }}>{full}</p>
-              </details>)}
+            <span className="lbl">описание продавца</span>
+            {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>Продавец не добавил описания.</p>}
           </section>
 
           {histo && m && (

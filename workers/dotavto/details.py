@@ -87,6 +87,22 @@ _EMOJI = re.compile(
     "[\U0001F000-\U0001FAFF☀-➿⬀-⯿⌀-⏿️‍⃣←-⇿■-◿"
     "✀-➿〰〽㊗㊙©®™ℹ↔-↙↩↪⌚⌛⌨"
     "⏏⏩-⏳⏸-⏺Ⓜ⤴⤵\U000E0020-\U000E007F]+")
+# отрицание рядом с условием: «gen yo'q», «ГЕН НЕТ», «obmen yoq», «торгсиз», «келишилмайди», «без обмена»
+_NEG_AFTER = re.compile(r"^[\s,.:;!-]*(?:(?:umuman|aslo|hech|vaobshe|sovsem)\s+)?(yoq|yo q|net|нет|emas|mavjud emas|qilinmaydi|berilmaydi|bolmaydi|chiqmaydi|qilmaymiz|qilmayman|ne\b)")
+_NEG_BEFORE = re.compile(r"\b(bez|ne|без|не)\s*$")
+
+
+def _yes(t: str, rx: str) -> bool:
+    """Условие сделки упомянуто утвердительно хотя бы раз; «нет / yo'q / -siz / -may-» рядом его отменяют."""
+    for m in re.finditer(rx, t):
+        w = m.group(0)
+        if re.search(r"(siz|sis|ma(y|s)\w*)$", w.split()[-1]) or _NEG_AFTER.match(t[m.end():m.end() + 24]) \
+                or _NEG_BEFORE.search(t[max(0, m.start() - 6):m.start()]):
+            continue
+        return True
+    return False
+
+
 _FUEL_LINE = re.compile(r"^(benzin|бензин|propan|metan|gaz|dizel|elektr\w*|electro|gibrid|hybrid|benzin\s*\+?\s*(propan|metan|gaz))\b")
 _TRANS_LINE = re.compile(r"^(avtomat|aftomat|mexanika|mehanika|variator|robot|akpp|mkpp)\b")
 _REGIONS = re.compile(r"^(toshkent|tashkent|samarqand|samarkand|buxoro|buhara|andijon|andijan|fargona|fergana|namangan|"
@@ -196,9 +212,6 @@ def details(text: str, title: str = "") -> dict:
         if len(words) <= 5 and re.search(r"\b(holati|xolati|holat)\b", n) and _cond(n):
             out.setdefault("cond", _cond(n))
             continue
-        if len(words) <= 4 and re.search(r"\b(gen|general\w*|ген\w*)\b", n) and re.search(r"\b(beril\w*|bor|beraman|beramiz|chiqadi|chiqaraman)\b", n):
-            out["gen"] = 1
-            continue
         if tn and (n in tn or tn in n) and len(n.split()) <= 6:
             continue  # заголовок: «Kia Sportage 2023»
         if line.startswith("#") and len(line.split()) <= 4:
@@ -228,16 +241,16 @@ def details(text: str, title: str = "") -> dict:
         out["gas"] = "метан"
     if re.search(r"\b(4x4|4 x 4|4/4|4wd|awd|4matic|xdrive|quattro|polniy privod|polnyy privod|полный привод|4 ved\w*)\b", t):
         out["drive"] = "полный"
-    if re.search(r"\b(kelish\w*|torg\w*|kami bor|ozgina kami|ozroq kami|kamiga|kamaytir\w*|chegirma)\b", t):
+    if _yes(t, r"\b(kelish\w*|torg\w*|kami bor|ozgina kami|ozroq kami|kamiga|kamaytir\w*|chegirma)\b"):
         out["torg"] = 1
-    if re.search(r"\b(obmen\w*|almash\w*|almashtir\w*|barter\w*)\b", t):
+    if _yes(t, r"\b(obmen\w*|almashaman|almashamiz|almashtiraman|almashtiramiz|almashish\w*|barter\w*)\b"):
         out["obmen"] = 1
-    if re.search(r"\b(kredit\w*|rassrochk\w*|bolib tolash|bolib tolov|muddatli|nasiya\w*|lizing\w*)\b", t):
+    if _yes(t, r"\b(kredit\w*|rassrochk\w*|bolib tolash|bolib tolov|muddatli|nasiya\w*|lizing\w*)\b"):
         out["kredit"] = 1
     if m := re.search(r"\b(\d)\s*(?:-?\s*)?(?:chi\s*)?(?:xojayin\w*|xozyain\w*|hozyain\w*|egasi|egadan|qol\b|vladel\w*)", t):
         if 1 <= int(m.group(1)) <= 5:
             out["owners"] = int(m.group(1))
-    if re.search(r"\b(gen|general\w*)\s+(beril\w*|bor|beraman|beramiz|chiqadi|doverennost\w*)|\bgeneraln\w* doverennost", t):
+    if _yes(t, r"\b(gen|general\w*)\s+(beril\w*|bor|beraman|beramiz|chiqadi|chiqaraman|doverennost\w*)|\bgeneraln\w* doverennost\w*"):
         out["gen"] = 1
     if re.search(r"\b(avariyasiz|bez dtp|urilmagan|avariya bolmagan|bit\w* emas|nebit\w*)\b", t):
         out["cond"] = "без ДТП"

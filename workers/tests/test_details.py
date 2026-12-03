@@ -38,9 +38,15 @@ def test_template_fields():
 def test_cyrillic_and_seller_words():
     x = details(TRACKER, "Chevrolet Tracker 2023")
     assert x["cl"] == "чёрный" and x["paint"] == "без окраса" and x["gen"] == 1 and x["torg"] == 1
-    assert x["note"] == "юмшоқ балон, порог бор"  # слова продавца — как есть, без эмодзи и шаблона
 
 
 def test_paint_variants():
     for txt, want in (("Kraska: 2 element", "окрашено 2 эл."), ("Kraska: 30%", "окрас 30%"), ("Kraska: petno bor", "есть пятна")):
         assert details(txt)["paint"] == want
+
+
+def test_negations():
+    assert "gen" not in details("Land Cruiser 2015\nGEN YO'Q\nobmen bor") and details("GEN YO'Q\nobmen bor").get("obmen") == 1
+    assert details("Kelishamiz, obmen yoq, kredit bor") == {"torg": 1, "kredit": 1} | {k: v for k, v in details("Kelishamiz, obmen yoq, kredit bor").items() if k not in ("torg", "kredit", "obmen")}
+    assert not {"torg", "obmen"} & details("torgsiz, kelishilmaydi, bez obmena, motor almashtirilgan").keys()
+    assert details("Генеральная доверенность берилади").get("gen") == 1

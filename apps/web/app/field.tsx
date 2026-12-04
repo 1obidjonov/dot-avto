@@ -61,7 +61,7 @@ export function Strip({ items }: { items: { label: string; n?: string; href: str
   );
 }
 
-/** Точечное поле первого экрана: еле заметные точки медленно дышат волной; четыре случайные — красные. Цвет — из темы. */
+/** Точечное поле первого экрана: еле заметные точки медленно дышат волной. Цвет — из темы. */
 export function DotField() {
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -70,7 +70,6 @@ export function DotField() {
     const reduce = still();
     let w = 0, h = 0, raf = 0, visible = true, ink = "17,17,17";
     const gap = 26;
-    const accents = new Set<number>();
     const tint = () => {
       const d = document.createElement("i");
       d.style.color = "var(--fg)"; c.parentElement!.appendChild(d);
@@ -81,19 +80,15 @@ export function DotField() {
     const size = () => {
       const r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
       w = r.width; h = r.height; c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      accents.clear(); const n = Math.ceil(w / gap) * Math.ceil(h / gap);
-      for (let k = 0; k < 4; k++) accents.add(Math.floor(Math.random() * n));
       tint();
     };
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
       const cols = Math.ceil(w / gap), rows = Math.ceil(h / gap);
-      let k = 0;
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++, k++) {
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
         const wave = reduce ? 0 : (Math.sin(t / 1800 + x * 0.3 + y * 0.2) + 1) / 2;
-        const acc = accents.has(k);
-        ctx.beginPath(); ctx.arc(x * gap + gap / 2, y * gap + gap / 2, acc ? 1.8 : 1 + wave * 0.35, 0, Math.PI * 2);
-        ctx.fillStyle = acc ? "rgba(215,25,33,.7)" : `rgba(${ink},${0.07 + wave * 0.06})`;
+        ctx.beginPath(); ctx.arc(x * gap + gap / 2, y * gap + gap / 2, 1 + wave * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${ink},${0.07 + wave * 0.06})`;
         ctx.fill();
       }
       if (visible && !reduce) raf = requestAnimationFrame(draw);

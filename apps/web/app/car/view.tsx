@@ -1,33 +1,8 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { type Car, type Data, LOW, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
-import { DotHisto, DotScale, Glyph, type GlyphName, MarketBar } from "../../dots";
-import { CarCard, MarketMark, Price } from "../../ui";
-import { Actions, Back, BuyBar, Gallery, Viewed } from "../parts";
-
-// Файлы читаются один раз на процесс сборки, а не на каждую страницу.
-let cache: { data: Data; byId: Map<string, Car>; market: ReturnType<typeof marketIndex>; rate: number } | null = null;
-const load = () => {
-  if (!cache) {
-    const data: Data = JSON.parse(readFileSync(join(process.cwd(), "full.json"), "utf8"));
-    let rate = 0;
-    try { rate = JSON.parse(readFileSync(join(process.cwd(), "public/data/search.json"), "utf8")).usd ?? 0; } catch { /* без курса */ }
-    cache = { data, byId: new Map(data.items.map((c) => [String(c.id), c])), market: marketIndex(data.items), rate };
-  }
-  return cache;
-};
-
-export function generateStaticParams() {
-  return load().data.items.map((c) => ({ id: String(c.id) }));
-}
-
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const c = load().byId.get((await params).id);
-  if (!c) return {};
-  return { title: `${carName(c)}${c.y ? ` ${c.y}` : ""}${c.p ? ` — ${fmt(c.p)} $` : ""}` };
-}
+// Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
+import { type Car, LOW, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
+import { DotHisto, DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
+import { CarCard, MarketMark, Price } from "../ui";
+import { Actions, Back, BuyBar, Gallery, Viewed } from "./parts";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
 const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/^[\s\-–—•*·:|>]+/, "").replace(/\s{2,}/g, " ").trim()).filter(Boolean).join("\n");
@@ -39,11 +14,7 @@ const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefi
 
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
 
-export default async function CarPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const { data, byId, market, rate } = load();
-  const c = byId.get(id);
-  if (!c) notFound();
+export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; market: ReturnType<typeof marketIndex>; rate: number }) {
   const x = c.x ?? {};
   const m = market(c);
   const name = carName(c);
@@ -88,7 +59,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
   const sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
   const prices = [...new Set(sources.map((s) => s.p).filter(Boolean))] as number[];
   const onSale = c.fd ? Math.floor(ageDays(c.fd)) : 0;
-  const similar = c.md === OTHER_MODEL ? [] : data.items
+  const similar = c.md === OTHER_MODEL ? [] : items
     .filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && (!c.y || !y.y || Math.abs(y.y - c.y) <= 1))
     .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
     .slice(0, 8).map(lite);

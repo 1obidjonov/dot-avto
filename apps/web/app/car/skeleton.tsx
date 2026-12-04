@@ -1,7 +1,7 @@
-import { DotLoader } from "../../dots";
+import { DotLoader } from "../dots";
 
 /** Пока грузится страница машины — сразу показываем её каркас, чтобы переход не казался зависанием. */
-export default function Loading() {
+export function CarSkeleton() {
   return (
     <main className="wrap">
       <div className="crumbs" style={{ height: 40 }} />

@@ -23,7 +23,7 @@ function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number |
   );
   return (
     <div className={`saved-row ${gone ? "gone" : ""}`} style={{ ["--i" as string]: i }}>
-      {gone ? body : <Link href={`/car/${s.id}/`} style={{ display: "contents" }}>{body}</Link>}
+      {gone ? body : <Link href={`/car/?id=${s.id}`} style={{ display: "contents" }}>{body}</Link>}
       {onRemove && <button className="ibtn" onClick={onRemove} aria-label="Убрать"><Glyph name="x" s="sm" /></button>}
     </div>
   );

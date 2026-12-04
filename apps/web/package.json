@@ -1,7 +1,7 @@
 {
   "name": "dot-avto-web",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "npx serve out" },
+  "scripts": { "dev": "node scripts/shards.mjs && next dev", "build": "node scripts/shards.mjs && next build", "start": "npx serve out" },
   "dependencies": { "next": "15.5.29", "react": "19.1.10", "react-dom": "19.1.10" },
   "devDependencies": { "typescript": "5.9.2", "@types/react": "19.1.13", "@types/node": "22.18.6" }
 }

@@ -346,15 +346,48 @@ button.hcol { cursor: pointer; }
 .pc .hd { display: grid; gap: 8px; }
 .c-name { margin: 0; font: 500 clamp(30px, 3.2vw, 40px)/1.02 var(--font-sans); letter-spacing: -0.04em; text-wrap: balance; }
 .spec-t .k { font-size: 13px; color: var(--dim); }
+.spec-t .k::first-letter { text-transform: uppercase; }
 /* цена на рынке: крупный вывод, три числа, гистограмма */
-.mk-card { display: grid; gap: 24px; }
+.mk-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .mk-h { margin: 0; max-width: 18ch; font: 500 clamp(28px, 3.4vw, 44px)/1.04 var(--font-sans); letter-spacing: -0.04em; text-wrap: balance; }
 .mk-h .acc { color: var(--acc); }
 .mk-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .mk-nums div { display: grid; gap: 6px; min-width: 0; }
 .mk-nums .num-m { font: 400 clamp(22px, 3vw, 34px)/1 var(--font-pixel); white-space: nowrap; }
-.mk-histo { display: grid; gap: 10px; }
-.mk-histo .axis { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.mk-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mk-f .sm { margin-right: 4px; }
+/* график «цена — пробег»: точки — похожие машины, красная — эта; полоса снизу — дешевле рынка */
+.mk-plot { position: relative; width: 100%; min-width: 0; min-height: 240px; touch-action: pan-y; }
+.mk-plot svg { display: block; overflow: visible; }
+.mk-plot .zone { fill: var(--acc); opacity: 0.07; }
+.mk-plot .zl { font: 11px var(--font-mono); fill: var(--acc); opacity: 0.8; }
+.mk-plot .grid { stroke: var(--line); stroke-width: 1; }
+.mk-plot .tk { font: 11px var(--font-mono); fill: var(--dim); }
+.mk-plot .med { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: 0.7; }
+.mk-plot .ml { font: 12px var(--font-sans); fill: var(--fg); }
+.mk-plot .pt { fill: var(--fg); opacity: 0.45; transition: opacity 0.15s, r 0.15s; }
+.mk-plot .pt.h { opacity: 1; }
+.mk-plot .me { fill: var(--acc); stroke: var(--card); stroke-width: 2.5; }
+.mk-x { position: absolute; right: 16px; bottom: -2px; transform: translateY(100%); }
+.mk-plot .tip { position: absolute; z-index: 2; display: grid; gap: 3px; width: 210px; padding: 12px 14px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+.mk-plot .tip b { font: 400 22px/1 var(--font-pixel); }
+/* список по цене: эта машина на своём месте */
+.mk-list { display: grid; margin-top: 8px; }
+.mk-list .r { display: grid; grid-template-columns: 10px 120px 56px 150px minmax(0, 1fr) 110px; align-items: center; gap: 12px; padding: 11px 8px; border-radius: 12px; font-size: 14px; transition: background 0.15s; }
+.mk-list a.r:hover, .mk-list .r.h { background: var(--ghost); }
+.mk-list .r i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.mk-list .r b { font: 400 18px/1 var(--font-pixel); }
+.mk-list .r .c { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-list .r .a { font: 12px var(--font-mono); color: var(--dim); white-space: nowrap; text-align: right; }
+.mk-list .r.me { background: var(--bg); outline: 1px solid var(--acc); outline-offset: -1px; }
+.mk-list .r.me i { background: var(--acc); }
+.mk-list .r.me .c { color: var(--acc); }
+.mk-list .link { justify-self: start; margin-top: 8px; padding: 8px; }
+@media (max-width: 639px) {
+  .mk-list .r { grid-template-columns: 8px 96px 40px minmax(0, 1fr); gap: 10px; padding: 10px 6px; }
+  .mk-list .r .c, .mk-list .r .a { display: none; }
+  .mk-list .r.me .c { display: block; grid-column: 2 / -1; margin-top: -6px; font-size: 12px; }
+}
 .pc .price-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; font: 400 64px/1 var(--font-pixel); }
 .pc .price-big .unit { font-size: 16px; }
 .pc .alt { font: 14px/1.3 var(--font-mono); color: var(--dim); }

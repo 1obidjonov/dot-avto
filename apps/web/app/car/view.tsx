@@ -1,8 +1,9 @@
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, LOW, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
-import { DotHisto, DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
+import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
+import { Market } from "./market";
 import { Actions, Back, BuyBar, Gallery, Viewed } from "./parts";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
@@ -45,17 +46,6 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   if (x.obmen) terms.push(["sort", "Обмен", "рассмотрит"]);
   if (x.kredit) terms.push(["cal", "Кредит или рассрочка", "возможны"]);
   if (x.gen) terms.push(["doc", "Генеральная доверенность", "оформит"]);
-
-  // рынок: распределение цен той же модели ±1 год, эта машина — красная
-  let histo: { bins: number[]; lo: number; hi: number; mark: number; cheaperThan: number } | null = null;
-  if (m && c.p) {
-    // края — 5-й и 95-й перцентили: единичные выбросы (опечатки в цене) не сжимают шкалу
-    const ps = m.prices, q = (k: number) => ps[Math.min(ps.length - 1, Math.floor(ps.length * k))];
-    const lo = Math.min(q(0.05), c.p), hi = Math.max(q(0.95), c.p), n = 24, w = Math.max(1, (hi - lo) / n);
-    const bins = Array<number>(n).fill(0);
-    for (const p of ps) if (p >= lo && p <= hi) bins[Math.min(n - 1, Math.floor((p - lo) / w))]++;
-    histo = { bins, lo, hi, mark: Math.min(n - 1, Math.floor((c.p - lo) / w)), cheaperThan: Math.round((ps.filter((p) => p > c.p!).length / ps.length) * 100) };
-  }
 
   const sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
   const prices = [...new Set(sources.map((s) => s.p).filter(Boolean))] as number[];
@@ -130,28 +120,10 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             </div>
           </section></Reveal>
 
-          {histo && m && (
+          {m && c.p && (
             <Reveal><section className="mk-sec">
-              <div className="sec-h"><h2 className="h2">Цена на рынке</h2></div>
-              <div className="panel mk-card">
-                <p className="mk-h">
-                  {histo.cheaperThan >= 50 ? <>Дешевле, чем <span className={m.diff <= LOW ? "acc" : ""}>{histo.cheaperThan}%</span> похожих</> : <>Дороже, чем {100 - histo.cheaperThan}% похожих</>}
-                </p>
-                <div className="mk-nums">
-                  <div><b className={`num-m ${m.diff <= LOW ? "acc" : ""}`}>{fmt(c.p!)} $</b><span className="sm dim">эта машина</span></div>
-                  <div><b className="num-m">{fmt(m.median)} $</b><span className="sm dim">обычная цена</span></div>
-                  <div><b className="num-m">{m.diff > 0 ? "+" : m.diff < 0 ? "−" : ""}{Math.abs(Math.round(m.diff * 100))}%</b><span className="sm dim">к рынку</span></div>
-                </div>
-                <div className="mk-histo">
-                  <DotHisto bins={histo.bins} rows={9} mark={histo.mark} />
-                  <div className="axis mono dim"><span>{fmt(histo.lo)} $</span><span>{m.count} {plural(m.count, "похожая", "похожие", "похожих")} · {c.y! - 1}–{c.y! + 1}</span><span>{fmt(histo.hi)} $</span></div>
-                </div>
-                <p className="sm dim" style={{ margin: 0 }}>
-                  {m.diff <= LOW ? "Заметно ниже обычной цены — проверьте документы и историю: так бывает и при срочной продаже, и при скрытых проблемах."
-                    : m.diff >= 0.1 ? "Выше обычной цены — возможно, лучше комплектация или состояние. Сравните с похожими ниже."
-                      : "Цена в рынке для этой модели и года."}
-                </p>
-              </div>
+              <div className="sec-h"><div className="sec-t"><h2 className="h2">Рынок {c.md}</h2><span className="sm dim">Все похожие машины в продаже — сравните сами</span></div></div>
+              <Market c={c} items={items} />
             </section></Reveal>)}
 
           <Reveal><section>

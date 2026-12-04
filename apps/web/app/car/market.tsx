@@ -1,10 +1,12 @@
 "use client";
-// Рынок на странице машины: все похожие машины в продаже — на графике «цена — пробег» и списком по цене.
-// Фильтры сужают сравнение (тот же год, коробка, топливо, регион) и пересчитывают всё в блоке: вывод, числа, график, список.
+// Рынок модели. Market — большой блок для страницы /market/: график «цена — пробег», фильтры, весь список с сортировкой.
+// MarketSimple — короткий вывод на странице машины: сколько обычно стоят такие, где эта машина среди них, ссылка на весь рынок.
+// Фильтры сужают сравнение (годы, коробка, топливо, регион) и пересчитывают всё в блоке: вывод, числа, график, список.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Car, LOW, TRANS, ago, fmt, fuelLabel, isRs, plural } from "@/lib/data";
+import { DotHisto } from "../dots";
 
 type F = "y" | "tr" | "f" | "rg";
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -17,6 +19,55 @@ const ticks = (lo: number, hi: number, n = 4) => {
   for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) out.push(v);
   return out;
 };
+type Span = 1 | 2 | 99;
+type Sort = "p" | "km" | "y";
+
+/** Похожие: та же модель, год ± span, без рассрочек. Цены в 2,5 раза ниже или выше обычной — почти всегда ошибка в объявлении. */
+export function peersOf(c: Car, items: Car[], span: Span = 1) {
+  const raw = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && !isRs(y) && (span === 99 || (y.y && c.y && Math.abs(y.y - c.y) <= span)));
+  if (!raw.length) return raw;
+  const med = median(raw.map((y) => y.p!));
+  return raw.filter((y) => y.p! > med / 2.5 && y.p! < med * 2.5);
+}
+
+/** На странице машины: понятный вывод одной фразой, точки цен на одной шкале и ссылка на большой рынок. */
+export function MarketSimple({ c, items }: { c: Car; items: Car[] }) {
+  const peers = useMemo(() => peersOf(c, items), [c, items]);
+  if (peers.length < 5 || !c.p) return null;
+  const ps = peers.map((y) => y.p!), med = median(ps);
+  const lo = Math.min(c.p, ...ps), hi = Math.max(c.p, ...ps), N = 18;
+  const bin = (p: number) => Math.min(N - 1, Math.floor(((p - lo) / (hi - lo || 1)) * N));
+  const bins = Array(N).fill(0) as number[];
+  for (const p of [...ps, c.p]) bins[bin(p)]++;
+  const at = (p: number) => `${Math.min(88, Math.max(12, ((bin(p) + 0.5) / N) * 100))}%`;
+  const diff = (c.p - med) / med, gap = Math.abs(c.p - med);
+  const cheaper = Math.round((ps.filter((p) => p > c.p!).length / ps.length) * 100);
+  const near = Math.abs(diff) < 0.05;
+  return (
+    <div className="mk-card panel mk-simple">
+      <p className="mk-h">
+        {near ? <>Цена как у большинства похожих</> : cheaper >= 50 ? <>Дешевле, чем <span className={diff <= LOW ? "acc" : ""}>{cheaper}%</span> похожих</> : <>Дороже, чем {100 - cheaper}% похожих</>}
+      </p>
+      <div className="mk-scale">
+        <span className="mk-me" style={{ left: at(c.p) }}>эта машина</span>
+        <DotHisto bins={bins} rows={6} mark={bin(c.p)} />
+        <div className="mk-ax">
+          <span>{fmt(lo)} $</span>
+          <i className="mk-tick" style={{ left: at(med) }} />
+          <span className="mk-md" style={{ left: at(med) }}>обычно {fmt(med)} $</span>
+          <span>{fmt(hi)} $</span>
+        </div>
+      </div>
+      <div className="mk-facts">
+        <div><span className="sm dim">Обычно такие стоят</span><b className="tnum">{fmt(med)} $</b></div>
+        <div><span className="sm dim">Эта машина</span><b className={`tnum ${diff <= LOW ? "acc" : ""}`}>{near ? "в рынке" : `на ${fmt(gap)} $ ${diff < 0 ? "дешевле" : "дороже"}`}</b></div>
+        <div><span className="sm dim">Похожих в продаже</span><b className="tnum">{peers.length}</b></div>
+      </div>
+      <Link href={`/market/?id=${c.id}`} className="btn ghost mk-go">Смотреть весь рынок {c.md}<span aria-hidden>→</span></Link>
+    </div>
+  );
+}
+
 const short = (v: number) => (v >= 1000 ? `${fmt(Math.round(v / 1000))} тыс.` : fmt(v));
 
 export function Market({ c, items }: { c: Car; items: Car[] }) {
@@ -24,6 +75,8 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
   const [on, setOn] = useState<Set<F>>(new Set());
   const [hov, setHov] = useState<number | null>(null);
   const [all, setAll] = useState(false);
+  const [span, setSpan] = useState<Span>(1);
+  const [sort, setSort] = useState<Sort>("p");
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -34,31 +87,25 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
     return () => ro.disconnect();
   }, []);
 
-  // Похожие: та же модель ±1 год, без рассрочек. Цены в 2,5 раза ниже или выше обычной — почти всегда ошибка в объявлении.
-  const base = useMemo(() => {
-    const raw = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && y.y && c.y && Math.abs(y.y - c.y) <= 1 && !isRs(y));
-    if (!raw.length) return raw;
-    const med = median(raw.map((y) => y.p!));
-    return raw.filter((y) => y.p! > med / 2.5 && y.p! < med * 2.5);
-  }, [c, items]);
+  const base = useMemo(() => peersOf(c, items, span), [c, items, span]);
 
   const filters: { k: F; label: string; test: (y: Car) => boolean }[] = [
-    c.y ? { k: "y" as F, label: `Только ${c.y} год`, test: (y: Car) => y.y === c.y } : null,
-    c.tr ? { k: "tr" as F, label: `Коробка: ${TRANS[c.tr]}`, test: (y: Car) => y.tr === c.tr } : null,
-    c.f ? { k: "f" as F, label: `Топливо: ${fuelLabel(c.f)}`, test: (y: Car) => y.f === c.f } : null,
+    c.y ? { k: "y" as F, label: `${c.y} год`, test: (y: Car) => y.y === c.y } : null,
+    c.tr ? { k: "tr" as F, label: TRANS[c.tr], test: (y: Car) => y.tr === c.tr } : null,
+    c.f ? { k: "f" as F, label: fuelLabel(c.f), test: (y: Car) => y.f === c.f } : null,
     c.rg ? { k: "rg" as F, label: c.rg, test: (y: Car) => y.rg === c.rg } : null,
   ].filter((x): x is { k: F; label: string; test: (y: Car) => boolean } => !!x);
   const peers = base.filter((y) => filters.every((f) => !on.has(f.k) || f.test(y)));
   const toggle = (k: F) => { const s = new Set(on); if (s.has(k)) s.delete(k); else s.add(k); setOn(s); setAll(false); };
 
-  if (base.length < 5 || !c.p) return null;
+  if (!c.p) return null;
   const enough = peers.length >= 3;
   const med = enough ? median(peers.map((y) => y.p!)) : 0;
   const diff = enough ? (c.p - med) / med : 0;
   const cheaper = enough ? Math.round((peers.filter((y) => y.p! > c.p!).length / peers.length) * 100) : 0;
 
   // график: x — пробег, y — цена. Машины без пробега есть в списке, но не на графике.
-  const H = w < 560 ? 240 : 300, L = 64, R = 16, T = 16, B = 32;
+  const H = w < 560 ? 300 : 440, L = 64, R = 16, T = 16, B = 32;
   const pts = [...peers, c].filter((y) => y.km != null);
   const kmMax = Math.max(1, ...pts.map((y) => y.km!)), pMin = Math.min(...pts.map((y) => y.p!)), pMax = Math.max(...pts.map((y) => y.p!));
   const pad = (pMax - pMin) * 0.08 || pMax * 0.1;
@@ -77,16 +124,19 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
   };
   const open = (y: Car | null) => { if (y && y.id !== c.id) router.push(`/car/?id=${y.id}`); };
 
-  // список по цене: эта машина на своём месте; сначала — по пять соседей с каждой стороны
-  const rows = [...peers, c].sort((a, b) => a.p! - b.p!);
+  // весь список: эта машина на своём месте; сначала — по 20 соседей с каждой стороны
+  const key = (y: Car) => (sort === "p" ? y.p! : sort === "km" ? y.km ?? Infinity : -(y.y ?? 0));
+  const rows = [...peers, c].sort((a, b) => key(a) - key(b) || a.p! - b.p!);
   const at = rows.findIndex((y) => y.id === c.id);
-  const shown = all ? rows : rows.slice(Math.max(0, at - 5), at + 6);
+  const shown = all ? rows : rows.slice(Math.max(0, at - 20), at + 21);
 
   return (
     <div className="mk-card panel">
       <div className="mk-f" role="group" aria-label="С чем сравнивать">
-        <span className="sm dim">Сравнить с</span>
-        <button className={`chip ${on.size === 0 ? "on" : ""}`} onClick={() => { setOn(new Set()); setAll(false); }}>Все {c.md} {c.y ? `${c.y - 1}–${c.y + 1}` : ""}</button>
+        <span className="sm dim">Годы</span>
+        {c.y ? ([[1, `${c.y - 1}–${c.y + 1}`], [2, `${c.y - 2}–${c.y + 2}`], [99, "Все годы"]] as [Span, string][]).map(([k, l]) =>
+          <button key={k} className={`chip ${span === k ? "on" : ""}`} aria-pressed={span === k} onClick={() => { setSpan(k); setAll(false); }}>{l}</button>) : null}
+        <span className="sm dim mk-sep">Только</span>
         {filters.map((f) => <button key={f.k} className={`chip ${on.has(f.k) ? "on" : ""}`} aria-pressed={on.has(f.k)} onClick={() => toggle(f.k)}>{f.label}</button>)}
       </div>
 
@@ -122,6 +172,11 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
             </div>)}
         </div>
 
+        <div className="mk-f" role="group" aria-label="Порядок списка">
+          <span className="sm dim">Список</span>
+          {([["p", "по цене"], ["km", "по пробегу"], ["y", "сначала новее"]] as [Sort, string][]).map(([k, l]) =>
+            <button key={k} className={`chip ${sort === k ? "on" : ""}`} aria-pressed={sort === k} onClick={() => { setSort(k); setAll(false); }}>{l}</button>)}
+        </div>
         <div className="mk-list">
           {shown.map((y) => {
             const me = y.id === c.id;
@@ -136,12 +191,12 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
             return me ? <div key={y.id} className="r me">{inner}</div>
               : <Link key={y.id} href={`/car/?id=${y.id}`} className={`r ${hov === y.id ? "h" : ""}`} onPointerEnter={() => setHov(y.id)} onPointerLeave={() => setHov(null)}>{inner}</Link>;
           })}
-          {!all && rows.length > shown.length && <button className="link" onClick={() => setAll(true)}>Показать все {rows.length} по цене</button>}
+          {!all && rows.length > shown.length && <button className="link" onClick={() => setAll(true)}>Показать все {rows.length}</button>}
         </div>
         <p className="sm dim" style={{ margin: 0 }}>
           {diff <= LOW ? "Заметно ниже обычной цены — проверьте документы и историю: так бывает и при срочной продаже, и при скрытых проблемах."
             : diff >= 0.1 ? "Выше обычной цены — возможно, лучше комплектация или состояние. Сравните с соседями по списку."
-              : "Цена в рынке. Наведите на точку или строку, чтобы сравнить с конкретной машиной."}
+              : "Цена в рынке. Наведите на точку или строку, чтобы сравнить с конкретной машиной; клик откроет её."}
         </p>
       </>}
     </div>

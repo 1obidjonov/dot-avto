@@ -3,7 +3,7 @@ import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, is
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
-import { Market } from "./market";
+import { MarketSimple } from "./market";
 import { Actions, Back, BuyBar, Gallery, Viewed } from "./parts";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
@@ -122,8 +122,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
 
           {m && c.p && (
             <Reveal><section className="mk-sec">
-              <div className="sec-h"><div className="sec-t"><h2 className="h2">Рынок {c.md}</h2><span className="sm dim">Все похожие машины в продаже — сравните сами</span></div></div>
-              <Market c={c} items={items} />
+              <div className="sec-h"><div className="sec-t"><h2 className="h2">Сколько стоят такие машины</h2><span className="sm dim">{c.md}{c.y ? ` ${c.y - 1}–${c.y + 1}` : ""} в продаже сейчас</span></div></div>
+              <MarketSimple c={c} items={items} />
             </section></Reveal>)}
 
           <Reveal><section>

@@ -141,7 +141,7 @@ export function DotHisto({ bins, rows: R = 8, sel, mark, onPick }: {
 }) {
   const max = Math.max(1, ...bins);
   return (
-    <div className="histo" style={{ gridTemplateColumns: `repeat(${bins.length}, 1fr)` }}>
+    <div className="histo" style={{ gridTemplateColumns: `repeat(${bins.length}, minmax(0, 1fr))` }}>
       {bins.map((v, i) => {
         const h = v ? Math.max(1, Math.round((v / max) * R)) : 0;
         const inSel = !sel || (i >= sel[0] && i <= sel[1]);
@@ -160,4 +160,29 @@ export function DotHisto({ bins, rows: R = 8, sel, mark, onPick }: {
 /** Индикатор загрузки: три точки, средняя — красная. */
 export function DotLoader({ label = "Загружаю" }: { label?: string }) {
   return <span className="dload" role="status" aria-label={label}><i /><i /><i /></span>;
+}
+
+/** Знак «dot.avto» точечной матрицей 5×7: бледная сетка, буквы проявляются слева направо, точка — красная. */
+const LETTERS: Record<string, string[]> = {
+  d: ["....#", "....#", ".####", "#...#", "#...#", "#...#", ".####"],
+  o: [".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."],
+  t: [".#...", ".#...", "####.", ".#...", ".#...", ".#..#", "..##."],
+  a: [".....", ".....", ".###.", "....#", ".####", "#...#", ".####"],
+  v: [".....", ".....", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+  ".": [".", ".", ".", ".", ".", ".", "o"],
+};
+export function DotWord({ text = "dot.avto" }: { text?: string }) {
+  const cols: string[][] = [];
+  [...text].forEach((ch, i) => {
+    const g = LETTERS[ch];
+    if (!g) return;
+    if (i) cols.push(Array(7).fill("."));
+    for (let x = 0; x < g[0].length; x++) cols.push(g.map((row) => row[x]));
+  });
+  const cells: ReactElement[] = [];
+  cols.forEach((col, x) => col.forEach((ch, y) => {
+    cells.push(<circle key={`${x}.${y}`} cx={x + 0.5} cy={y + 0.5} r={0.4} className={ch === "#" ? "df wd" : ch === "o" ? "da wd" : "dg"}
+      style={ch === "." ? undefined : { animationDelay: `${(x * 0.018).toFixed(3)}s` }} />);
+  }));
+  return <svg className="dotword" viewBox={`0 0 ${cols.length} 7`} role="img" aria-label={text}>{cells}</svg>;
 }

@@ -1,0 +1,120 @@
+// Главная: подборки из ленты. Чистые функции — без React, всё считается на устройстве из listings.json.
+import { type Car, LOW, OTHER_MODEL, ageDays, isRs, marketIndex } from "./data";
+import { sorter } from "./filters";
+
+type Mkt = ReturnType<typeof marketIndex>;
+export type ModelStat = { mk: string; md: string; n: number; med: number; min: number };
+export type Pick =
+  | { kind: "rail"; key: string; title: string; sub?: string; href: string; cars: Car[] }
+  | { kind: "models"; key: string; title: string; models: ModelStat[] }
+  | { kind: "regions"; key: string; title: string; regions: { rg: string; n: number }[] }
+  | { kind: "pulse"; key: string }
+  | { kind: "banner"; key: string; id: BannerId };
+export type BannerId = "market" | "save" | "one" | "account";
+
+export const BUDGETS: { label: string; from?: number; to?: number }[] = [
+  { label: "до 5 000", to: 5000 }, { label: "5–10 тыс.", from: 5000, to: 10000 }, { label: "10–15 тыс.", from: 10000, to: 15000 },
+  { label: "15–25 тыс.", from: 15000, to: 25000 }, { label: "от 25 000", from: 25000 },
+];
+export const budgetHref = (b: (typeof BUDGETS)[number]) =>
+  "/cars/?" + new URLSearchParams({ ...(b.from ? { pFrom: String(b.from) } : {}), ...(b.to ? { pTo: String(b.to) } : {}) });
+const inBudget = (c: Car, b: (typeof BUDGETS)[number]) => !!c.p && (!b.from || c.p >= b.from) && (!b.to || c.p < b.to);
+
+const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const q = (o: Record<string, string | number>) => "/cars/?" + new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)]));
+
+export function modelStats(items: Car[]): ModelStat[] {
+  const m = new Map<string, { mk: string; md: string; p: number[] }>();
+  for (const c of items) if (c.md && c.md !== OTHER_MODEL && !isRs(c)) {
+    const k = `${c.mk}|${c.md}`;
+    const e = m.get(k) ?? m.set(k, { mk: c.mk, md: c.md, p: [] }).get(k)!;
+    if (c.p) e.p.push(c.p);
+  }
+  return [...m.values()].filter((e) => e.p.length >= 5).sort((a, b) => b.p.length - a.p.length)
+    .map((e) => ({ mk: e.mk, md: e.md, n: e.p.length, med: median(e.p), min: Math.min(...e.p) }));
+}
+
+export function homeStats(items: Car[], market: Mkt) {
+  const live = items.filter((c) => !isRs(c));
+  return {
+    total: items.length,
+    day: items.filter((c) => ageDays(c.d) <= 1).length,
+    low: live.filter((c) => (market(c)?.diff ?? 0) <= LOW).length,
+    sources: new Set(items.map((c) => c.src)).size,
+    budgets: BUDGETS.map((b) => live.filter((c) => inBudget(c, b)).length),
+  };
+}
+
+/** Лента подборок сверху вниз. Машина не повторяется в соседних подборках, пока есть из чего выбирать. */
+export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withAccount: boolean): Pick[] {
+  // Цена ниже рынка больше чем на 45% — почти всегда ошибка в объявлении (аренда, взнос, опечатка): в подборки не берём.
+  const pool = items.filter((c) => c.ph.length > 0 && !isRs(c) && (market(c)?.diff ?? 0) > -0.45);
+  const used = new Set<number>();
+  const take = (cars: Car[], n = 12) => {
+    const fresh = cars.filter((c) => !used.has(c.id));
+    const out = (fresh.length >= 6 ? fresh : cars).slice(0, n);
+    out.forEach((c) => used.add(c.id));
+    return out;
+  };
+  const diff = (c: Car) => market(c)?.diff ?? 0;
+  const deal = (c: Car) => diff(c) <= LOW;
+  const week = (c: Car) => ageDays(c.d) <= 7;
+  const month = (c: Car) => ageDays(c.d) <= 30;
+  const out: Pick[] = [];
+  const rail = (key: string, title: string, href: string, test: (c: Car) => boolean, sort = "new", sub?: string) => {
+    const cars = take(pool.filter(test).sort(sorter(sort, market)));
+    if (cars.length >= 4) out.push({ kind: "rail", key, title, sub, href, cars });
+  };
+  const banner = (id: BannerId) => out.push({ kind: "banner", key: "b-" + id, id });
+
+  // своё: что смотрели и похожее
+  const byId = new Map(items.map((c) => [c.id, c]));
+  const recent = recentIds.map((id) => byId.get(id)).filter((c): c is Car => !!c);
+  if (recent.length >= 2) out.push({ kind: "rail", key: "recent", title: "Вы смотрели", href: "/saved/", cars: recent.slice(0, 12) });
+  if (recent.length) {
+    const seen = new Set(recentIds);
+    const mds = new Map<string, number>();
+    recent.slice(0, 20).forEach((c) => { if (c.md && c.md !== OTHER_MODEL) mds.set(c.md, (mds.get(c.md) ?? 0) + 1); });
+    const top = [...mds.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([md]) => md);
+    if (top.length) rail("similar", "Похоже на то, что вы смотрели", q({ md: top[0], sort: "deal" }),
+      (c) => top.includes(c.md) && !seen.has(c.id) && week(c), "deal", top.join(", "));
+  }
+
+  const models = modelStats(items);
+  const day = pool.filter((c) => ageDays(c.d) <= 1).length;
+  rail("fresh", "Свежие", q({ age: 1 }), () => true, "new", day ? `за сутки — ${day}` : undefined);
+  banner("market");
+  rail("deals", "Дешевле рынка", q({ low: 1, sort: "deal" }), (c) => deal(c) && week(c), "deal", "на 10% и больше ниже похожих");
+  out.push({ kind: "models", key: "models", title: "Популярные модели", models: models.slice(0, 12) });
+  rail("clean", "Чистая краска", q({ pz: 1 }), (c) => !!c.pz && week(c), "new", "без окрашенных деталей — со слов продавца");
+  out.push({ kind: "pulse", key: "pulse" });
+  rail("nearnew", "Почти новые", q({ yFrom: 2023, kmTo: 30000 }), (c) => (c.y ?? 0) >= 2023 && c.km != null && c.km <= 30000 && week(c), "deal", "2023 и новее, до 30 000 км");
+  banner("save");
+  rail("auto", "Автомат до 15 000 $", q({ tr: "automatic", pTo: 15000 }), (c) => c.tr === "automatic" && !!c.p && c.p <= 15000 && week(c), "deal");
+  for (const m of models.slice(0, 3)) {
+    rail("m-" + m.md, m.md, q({ mk: m.mk, md: m.md, sort: "deal" }), (c) => c.mk === m.mk && c.md === m.md && week(c), "deal",
+      `${m.n} в продаже · обычно ${Math.round(m.med / 100) * 100} $`);
+  }
+  rail("electric", "Электромобили", q({ f: "electric" }), (c) => c.f === "electric" && week(c), "new");
+  banner("one");
+  rail("credit", "В кредит", q({ kr: 1 }), (c) => !!c.kr && month(c), "new");
+  rail("swap", "Обмен", q({ ob: 1 }), (c) => !!c.ob && month(c), "new", "продавец готов рассмотреть обмен");
+  rail("first", "Первая машина: до 6 000 $", q({ pTo: 6000, sort: "deal" }), (c) => !!c.p && c.p <= 6000 && week(c), "deal");
+  if (withAccount) banner("account");
+  for (const m of models.slice(3, 6)) {
+    rail("m-" + m.md, m.md, q({ mk: m.mk, md: m.md, sort: "deal" }), (c) => c.mk === m.mk && c.md === m.md && week(c), "deal",
+      `${m.n} в продаже · обычно ${Math.round(m.med / 100) * 100} $`);
+  }
+  rail("hybrid", "Гибриды", q({ f: "hybrid" }), (c) => c.f === "hybrid" && week(c), "new");
+  const rg = new Map<string, number>();
+  items.forEach((c) => { if (c.rg) rg.set(c.rg, (rg.get(c.rg) ?? 0) + 1); });
+  out.push({ kind: "regions", key: "regions", title: "По регионам", regions: [...rg.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => ({ rg: r, n })) });
+  return out;
+}
+
+/** Цены в продаже: корзины по 2 000 $ до 50 000 $ — для гистограммы «пульса». */
+export function priceBins(items: Car[], step = 2000, max = 50000) {
+  const bins = Array.from({ length: max / step }, () => 0);
+  for (const c of items) if (c.p && !isRs(c) && c.p < max) bins[Math.floor(c.p / step)]++;
+  return bins;
+}

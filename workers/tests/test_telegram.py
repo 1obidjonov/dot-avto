@@ -135,3 +135,12 @@ def test_not_car_ads_rejected():
     assert _x(ad) is None
     assert _x("Geely Galaxy E8 sotiladi\nYili: 2024\nProbeg: 12 000 km\nNarxi: 31 000$")["model"] == "galaxy"
     assert _x("Kvartira sotiladi 3 xonali, Chilonzor, narxi 65 000$") is None
+
+
+def test_exact_fields_glue_across_templates():
+    from dotavto.dedup import L, same, words
+    a = L(1, 1, 2, False, 2011, 29000, 115000, "Кашкадарья", None, [], words("BMW 750 sotiladi Yili 2011 Probeg 115.000 km Pozitsiyasi Full Kraskasi petno Rangi mokriy Benzin Manzil Qarshi Narxi 29.000$"))
+    b = L(2, 1, 2, False, 2011, 29000, 115000, "Кашкадарья", None, [], words("Moshina modeli: #BMW 750 Pozitsiya: Full Kraska: Petno Rangi: asfalt Yil: 2011 Probeg: 115.000 km Benzin Narxi: 29,000$ Qashqadaryo Qarshi"))
+    assert same(a, b) == "text"
+    b.km = 116000
+    assert same(a, b) is None

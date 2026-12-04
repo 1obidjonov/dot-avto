@@ -40,21 +40,38 @@ def fetch_hashes(jobs: list[tuple[int, list[str]]], per_listing: int = 2, worker
         return dict(ex.map(one, jobs))
 
 
-def fetch_frames(jobs: list[tuple[int, list[str]]], per_listing: int = 6, workers: int = 16) -> dict[int, list[dict | None]]:
-    """jobs: [(listing_id, [url, ...])] -> {listing_id: [кадры коллажа или None для каждого фото]}."""
+def frame_hashes(data: bytes, f: dict | None) -> list[int]:
+    """Хэш всей картинки и каждого кадра коллажа: одно фото у одного продавца отдельно, у другого — в коллаже."""
+    out = [dhash(data)]
+    if f:
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+        W, H = im.size
+        for x, y, w, h in f["r"]:
+            b = io.BytesIO()
+            im.crop((int(x * W), int(y * H), int((x + w) * W), int((y + h) * H))).save(b, "PNG")
+            out.append(dhash(b.getvalue()))
+    return out
+
+
+def fetch_frames(jobs: list[tuple[int, list[str]]], per_listing: int = 6, workers: int = 16) -> dict[int, tuple[list[dict | None], list[int]]]:
+    """jobs: [(listing_id, [url, ...])] -> {listing_id: ([кадры коллажа или None для каждого фото], [хэши фото и кадров])}."""
     from dotavto.collage import frames
 
     def one(job):
         lid, urls = job
-        out: list[dict | None] = []
+        fr: list[dict | None] = []
+        hs: list[int] = []
         with httpx.Client(timeout=15, follow_redirects=True) as http:
             for u in urls[:per_listing]:
                 try:
                     r = http.get(u)
-                    out.append(frames(r.content) if r.status_code == 200 else None)
+                    f = frames(r.content) if r.status_code == 200 else None
+                    fr.append(f)
+                    if r.status_code == 200:
+                        hs += frame_hashes(r.content, f)
                 except Exception:  # noqa: BLE001
-                    out.append(None)
-        return lid, out
+                    fr.append(None)
+        return lid, (fr, hs)
     with ThreadPoolExecutor(workers) as ex:
         return dict(ex.map(one, jobs))
 

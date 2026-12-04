@@ -298,20 +298,22 @@ def cmd_embeds(conn, limit: int = 4000):
     print(f"фото из групп: {len(jobs)} постов, с фото {sum(bool(u) for u in res.values())}")
 
 
-def cmd_frames(conn, limit: int = 5000):
+def cmd_frames(conn, limit: int = 7000):
     """Коллажи -> отдельные кадры (прямоугольники в долях; витрина вырезает при показе)."""
     from psycopg.types.json import Jsonb
     from dotavto import photos
     jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0
-                           AND COALESCE(extra->>'fv', '') <> '2' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '60 days'
+                           AND COALESCE(extra->>'fv', '') <> '3' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '60 days'
                            ORDER BY published_at DESC LIMIT %s""", (limit,)).fetchall()
     res = photos.fetch_frames([(i, list(p)) for i, p in jobs])
-    for lid, fr in res.items():
-        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb({"frames": fr, "fv": "2"}), lid))
+    for lid, (fr, hs) in res.items():
+        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s, "
+                     "photo_hashes = CASE WHEN %s THEN ARRAY(SELECT DISTINCT unnest(COALESCE(photo_hashes, '{}') || %s::bigint[])) ELSE photo_hashes END "
+                     "WHERE id=%s", (Jsonb({"frames": fr, "fv": "3"}), bool(hs), hs, lid))
     conn.commit()
-    n = sum(1 for fr in res.values() for f in fr if f)
-    ws = sorted(f["w"] for fr in res.values() for f in fr if f)
-    print(f"коллажи: {len(jobs)} объявлений, разрезано фото {n} из {sum(len(fr) for fr in res.values())}; "
+    n = sum(1 for fr, _ in res.values() for f in fr if f)
+    ws = sorted(f["w"] for fr, _ in res.values() for f in fr if f)
+    print(f"коллажи: {len(jobs)} объявлений, разрезано фото {n} из {sum(len(fr) for fr, _ in res.values())}; "
           f"ширина коллажей: медиана {ws[len(ws) // 2] if ws else 0} px")
 
 

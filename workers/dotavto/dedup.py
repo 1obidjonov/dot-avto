@@ -92,6 +92,10 @@ def same(a: L, b: L) -> str | None:
         j = len(a.words & b.words) / max(1, len(a.words | b.words))
         if j >= 0.6:
             return "text"
+        # разные шаблоны каналов, но всё совпадает точно: пробег до километра, цена ±1%, регион
+        exact = a.km and a.km == b.km and _rel(a.price, b.price) <= 0.01 and a.region and a.region == b.region
+        if exact and (j >= 0.3 if a.km % 50000 else j >= 0.45):
+            return "text"
     return None
 
 

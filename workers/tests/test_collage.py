@@ -76,3 +76,15 @@ def test_group_media_neighbors():
             M(id=7, photo=1, grouped_id=None, sender_id=2, date=t - timedelta(seconds=40), message="")]
     assert [m.id for m in _media(msgs, 0)] == [8, 9]
     assert [m.id for m in _media(msgs, 1)] == [8, 9]
+
+
+def test_frame_hash_matches_single_photo():
+    from dotavto.photos import distance, frame_hashes
+    from dotavto.collage import frames as fr
+    single = photo(400, 300)
+    big = Image.new("RGB", (800, 600), (255, 255, 255))
+    for i, (x, y) in enumerate([(0, 0), (405, 0), (0, 305), (405, 305)]):
+        big.paste(single.resize((395, 295)) if i == 3 else photo(395, 295), (x, y))
+    data = jpg(big)
+    hs = frame_hashes(data, fr(data))
+    assert min(distance(h, frame_hashes(jpg(single), None)[0]) for h in hs) <= 6

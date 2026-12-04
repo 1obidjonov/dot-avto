@@ -165,8 +165,8 @@ def _cut(urls: list[str], fr: list | None, cap: int = 12) -> list[str]:
     urls = [u for u in urls if not str(u).startswith("embed:")]
     for i, u in enumerate(urls[:6]):
         f = fr[i] if fr and i < len(fr) else None
-        # кадры уже 300 px в исходнике на сайте будут мыльными — такой коллаж показываем целиком
-        big = [r for r in f["r"] if r[2] * f.get("w", 1280) >= 300] if f else []
+        # кадры уже 180 px в исходнике — совсем мыло, такой коллаж показываем целиком
+        big = [r for r in f["r"] if r[2] * f.get("w", 1280) >= 180] if f else []
         out += [f"{u}#{x},{y},{w},{h},{f['ar']}" for x, y, w, h in big] if len(big) >= 2 and len(big) == len(f["r"]) else [u]
     return out[:cap]
 

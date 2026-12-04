@@ -36,7 +36,8 @@ _PROMO = re.compile(r"t\.me|@|obuna|kanal|канал|подпис|👇|guruh|г�
 
 
 def words(text: str) -> frozenset:
-    lines = [ln for ln in (text or "").splitlines() if not _PROMO.search(ln)]
+    from dotavto.details import seller_text  # без рекламы каналов и контактов — сравниваем только слова о машине
+    lines = [ln for ln in seller_text(text).splitlines() if not _PROMO.search(ln)]
     return frozenset(w for w in norm(" ".join(lines)).split() if len(w) >= 3 and not w.isdigit() or len(w) >= 4)
 
 
@@ -79,8 +80,19 @@ def _phone_ok(a: L, b: L) -> bool:
     return _rel(a.price, b.price) <= 0.03
 
 
+def _exact(a: L, b: L) -> bool:
+    """Всё совпадает точно: модель, год, пробег до километра, цена ±1%, регион."""
+    return bool(a.model == b.model and a.year and a.year == b.year and a.km and a.km == b.km and a.price and b.price
+                and _rel(a.price, b.price) <= 0.01 and a.region and a.region == b.region)
+
+
 def same(a: L, b: L) -> str | None:
     pd = _photo_rel(a, b)
+    # точное совпадение всех цифр — одна машина, даже если каналы по-разному обрезали фото (отпечатки разошлись)
+    if _exact(a, b) and compatible(a, b, None):
+        j = len(a.words & b.words) / max(1, len(a.words | b.words))
+        if j >= (0.25 if a.km % 50000 else 0.45):
+            return "text"
     if not compatible(a, b, pd):
         return None
     if pd is not None and pd <= PHOTO_SAME:
@@ -91,10 +103,6 @@ def same(a: L, b: L) -> str | None:
             and ((a.km and a.km == b.km) or (a.region and a.region == b.region))):
         j = len(a.words & b.words) / max(1, len(a.words | b.words))
         if j >= 0.6:
-            return "text"
-        # разные шаблоны каналов, но всё совпадает точно: пробег до километра, цена ±1%, регион
-        exact = a.km and a.km == b.km and _rel(a.price, b.price) <= 0.01 and a.region and a.region == b.region
-        if exact and (j >= 0.3 if a.km % 50000 else j >= 0.45):
             return "text"
     return None
 

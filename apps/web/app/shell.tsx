@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { DOT, accountsOn } from "@/lib/account";
 import { DotWord, Glyph, type GlyphName } from "./dots";
+import { Night } from "./field";
 import { Brand, Toaster } from "./ui";
 
 const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches" }[] = [
@@ -75,7 +76,7 @@ const FOOT: { h: string; links: [string, string][] }[] = [
 ];
 const FAMILY: [string, string][] = [["dot · goals", DOT], ["dot · notes", "https://dot-notes-silk.vercel.app"], ["dot · browser", `${DOT}/browser`]];
 
-/** Подвал: разделы, семья dot и большой знак из точек. */
+/** Подвал, всегда чёрный: ночь из точек (как у лендингов семьи dot), разделы и большой знак из точек. */
 function Footer() {
   const mark = useRef<HTMLDivElement>(null);
   const [lit, setLit] = useState(false);
@@ -88,6 +89,7 @@ function Footer() {
   }, []);
   return (
     <footer className="foot">
+      <Night />
       <div className="wrap">
         <div className="f-cols">
           <div className="f-about">
@@ -105,7 +107,6 @@ function Footer() {
           </nav>
         </div>
         <div ref={mark} className={`f-mark ${lit ? "lit" : ""}`}><DotWord /></div>
-        <div className="f-bottom"><span className="lbl">© 2026 dot</span><span className="lbl">Все машины. Одна лента.</span></div>
       </div>
     </footer>
   );

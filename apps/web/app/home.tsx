@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { type Car, LOW, ago, fmt, plural } from "@/lib/data";
+import { type Car, LOW, fmt, plural } from "@/lib/data";
 import type { Feed } from "@/lib/feed";
 import { BUDGETS, type BannerId, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
-import { DotHisto, Glyph, HeroCar, MarketBar } from "./dots";
+import { DotHisto, Glyph, MarketBar } from "./dots";
+import { Count, DotField, Strip } from "./field";
 import { CarCard, CardSkeleton } from "./ui";
 
 type Stats = ReturnType<typeof homeStats>;
 const QUICK: [string, string][] = [["Ниже рынка", "low=1&sort=deal"], ["Новые за сутки", "age=1"], ["До 10 000 $", "pTo=10000"], ["Автомат", "tr=automatic"], ["Газ", "f=gas"], ["Чистая краска", "pz=1"]];
 const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
   "tracker 2023 кредит", "spark arzon", "byd song plus электро"];
+const mq = (m: ModelStat) => `/cars/?mk=${encodeURIComponent(m.mk)}&md=${encodeURIComponent(m.md)}`;
 const n = (v: number, one: string, few: string, many: string) => `${fmt(v)} ${plural(v, one, few, many)}`;
 
-/** Первый экран: живая машина из точек, одна мысль, поиск и быстрые входы. */
+/** Первый экран: точечное поле, одна мысль, поиск во всю ширину и быстрые входы. Ниже — бегущая строка моделей. */
 export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -28,15 +30,15 @@ export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
     return () => clearInterval(t);
   }, [focus, q]);
   const go = (e: React.FormEvent) => { e.preventDefault(); router.push(q.trim() ? `/cars/?q=${encodeURIComponent(q.trim())}` : "/cars/"); };
-  const models = feed ? modelStats(feed.data.items).slice(0, 8) : [];
+  const models = feed ? modelStats(feed.data.items).slice(0, 16) : [];
 
   return (
+    <>
     <section className="hero">
-      <div className="h-art" aria-hidden><HeroCar size={8} gap={4} /></div>
-      <p className="h-live rise"><i />{feed ? `обновлено ${ago(feed.data.updated) || "только что"}` : "загружаю ленту"}</p>
-      <h1 className="h-title rise" style={{ ["--i" as string]: 1 }}>Все машины Узбекистана в&nbsp;одной ленте</h1>
+      <DotField />
+      <h1 className="h-title rise" style={{ ["--i" as string]: 1 }}>Машины Узбекистана в&nbsp;одной ленте<i className="h-dot" /></h1>
       <p className="h-sub rise" style={{ ["--i" as string]: 2 }}>
-        Объявления из {st ? n(st.sources, "канала", "каналов", "каналов") : "Telegram-каналов"} и сайтов. Дубли склеены, цена сравнена с рынком.
+        Объявления из {st ? n(st.sources, "канала", "каналов", "каналов") : "Telegram-каналов"} и сайтов.
       </p>
       <form className="qbox h-q rise" style={{ ["--i" as string]: 3 }} role="search" onSubmit={go}>
         <Glyph name="search" s="md" />
@@ -47,16 +49,16 @@ export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
       </form>
       <div className="h-quick rise" style={{ ["--i" as string]: 4 }}>
         {QUICK.map(([label, qs]) => <Link key={label} className="chip" href={`/cars/?${qs}`}>{label}</Link>)}
-        {models.map((m) => (
-          <Link key={m.mk + m.md} className="chip m" href={`/cars/?mk=${encodeURIComponent(m.mk)}&md=${encodeURIComponent(m.md)}`}>{m.md}<span className="c">{fmt(m.n)}</span></Link>))}
       </div>
       <div className="h-stats rise" style={{ ["--i" as string]: 5 }}>
-        <Link href="/cars/"><b>{st ? fmt(st.total) : "—"}</b><span>машин в продаже</span></Link>
-        <Link href="/cars/?age=1"><b>{st ? `+${fmt(st.day)}` : "—"}</b><span>за сутки</span></Link>
-        <Link href="/cars/?low=1&sort=deal"><b className="acc">{st ? fmt(st.low) : "—"}</b><span>дешевле рынка</span></Link>
-        <Link href="/cars/"><b>{st ? fmt(st.sources) : "—"}</b><span>источников</span></Link>
+        <Link href="/cars/"><b><Count v={st?.total ?? null} /></b><span>машин в продаже</span></Link>
+        <Link href="/cars/?age=1"><b><Count v={st?.day ?? null} pre="+" /></b><span>за сутки</span></Link>
+        <Link href="/cars/?low=1&sort=deal"><b className="acc"><Count v={st?.low ?? null} /></b><span>дешевле рынка</span></Link>
+        <Link href="/cars/"><b><Count v={st?.sources ?? null} /></b><span>источников</span></Link>
       </div>
     </section>
+    <Strip items={models.map((m) => ({ label: m.md, n: fmt(m.n), href: mq(m) }))} />
+    </>
   );
 }
 
@@ -71,7 +73,6 @@ export function Budgets({ st }: { st: Stats | null }) {
           const v = st?.budgets[i] ?? 0;
           return (
             <Link key={b.label} className="budget" href={budgetHref(b)}>
-              <span className="lbl">$</span>
               <b>{b.label}</b>
               <span className="share" aria-hidden>{Array.from({ length: 10 }, (_, k) => <i key={k} className={st && k < Math.max(1, Math.round((v / max) * 10)) ? "on" : ""} />)}</span>
               <span className="sm dim tnum">{st ? n(v, "машина", "машины", "машин") : " "}</span>
@@ -95,8 +96,6 @@ export function Rail({ title, sub, href, cars, feed, seen }: { title: string; su
     </section>
   );
 }
-
-const mq = (m: ModelStat) => `/cars/?mk=${encodeURIComponent(m.mk)}&md=${encodeURIComponent(m.md)}`;
 
 export function Models({ title, models }: { title: string; models: ModelStat[] }) {
   return (
@@ -137,7 +136,6 @@ export function Pulse({ feed, st }: { feed: Feed; st: Stats }) {
     <section className="pick">
       <div className="pulse">
         <div className="p-head">
-          <span className="lbl">пульс рынка</span>
           <h2 className="h">Чаще всего машины продают за {fmt(peak * step)}–{fmt((peak + 1) * step)} $</h2>
         </div>
         <div className="p-nums">
@@ -146,12 +144,12 @@ export function Pulse({ feed, st }: { feed: Feed; st: Stats }) {
           <div><b className="num-m acc">{fmt(st.low)}</b><span className="sm dim">дешевле рынка на {Math.round(-LOW * 100)}%+</span></div>
         </div>
         <div className="p-histo">
-          <span className="lbl">цены в продаже, $</span>
+          <span className="sm dim">Цены в продаже, $ — нажмите на столбец</span>
           <DotHisto bins={bins} rows={9} mark={peak} onPick={(i) => router.push(`/cars/?pFrom=${i * step}&pTo=${(i + 1) * step}`)} />
           <div className="axis mono dim"><span>0</span><span>10 000</span><span>20 000</span><span>30 000</span><span>40 000</span><span>50 000</span></div>
         </div>
         <div className="p-models">
-          <span className="lbl">обычная цена</span>
+          <span className="sm dim">Обычная цена популярных моделей</span>
           {top.map((m) => (
             <Link key={m.mk + m.md} href={mq(m)} className="p-row">
               <span>{m.md}</span>
@@ -169,7 +167,6 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "market") return (
     <section className="ban inv">
       <div className="ban-t">
-        <span className="lbl">как читать цену</span>
         <p className="ban-h">Красная точка — дешевле рынка</p>
         <p className="sm ban-p">Сравниваем с похожими машинами: та же модель, близкий год и пробег. Ниже обычной цены на 10% и больше — отмечаем красным. Сейчас таких {fmt(st.low)}.</p>
         <Link href="/cars/?low=1&sort=deal" className="btn">Смотреть выгодные</Link>
@@ -184,7 +181,6 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "save") return (
     <section className="ban">
       <div className="ban-t">
-        <span className="lbl">поиски</span>
         <p className="ban-h">Сохраните поиск — новые машины покажем первыми</p>
         <p className="sm ban-p">Выберите модель, год и цену в каталоге и нажмите «Сохранить». В «Поисках» будет видно, сколько появилось нового с прошлого раза.</p>
         <Link href="/cars/" className="btn">Настроить поиск</Link>
@@ -206,7 +202,6 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "one") return (
     <section className="ban">
       <div className="ban-t">
-        <span className="lbl">дубли</span>
         <p className="ban-h">Одна машина — одна карточка</p>
         <p className="sm ban-p">Одну машину часто выкладывают в несколько каналов сразу. Мы склеиваем такие объявления и показываем, где она дешевле. Каналов и сайтов в ленте: {fmt(st.sources)}.</p>
         <Link href="/cars/?age=1" className="btn">Свежие за сутки</Link>
@@ -221,7 +216,6 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   return (
     <section className="ban inv">
       <div className="ban-t">
-        <span className="lbl">dot ID</span>
         <p className="ban-h">Избранное и поиски — на всех устройствах</p>
         <p className="sm ban-p">Войдите через dot: один аккаунт на всю семью dot. dot.avto узнает только вашу почту.</p>
         <Link href="/login/?back=/" className="btn">Войти через dot</Link>
@@ -235,8 +229,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
 export function End({ st }: { st: Stats }) {
   return (
     <section className="h-end">
-      <span className="h-live"><i />лента обновляется каждые несколько часов</span>
-      <p className="h-title">Это все подборки на сегодня</p>
+      <p className="h-title">Это все подборки на&nbsp;сегодня<i className="h-dot" /></p>
       <p className="h-sub">В каталоге — все {n(st.total, "машина", "машины", "машин")} с фильтрами по году, цене, пробегу и региону.</p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
         <Link href="/cars/" className="btn">Открыть каталог</Link>

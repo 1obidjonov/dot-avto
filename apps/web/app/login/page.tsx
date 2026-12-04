@@ -108,7 +108,6 @@ export default function Login() {
     <main className="wrap" style={{ maxWidth: 560 }}>
       {head("Вход")}
       <section className="blank">
-        <span className="lbl">dot ID</span>
         <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? "Входим…" : "Войти через dot"}</p>
         <p className="sm dim" style={{ margin: 0 }}>Один аккаунт на всю семью dot. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.</p>
         {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{step.why}</p>}

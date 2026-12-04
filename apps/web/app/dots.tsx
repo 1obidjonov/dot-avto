@@ -85,25 +85,6 @@ const CAR = [
   "......###..............###......",
 ];
 
-/** Иллюстрация героя: бледная сетка, шум гаснет, загорается машина, затем красная фара. Детерминированная. */
-export function HeroCar({ size = 9, gap = 5 }: { size?: number; gap?: number }) {
-  const W = 40, H = 15, ox = 4, oy = 2;
-  const step = size + gap;
-  const cells: ReactElement[] = [];
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const ch = CAR[y - oy]?.[x - ox] ?? ".";
-    const r = rnd();
-    const cls = ch === "#" ? "df hc" : ch === "o" ? "da hc ha" : r < 0.18 ? "dg hn" : "dg";
-    const delay = ch === "#" ? 0.9 + (x - ox) * 0.025 : ch === "o" ? 1.9 : r * 0.6;
-    cells.push(<circle key={`${x}.${y}`} cx={x * step + size / 2} cy={y * step + size / 2} r={size / 2} className={cls}
-      style={{ animationDelay: `${delay.toFixed(2)}s` }} />);
-  }
-  const w = W * step - gap, h = H * step - gap;
-  return <svg className="hero-car" viewBox={`0 0 ${w} ${h}`} aria-hidden>{cells}</svg>;
-}
-
 /** Силуэт машины из точек — спокойный, без анимации: заглушка для объявлений без фото. */
 export function CarMark() {
   const size = 6, gap = 3.5, step = size + gap, W = 32, H = 11;

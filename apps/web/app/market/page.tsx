@@ -2,19 +2,36 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
-import { carName, plural } from "@/lib/data";
+import { LOW, carName, plural } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { DotLoader, Glyph } from "../dots";
-import { Market, peersOf } from "../car/market";
+import { Market, ModelMarket, modelOf, peersOf } from "../car/market";
 
-// Большой рынок модели: /market/?id=123 — все такие же машины в продаже рядом с этой, на графике и списком.
+// Большой рынок модели. /market/?id=123 — все такие же машины рядом с этой; /market/?mk=&md= — вся модель (вход из каталога).
 function Market_() {
-  const id = Number(useSearchParams().get("id"));
+  const sp = useSearchParams();
+  const id = Number(sp.get("id")), md = sp.get("md") ?? "";
   const feed = useFeed();
   const c = feed?.byId.get(id);
-  useEffect(() => { if (c) document.title = `Рынок ${carName(c)} · dot.avto`; }, [c]);
+  const mk = sp.get("mk") || feed?.data.items.find((y) => y.md === md)?.mk || "";
+  useEffect(() => { if (c) document.title = `Рынок ${carName(c)} · dot.avto`; else if (md) document.title = `Рынок ${mk} ${md} · dot.avto`; }, [c, mk, md]);
 
   if (!feed) return <main className="wrap mk-page"><div style={{ padding: "80px 0", display: "grid", placeItems: "center" }}><DotLoader /></div></main>;
+  if (!id && md) {
+    const n = modelOf(mk, md, feed.data.items).length;
+    const yf = Number(sp.get("yFrom")) || undefined, yt = Number(sp.get("yTo")) || undefined;
+    return (
+      <main className="wrap mk-page">
+        <div className="crumbs"><Link href={`/cars/?mk=${encodeURIComponent(mk)}&md=${encodeURIComponent(md)}`} className="link"><Glyph name="left" s="sm" /> К каталогу {md}</Link></div>
+        <div className="sec-h"><div className="sec-t">
+          <h1 className="h2">Рынок {mk} {md}</h1>
+          <span className="sm dim">{n ? `${n} ${plural(n, "машина", "машины", "машин")} в продаже. Цена, пробег и год каждой — сравните сами.` : "Сейчас таких машин в продаже нет."}</span>
+        </div></div>
+        {n > 0 ? <ModelMarket mk={mk} md={md} items={feed.data.items} deal={(y) => (feed.market(y)?.diff ?? 0) <= LOW} yFrom={yf} yTo={yt} />
+          : <Link href="/cars/" className="btn">Открыть каталог</Link>}
+      </main>
+    );
+  }
   if (!c || !c.p) return (
     <main className="wrap" style={{ maxWidth: 560 }}>
       <section className="blank" style={{ marginTop: 32 }}>

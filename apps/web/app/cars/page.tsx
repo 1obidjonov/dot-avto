@@ -8,6 +8,7 @@ import { store, useStore } from "@/lib/store";
 import { DotLoader, Glyph } from "../dots";
 import { FilterPanel } from "../filters";
 import { CarCard, CardSkeleton, toast } from "../ui";
+import { ModelEntry } from "../car/market";
 
 const PAGE = 24;
 const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
@@ -229,6 +230,9 @@ export default function Catalog() {
                   {a.label}<Glyph name="x" s="xs" /></button>))}
               <button className="chip" onClick={() => set({ ...EMPTY, q: f.q, sort: f.sort })} style={{ boxShadow: "none" }}><span className="dim">Сбросить всё</span></button>
             </div>)}
+
+          {feed && eff.md && eff.md !== OTHER_MODEL && (
+            <ModelEntry mk={eff.mk} md={eff.md} items={items} deal={(y) => (market(y)?.diff ?? 0) <= LOW} yFrom={eff.yFrom} yTo={eff.yTo} />)}
 
           {!feed ? <div className="grid"><CardSkeleton n={6} /></div>
             : list.length === 0 ? (

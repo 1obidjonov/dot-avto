@@ -1,7 +1,8 @@
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
 import { type Car, LOW, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
 import { DotHisto, DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
-import { CarCard, MarketMark, Price } from "../ui";
+import { Reveal } from "../field";
+import { CarCard, HOT, MarketMark, Price } from "../ui";
 import { Actions, Back, BuyBar, Gallery, Viewed } from "./parts";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
@@ -70,15 +71,15 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   return (
     <main className="wrap">
       <Viewed c={me} />
-      <div className="crumbs"><Back /><span className="lbl">{ago(c.d)}</span></div>
+      <div className="crumbs"><Back /><span className="sm dim">{ago(c.d)}</span></div>
 
       <div className="cp">
         <div className="c-gal"><Gallery photos={c.ph} alt={`${name} ${c.y ?? ""}`} /></div>
 
-          <section className="panel pc c-price" id="price-card">
+          <section className={`panel pc c-price ${m && m.diff <= HOT && !isRs(c) ? "glow once lit" : ""}`} id="price-card">
             <div className="hd">
-              <span className="lbl">{[c.y, c.ct ?? c.rg].filter(Boolean).join(" · ")}</span>
-              <h1 className="h">{name}</h1>
+              <h1 className="c-name">{name}</h1>
+              <span className="sm dim">{[c.y, c.km != null ? (c.km === 0 ? "без пробега" : `${fmt(c.km)} км`) : null, c.ct ?? c.rg].filter(Boolean).join(" · ")}</span>
             </div>
             <Price p={c.p} rate={rate} big />
             {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />рассрочка</span> Это первый взнос, а не цена машины. Сроки и платежи — в описании продавца.</p>}
@@ -93,60 +94,71 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
 
         <div className="c-body">
           {tiles.length > 0 && (
+            <Reveal>
             <section aria-label="Характеристики">
-              <div className="sec-h"><span className="h2">Характеристики</span></div>
+              <div className="sec-h"><h2 className="h2">Характеристики</h2></div>
               <div className="specs">
                 {tiles.map((t, i) => (
                   <div key={t.k} className="spec-t" style={{ ["--i" as string]: i }}>
                     <Glyph name={t.g} s="md" />
-                    <span className="lbl">{t.k}</span>
+                    <span className="k">{t.k}</span>
                     <span className={`v ${t.pix ? "pix" : ""}`}>{t.v}</span>
                     {t.sub && <span className="sub">{t.sub}</span>}
                   </div>))}
               </div>
-            </section>)}
+            </section>
+            </Reveal>)}
 
           {x.opts && x.opts.length > 0 && (
-            <section className="panel">
-              <span className="lbl" style={{ marginBottom: 16 }}>комплектация и доработки</span>
-              <div className="opts">{x.opts.map((o) => <span key={o}><Glyph name="check" s="sm" />{o}</span>)}</div>
-            </section>)}
+            <Reveal><section>
+              <div className="sec-h"><h2 className="h2">Комплектация и доработки</h2></div>
+              <div className="panel opts">{x.opts.map((o) => <span key={o}><Glyph name="check" s="sm" />{o}</span>)}</div>
+            </section></Reveal>)}
 
           {terms.length > 0 && (
-            <section className="panel terms">
-              <span className="lbl" style={{ marginBottom: 4 }}>условия сделки</span>
-              {terms.map(([g, k, v]) => <div key={k} className="row"><span className="t"><Glyph name={g} s="sm" />{k}</span><span className="sm dim">{v}</span></div>)}
-            </section>)}
+            <Reveal><section>
+              <div className="sec-h"><h2 className="h2">Условия сделки</h2></div>
+              <div className="panel terms">
+                {terms.map(([g, k, v]) => <div key={k} className="row"><span className="t"><Glyph name={g} s="sm" />{k}</span><span className="sm dim">{v}</span></div>)}
+              </div>
+            </section></Reveal>)}
 
-          <section className="panel" style={{ display: "grid", gap: 14 }}>
-            <span className="lbl">описание продавца</span>
-            {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>Продавец не добавил описания.</p>}
-          </section>
+          <Reveal><section>
+            <div className="sec-h"><h2 className="h2">Описание продавца</h2></div>
+            <div className="panel">
+              {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>Продавец не добавил описания.</p>}
+            </div>
+          </section></Reveal>
 
           {histo && m && (
-            <section className="panel" style={{ display: "grid", gap: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-                <span className="lbl">цена на рынке</span>
-                <span className="mono dim">{m.count} {plural(m.count, "похожая машина", "похожие машины", "похожих машин")} · {c.y! - 1}–{c.y! + 1}</span>
+            <Reveal><section className="mk-sec">
+              <div className="sec-h"><h2 className="h2">Цена на рынке</h2></div>
+              <div className="panel mk-card">
+                <p className="mk-h">
+                  {histo.cheaperThan >= 50 ? <>Дешевле, чем <span className={m.diff <= LOW ? "acc" : ""}>{histo.cheaperThan}%</span> похожих</> : <>Дороже, чем {100 - histo.cheaperThan}% похожих</>}
+                </p>
+                <div className="mk-nums">
+                  <div><b className={`num-m ${m.diff <= LOW ? "acc" : ""}`}>{fmt(c.p!)} $</b><span className="sm dim">эта машина</span></div>
+                  <div><b className="num-m">{fmt(m.median)} $</b><span className="sm dim">обычная цена</span></div>
+                  <div><b className="num-m">{m.diff > 0 ? "+" : m.diff < 0 ? "−" : ""}{Math.abs(Math.round(m.diff * 100))}%</b><span className="sm dim">к рынку</span></div>
+                </div>
+                <div className="mk-histo">
+                  <DotHisto bins={histo.bins} rows={9} mark={histo.mark} />
+                  <div className="axis mono dim"><span>{fmt(histo.lo)} $</span><span>{m.count} {plural(m.count, "похожая", "похожие", "похожих")} · {c.y! - 1}–{c.y! + 1}</span><span>{fmt(histo.hi)} $</span></div>
+                </div>
+                <p className="sm dim" style={{ margin: 0 }}>
+                  {m.diff <= LOW ? "Заметно ниже обычной цены — проверьте документы и историю: так бывает и при срочной продаже, и при скрытых проблемах."
+                    : m.diff >= 0.1 ? "Выше обычной цены — возможно, лучше комплектация или состояние. Сравните с похожими ниже."
+                      : "Цена в рынке для этой модели и года."}
+                </p>
               </div>
-              <DotHisto bins={histo.bins} rows={7} mark={histo.mark} />
-              <div style={{ display: "flex", justifyContent: "space-between" }} className="mono dim"><span>{fmt(histo.lo)} $</span><span>{fmt(histo.hi)} $</span></div>
-              <p className="title" style={{ margin: 0 }}>
-                {histo.cheaperThan >= 50 ? `Дешевле, чем ${histo.cheaperThan}% похожих` : `Дороже, чем ${100 - histo.cheaperThan}% похожих`}
-              </p>
-              <p className="sm dim" style={{ margin: 0 }}>
-                {m.diff <= LOW ? "Заметно ниже медианы — проверьте документы и историю: так бывает и при срочной продаже, и при скрытых проблемах."
-                  : m.diff >= 0.1 ? "Выше медианы — возможно, лучше комплектация или состояние. Сравните с похожими ниже."
-                    : "Цена в рынке для этой модели и года."}
-              </p>
-            </section>)}
+            </section></Reveal>)}
 
-          <section className="panel" style={{ display: "grid", gap: 8 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-              <span className="lbl">где продаётся</span>
-              <span className="mono dim">{onSale >= 1 ? `в продаже ${onSale} ${plural(onSale, "день", "дня", "дней")}` : "появилась сегодня"}</span>
-            </div>
-            {prices.length > 1 && <p className="sm" style={{ margin: "4px 0" }}>Цена в разных каналах отличается: {prices.map((p) => `${fmt(p)} $`).join(" и ")}.</p>}
+          <Reveal><section>
+            <div className="sec-h"><div className="sec-t"><h2 className="h2">Где продаётся</h2>
+              <span className="sm dim">{onSale >= 1 ? `В продаже ${onSale} ${plural(onSale, "день", "дня", "дней")}` : "Появилась сегодня"}{sources.length > 1 ? ` · в ${sources.length} ${plural(sources.length, "канале", "каналах", "каналах")}` : ""}</span></div></div>
+            <div className="panel">
+            {prices.length > 1 && <p className="sm" style={{ margin: "0 0 8px" }}>Цена в разных каналах отличается: {prices.map((p) => `${fmt(p)} $`).join(" и ")}.</p>}
             <div className="srcs">
               {sources.map((s) => (
                 <a key={s.url} href={s.url} target="_blank" rel="noopener">
@@ -155,7 +167,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
                   <span style={{ display: "flex", alignItems: "center", gap: 12 }}>{s.p && <span className="p tnum">{fmt(s.p)} $</span>}<Glyph name="ext" s="sm" /></span>
                 </a>))}
             </div>
-          </section>
+            </div>
+          </section></Reveal>
 
           <section className="panel safe">
             <Glyph name="lock" s="sm" />
@@ -169,7 +182,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
 
       {similar.length > 0 && (
         <section aria-label="Похожие машины">
-          <div className="sec-h"><span className="h2">Похожие {c.md}</span><span className="lbl">{c.y ? `${c.y - 1}–${c.y + 1}, ближе по цене` : "ближе по цене"}</span></div>
+          <div className="sec-h"><div className="sec-t"><h2 className="h2">Похожие {c.md}</h2><span className="sm dim">{c.y ? `${c.y - 1}–${c.y + 1}, ближе по цене` : "Ближе по цене"}</span></div></div>
           <div className="hscroll">{similar.map((s, i) => <CarCard key={s.id} c={s} m={market(s)} rate={rate} i={i} />)}</div>
         </section>)}
 

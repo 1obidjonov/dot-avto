@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
+import { accountsOn } from "@/lib/account";
 import { Glyph, type GlyphName } from "./dots";
 import { Brand, Toaster } from "./ui";
 
@@ -46,7 +47,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </Link>))}
           </nav>
           <div className="end">
-            <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined}><Glyph name="user" s="sm" />Войти</Link>
+            {s.acct
+              ? <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined} title={s.acct.user.email}><Glyph name="user" s="sm" />{s.acct.user.email.split("@")[0].slice(0, 14)}</Link>
+              : <Link href={accountsOn ? `/login/?back=${encodeURIComponent(path)}` : "/me/"} className="btn ghost sm" aria-current={isOn("/me/") || isOn("/login/") ? "page" : undefined}><Glyph name="user" s="sm" />Войти</Link>}
           </div>
         </div>
       </header>

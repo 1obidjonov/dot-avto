@@ -1,0 +1,70 @@
+// Аккаунт dot.avto: вход через dot ID и запросы к API на сервере в Узбекистане. Контракт: docs/api/account.md.
+// Адреса задаются при сборке: NEXT_PUBLIC_API — API dot.avto (пусто — вход ещё не включён), NEXT_PUBLIC_DOT_ID — dot.
+
+export const API = (process.env.NEXT_PUBLIC_API ?? "").replace(/\/$/, "");
+export const DOT = (process.env.NEXT_PUBLIC_DOT_ID || "https://do-one-thing-kappa.vercel.app").replace(/\/$/, "");
+export const accountsOn = API !== "";
+
+export type Kind = "fav" | "recent" | "search" | "set";
+/** Изменение одной записи: v = null — удалить, t — время изменения на устройстве. */
+export type Op = { k: Kind; id: string; v: unknown; t: number };
+export type User = { id: string; email: string };
+export type SyncRes = { cursor: string; changes: Op[]; more: boolean; reset?: boolean };
+
+/** status 0 — нет сети или сервер не ответил. */
+export class ApiError extends Error {
+  constructor(public status: number, public code: string) { super(code); }
+}
+
+async function call<T>(path: string, { method = "POST", body, token }: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (token) headers.authorization = `Bearer ${token}`;
+  let r: Response;
+  try {
+    r = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new ApiError(0, "net");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, typeof j?.error === "string" ? j.error : "bad");
+  return j as T;
+}
+
+export const api = {
+  redeem: (code: string, verifier: string) =>
+    call<{ token: string; user: User; created: boolean }>("/v1/auth/dot", { body: { code, verifier } }),
+  logout: (token: string) => call<object>("/v1/auth/logout", { token, body: {} }),
+  sync: (token: string, cursor: string | null, ops: Op[]) => call<SyncRes>("/v1/sync", { token, body: { cursor, ops } }),
+  wipe: (token: string) => call<object>("/v1/me", { method: "DELETE", token }),
+};
+
+// ——— dot ID: вход с одноразовым кодом и PKCE ———
+// verifier остаётся на устройстве; dot возвращает код на /login/, сервер dot.avto меняет код + verifier на почту.
+const PEND = "dotavto.login";
+const b64u = (b: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const rnd = (n: number) => b64u(crypto.getRandomValues(new Uint8Array(n)));
+
+export const returnUrl = () => `${location.origin}/login/`;
+
+/** Уходим в dot. back — куда вернуть человека после входа. */
+export async function startLogin(back: string) {
+  const verifier = rnd(32), state = rnd(16);
+  const challenge = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  // localStorage, а не sessionStorage: подтверждение почты в dot может открыть новую вкладку.
+  localStorage.setItem(PEND, JSON.stringify({ verifier, state, back, at: Date.now() }));
+  location.href = `${DOT}/connect?${new URLSearchParams({ app: "avto", return: returnUrl(), state, challenge })}`;
+}
+
+/** Вернулись из dot: сверяем state и забираем verifier (одноразово). */
+export function takeLogin(state: string): { verifier: string; back: string } | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PEND) ?? "null");
+    localStorage.removeItem(PEND);
+    if (!p || p.state !== state || Date.now() - p.at > 30 * 60_000) return null;
+    return { verifier: p.verifier, back: typeof p.back === "string" && /^\/(?!\/)/.test(p.back) ? p.back : "/me/" };
+  } catch {
+    return null;
+  }
+}

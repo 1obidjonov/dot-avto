@@ -1,0 +1,120 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { type User, ApiError, DOT, accountsOn, api, startLogin, takeLogin } from "@/lib/account";
+import { plural } from "@/lib/data";
+import { deviceData, store, useStore } from "@/lib/store";
+import { Glyph } from "../dots";
+
+// Вход через dot ID. Без параметров — экран входа; с ?code&state — вернулись из dot: меняем код на сеанс,
+// а если на устройстве уже есть личное — спрашиваем, переносить ли его в аккаунт.
+type Step =
+  | { s: "start" } | { s: "go" } | { s: "busy" }
+  | { s: "ask"; token: string; user: User; back: string; n: NonNullable<ReturnType<typeof deviceData>> }
+  | { s: "err"; why: string };
+
+const ERR: Record<string, string> = {
+  state: "Ссылка входа устарела или открыта в другом браузере. Начните вход ещё раз.",
+  code: "Код входа истёк или уже использован. Начните вход ещё раз.",
+  verify: "Сначала подтвердите почту в dot: письмо со ссылкой пришло при регистрации.",
+  net: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
+};
+
+export default function Login() {
+  const router = useRouter();
+  const me = useStore();
+  const [step, setStep] = useState<Step>({ s: "start" });
+  const once = useRef(false);
+
+  useEffect(() => {
+    if (once.current) return;
+    once.current = true;
+    const q = new URLSearchParams(location.search);
+    const code = q.get("code");
+    if (!code) return;
+    history.replaceState(null, "", "/login/");
+    const p = takeLogin(q.get("state") ?? "");
+    if (!p) { setStep({ s: "err", why: ERR.state }); return; }
+    setStep({ s: "busy" });
+    api.redeem(code, p.verifier).then(
+      ({ token, user }) => {
+        const n = deviceData();
+        const known = me.acct && me.acct.user.id === user.id;
+        if (n && !known) { setStep({ s: "ask", token, user, back: p.back, n }); return; }
+        void store.signIn(token, user, false);
+        router.replace(p.back);
+      },
+      (e) => setStep({ s: "err", why: ERR[e instanceof ApiError ? (e.status === 0 ? "net" : e.code) : "net"] ?? "Не получилось войти. Попробуйте ещё раз." }),
+    );
+  }, [me.acct, router]);
+
+  const go = () => {
+    setStep({ s: "go" });
+    const back = new URLSearchParams(location.search).get("back") ?? "/me/";
+    startLogin(back).catch(() => setStep({ s: "err", why: "Браузер не дал начать вход. Откройте сайт по https и попробуйте ещё раз." }));
+  };
+  const finish = (transfer: boolean) => {
+    if (step.s !== "ask") return;
+    void store.signIn(step.token, step.user, transfer);
+    router.replace(step.back);
+  };
+
+  const head = (t: string) => <div className="page-h"><h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t}</h1></div>;
+
+  if (!accountsOn) return (
+    <main className="wrap" style={{ maxWidth: 560 }}>
+      {head("Вход")}
+      <section className="blank">
+        <Glyph name="user" s="xl" />
+        <p className="title" style={{ margin: 0 }}>Вход появится скоро</p>
+        <p className="sm dim" style={{ margin: 0 }}>Через dot ID — один аккаунт на всю семью dot. Пока избранное и поиски хранятся на этом устройстве.</p>
+      </section>
+    </main>
+  );
+
+  if (step.s === "ask") {
+    const { n } = step;
+    const parts = [n.fav && `${n.fav} ${plural(n.fav, "машина", "машины", "машин")} в избранном`, n.searches && `${n.searches} ${plural(n.searches, "поиск", "поиска", "поисков")}`, n.recent && `${n.recent} ${plural(n.recent, "просмотренная", "просмотренные", "просмотренных")}`].filter(Boolean);
+    return (
+      <main className="wrap" style={{ maxWidth: 560 }}>
+        {head("Вы вошли")}
+        <section className="blank">
+          <span className="lbl">{step.user.email}</span>
+          <p className="title" style={{ margin: 0 }}>Перенести в аккаунт то, что на этом устройстве?</p>
+          <p className="sm dim" style={{ margin: 0 }}>{parts.join(", ")}. После переноса они будут на всех устройствах, где вы вошли.</p>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <button className="btn" onClick={() => finish(true)}>Перенести</button>
+            <button className="btn ghost" onClick={() => finish(false)}>Не переносить</button>
+          </div>
+          <p className="xs dim" style={{ margin: 0 }}>Если не переносить, они останутся на этом устройстве и вернутся, когда вы выйдете из аккаунта.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (me.acct && !me.acct.expired && step.s === "start") return (
+    <main className="wrap" style={{ maxWidth: 560 }}>
+      {head("Вход")}
+      <section className="blank">
+        <p className="title" style={{ margin: 0 }}>Вы уже вошли как {me.acct.user.email}</p>
+        <Link href="/me/" className="btn">Открыть профиль</Link>
+      </section>
+    </main>
+  );
+
+  const busy = step.s === "busy" || step.s === "go";
+  return (
+    <main className="wrap" style={{ maxWidth: 560 }}>
+      {head("Вход")}
+      <section className="blank">
+        <span className="lbl">dot ID</span>
+        <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? "Входим…" : "Войти через dot"}</p>
+        <p className="sm dim" style={{ margin: 0 }}>Один аккаунт на всю семью dot. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.</p>
+        {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{step.why}</p>}
+        <button className="btn" disabled={busy} onClick={go}>{busy ? "Открываю dot…" : "Войти через dot"}</button>
+        <a className="link" href={DOT} target="_blank" rel="noopener">Нет аккаунта — создать в dot</a>
+      </section>
+    </main>
+  );
+}

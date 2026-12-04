@@ -400,7 +400,7 @@ button.hcol { cursor: pointer; }
 .mk-entry .hcol i { max-width: 5px; }
 @media (max-width: 640px) { .mk-nums.wide div:first-child { grid-column: 1 / -1; } .mk-nums.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk-entry { grid-template-columns: 1fr auto; gap: 14px; padding: 16px; } .mk-entry .histo { grid-column: 1 / -1; grid-row: 2; } }
 .mk-plot .me { fill: var(--acc); stroke: var(--card); stroke-width: 2.5; }
-.mk-x { position: absolute; right: 16px; bottom: -2px; transform: translateY(100%); }
+.mk-x { display: block; margin-top: 6px; text-align: right; }
 .mk-plot .tip { position: absolute; z-index: 2; display: grid; gap: 3px; width: 210px; padding: 12px 14px; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
 .mk-plot .tip b { font: 400 22px/1 var(--font-pixel); }
 /* список по цене: эта машина на своём месте */

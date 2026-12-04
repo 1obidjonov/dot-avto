@@ -98,7 +98,14 @@ function Scatter({ cars, me, med, deal, hov, setHov, label }: Hov & { cars: Car[
 
   // машины без пробега есть в списке, но не на графике
   const H = w < 560 ? 300 : 440, L = 64, R = 16, T = 16, B = 32;
-  const pts = (me ? [...cars, me] : cars).filter((y) => y.km != null);
+  // Редкие машины с огромным пробегом растягивают шкалу и сжимают всё остальное к левому краю:
+  // шкалу ведём до 95-й доли пробегов (эта машина видна всегда), остальные — только в списке.
+  const withKm = (me ? [...cars, me] : cars).filter((y) => y.km != null);
+  const kms = withKm.map((y) => y.km!).sort((a, b) => a - b);
+  const p95 = kms[Math.floor((kms.length - 1) * 0.95)] ?? 0;
+  const cut = kms.length >= 20 && kms[kms.length - 1] > p95 * 1.25 ? Math.max(p95 * 1.1, me?.km ?? 0) : Infinity;
+  const pts = withKm.filter((y) => y.km! <= cut);
+  const hidden = withKm.length - pts.length;
   const kmMax = Math.max(1, ...pts.map((y) => y.km!)), pMin = Math.min(...pts.map((y) => y.p!)), pMax = Math.max(...pts.map((y) => y.p!));
   const pad = (pMax - pMin) * 0.08 || pMax * 0.1;
   const y0 = Math.max(0, pMin - pad), y1 = pMax + pad;
@@ -136,7 +143,7 @@ function Scatter({ cars, me, med, deal, hov, setHov, label }: Hov & { cars: Car[
         {pts.filter((y) => y.id !== me?.id).map((y) => <circle key={y.id} className={`pt ${deal?.(y) ? "dl" : ""} ${hov === y.id ? "h" : ""}`} cx={X(y.km!)} cy={Y(y.p!)} r={hov === y.id ? 6 : dense ? 3 : 4} />)}
         {me?.km != null && <circle className="me" cx={X(me.km)} cy={Y(me.p!)} r={7} />}
       </svg>}
-      <span className="mk-x sm dim">пробег →</span>
+      <span className="mk-x sm dim">{hidden > 0 && <>{hidden} {plural(hidden, "машина", "машины", "машин")} с пробегом больше {short(cut)} км — только в списке · </>}пробег →</span>
       {hovered && (
         <div className="tip" style={{ left: Math.min(w - 210, Math.max(0, X(hovered.km!) - 100)), top: Math.max(0, Y(hovered.p!) - 92) }}>
           <b className="tnum">{fmt(hovered.p!)} $</b>

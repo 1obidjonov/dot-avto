@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { type Car, LOW, fmt, plural } from "@/lib/data";
 import type { Feed } from "@/lib/feed";
 import { BUDGETS, type BannerId, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
-import { DotHisto, Glyph, MarketBar } from "./dots";
-import { Count, DotField, Strip } from "./field";
+import { DotHisto, Glyph } from "./dots";
+import { Count, DotField, Strip, useInView } from "./field";
 import { CarCard, CardSkeleton } from "./ui";
 
 type Stats = ReturnType<typeof homeStats>;
@@ -36,9 +36,9 @@ export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
     <>
     <section className="hero">
       <DotField />
-      <h1 className="h-title rise" style={{ ["--i" as string]: 1 }}>Машины Узбекистана в&nbsp;одной ленте<i className="h-dot" /></h1>
+      <h1 className="h-title one rise" style={{ ["--i" as string]: 1 }}><span>Машины Узбекистана</span> <span>в&nbsp;одной ленте<i className="h-dot" /></span></h1>
       <p className="h-sub rise" style={{ ["--i" as string]: 2 }}>
-        Объявления из {st ? n(st.sources, "канала", "каналов", "каналов") : "Telegram-каналов"} и сайтов.
+        Объявления из {st ? `${fmt(st.sources)} ` : ""}<span className="nw">Telegram-каналов</span> и&nbsp;сайтов.
       </p>
       <form className="qbox h-q rise" style={{ ["--i" as string]: 3 }} role="search" onSubmit={go}>
         <Glyph name="search" s="md" />
@@ -171,11 +171,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
         <p className="sm ban-p">Сравниваем с похожими машинами: та же модель, близкий год и пробег. Ниже обычной цены на 10% и больше — отмечаем красным. Сейчас таких {fmt(st.low)}.</p>
         <Link href="/cars/?low=1&sort=deal" className="btn">Смотреть выгодные</Link>
       </div>
-      <div className="ban-art">
-        <MarketBar diff={-0.2} />
-        <div className="ban-scale mono"><span>−30%</span><span>рынок</span><span>+30%</span></div>
-        <span className="mk low"><i />ниже рынка на 20%</span>
-      </div>
+      <MarketPlay />
     </section>
   );
   if (id === "save") return (
@@ -185,18 +181,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
         <p className="sm ban-p">Выберите модель, год и цену в каталоге и нажмите «Сохранить». В «Поисках» будет видно, сколько появилось нового с прошлого раза.</p>
         <Link href="/cars/" className="btn">Настроить поиск</Link>
       </div>
-      <div className="ban-art">
-        <div className="ban-mock">
-          <Glyph name="bell" s="lg" />
-          <div><b>Cobalt · автомат</b><span className="sm dim">2019–2022 · до 13 000 $</span></div>
-          <span className="new-n">+5</span>
-        </div>
-        <div className="ban-mock ghost">
-          <Glyph name="bell" s="lg" />
-          <div><b>Gentra · 3 позиция</b><span className="sm dim">Ташкент · чистая краска</span></div>
-          <span className="new-n">+2</span>
-        </div>
-      </div>
+      <SavePlay />
     </section>
   );
   if (id === "one") return (
@@ -207,7 +192,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
         <Link href="/cars/?age=1" className="btn">Свежие за сутки</Link>
       </div>
       <div className="ban-art merge" aria-hidden>
-        <span className="src">{Array.from({ length: Math.min(st.sources, 40) }, (_, k) => <i key={k} />)}</span>
+        <span className="src">{Array.from({ length: Math.min(st.sources, 40) }, (_, k) => <i key={k} style={{ ["--c" as string]: k % 8 }} />)}</span>
         <Glyph name="right" s="md" />
         <span className="one"><i /></span>
       </div>
@@ -220,8 +205,76 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
         <p className="sm ban-p">Войдите через dot: один аккаунт на всю семью dot. dot.avto узнает только вашу почту.</p>
         <Link href="/login/?back=/" className="btn">Войти через dot</Link>
       </div>
-      <div className="ban-art"><Glyph name="user" s="xl" /></div>
+      <div className="ban-art sync" aria-hidden>
+        <span className="dev phone"><Glyph name="heart" s="md" /></span>
+        <span className="wire"><i /></span>
+        <span className="dev desk"><Glyph name="heart" s="md" /></span>
+      </div>
     </section>
+  );
+}
+
+/** Шкала «дешевле рынка»: точка сама гуляет по шкале, а пальцем или мышью её можно вести. */
+function MarketPlay() {
+  const [ref, on] = useInView<HTMLDivElement>();
+  const [tgt, setTgt] = useState(-0.2);
+  const [pos, setPos] = useState(11);
+  const [hand, setHand] = useState(false);
+  useEffect(() => {
+    if (!on || hand) return;
+    const seq = [-0.2, 0, 0.18, -0.26, -0.04];
+    let i = 0;
+    setTgt(seq[0]);
+    const t = setInterval(() => { i = (i + 1) % seq.length; setTgt(seq[i]); }, 2600);
+    return () => clearInterval(t);
+  }, [on, hand]);
+  const want = Math.max(0, Math.min(23, Math.round(((tgt + 0.3) / 0.6) * 23)));
+  useEffect(() => {
+    if (pos === want) return;
+    const t = setTimeout(() => setPos((p) => p + Math.sign(want - p)), hand ? 0 : 45);
+    return () => clearTimeout(t);
+  }, [pos, want, hand]);
+  const d = (pos / 23) * 0.6 - 0.3;
+  const pct = Math.round(Math.abs(d) * 100);
+  const pick = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setHand(true);
+    setTgt(((e.clientX - r.left) / r.width) * 0.6 - 0.3);
+  };
+  return (
+    <div ref={ref} className="ban-art">
+      <div className="mplay" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHand(false)}>
+        <div className="dotbar" aria-hidden>{Array.from({ length: 24 }, (_, i) => <i key={i} className={i === pos ? (d <= LOW ? "now" : "me") : i === 11 || i === 12 ? "on" : ""} />)}</div>
+      </div>
+      <div className="ban-scale mono"><span>−30%</span><span>рынок</span><span>+30%</span></div>
+      <span className={`mk ${d <= LOW ? "low" : pct < 10 ? "mid" : ""}`}><i />{d <= LOW ? `ниже рынка на ${pct}%` : pct < 10 ? "в рынке" : `выше рынка на ${pct}%`}</span>
+      <span className="sm dim">Проведите по шкале — так отмечаем каждую машину</span>
+    </div>
+  );
+}
+
+/** Сохранённые поиски: счётчик новых машин тикает, колокольчик вздрагивает. */
+function SavePlay() {
+  const [ref, on] = useInView<HTMLDivElement>();
+  const [n, setN] = useState(5);
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setN((v) => (v >= 9 ? 3 : v + 1)), 2800);
+    return () => clearInterval(t);
+  }, [on]);
+  return (
+    <div ref={ref} className="ban-art">
+      <div className="ban-mock">
+        <span key={n} className="ring"><Glyph name="bell" s="lg" /></span>
+        <div><b>Cobalt · автомат</b><span className="sm dim">2019–2022 · до 13 000 $</span></div>
+        <span key={"n" + n} className="new-n">+{n}</span>
+      </div>
+      <div className="ban-mock ghost">
+        <Glyph name="bell" s="lg" />
+        <div><b>Gentra · 3 позиция</b><span className="sm dim">Ташкент · чистая краска</span></div>
+        <span className="new-n">+2</span>
+      </div>
+    </div>
   );
 }
 

@@ -82,7 +82,7 @@ img { display: block; max-width: 100%; }
 .tabs .badge { position: absolute; top: 9px; left: calc(50% + 7px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--acc); color: #fff; font: 600 10px/16px var(--font-mono); text-align: center; }
 .pad-tabs { height: calc(96px + env(safe-area-inset-bottom)); }
 
-/* подвал: колонки ссылок и большой знак из точек */
+/* подвал: колонки ссылок */
 /* подвал всегда чёрный, как у лендингов семьи dot: сверху ночь из точек */
 .foot { --bg: #000; --card: #0e0e0e; --fg: #f2f2f2; --dim: #777; --line: #232323; --ghost: #262626; color-scheme: dark;
   margin-top: 96px; padding: 0 0 40px; overflow: hidden; background: #000; color: var(--fg); }
@@ -96,11 +96,6 @@ img { display: block; max-width: 100%; }
 .f-col .lbl { margin-bottom: 4px; }
 .f-col a { color: var(--fg); font-size: 15px; justify-self: start; transition: color 0.2s; }
 .f-col a:hover { color: var(--dim); }
-.f-mark { color: var(--fg); }
-.dotword { display: block; width: 100%; height: auto; }
-.f-mark:not(.lit) .wd { fill: var(--line); }
-.f-mark.lit .wd { animation: lit 0.6s var(--ease) both; }
-@keyframes lit { from { fill: var(--line); } }
 
 /* ── кнопки и элементы управления ─────────────────── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 24px; border: 0; border-radius: var(--radius-button);
@@ -523,10 +518,23 @@ button.hcol { cursor: pointer; }
   min-height: min(calc(100svh - var(--top)), 920px); padding: 40px 0 28px; text-align: center; }
 .field { position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; height: 100%; transform: translateX(-50%);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 70%, transparent); }
-.h-title { margin: 0; max-width: 12ch; font: 650 clamp(44px, 9vw, 132px)/0.92 var(--font-sans); letter-spacing: -0.055em; text-wrap: balance; }
+.h-title { margin: 0; max-width: 14ch; font: 500 clamp(36px, 7vw, 80px)/0.95 var(--font-sans); letter-spacing: -0.045em; text-wrap: balance; }
+/* заголовок первого экрана: ровно две строки при любом шрифте и ширине — размер от ширины колонки */
+.h-title.one { max-width: none; font-size: min(132px, calc((min(100vw, 1320px) - 32px) / 9.8)); }
+.h-title.one span { display: block; white-space: nowrap; }
 .h-dot { display: inline-block; width: 0.16em; height: 0.16em; margin-left: 0.05em; border-radius: 50%; background: var(--acc); vertical-align: baseline; }
+.nw { white-space: nowrap; }
 .h-sub { margin: 0; max-width: 34em; color: var(--dim); font-size: clamp(17px, 1.6vw, 21px); text-wrap: balance; }
-.h-q { width: 100%; margin-top: 12px; text-align: left; }
+.h-q { position: relative; width: 100%; margin-top: 12px; text-align: left; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent); }
+/* по рамке поиска медленно бежит свет, чтобы строка не сливалась с фоном */
+@property --qa { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.h-q::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--qa), transparent 0 72%, color-mix(in srgb, var(--fg) 70%, transparent) 88%, var(--acc) 92%, transparent 96%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+  animation: qspin 7s linear infinite; }
+.h-q:focus-within::before { opacity: 0; }
+@keyframes qspin { to { --qa: 360deg; } }
 .h-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
 .h-quick .chip { flex: none; background: var(--bg); }
 .h-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-top: 16px; }
@@ -589,10 +597,34 @@ b.acc, .num-m.acc { color: var(--acc); }
 .ban-mock div { display: grid; gap: 2px; min-width: 0; }
 .ban-mock b { font-weight: 500; }
 .ban-mock.ghost { opacity: 0.45; width: calc(100% - 20px); margin-left: 20px; }
+.ban-mock { transition: transform 0.3s var(--ease), opacity 0.3s; }
+.ban:hover .ban-mock { transform: translateX(6px); }
+.ban:hover .ban-mock.ghost { opacity: 0.7; transform: translateX(-4px); }
+.ring { display: inline-flex; animation: ring 0.7s var(--ease); transform-origin: 50% 10%; }
+@keyframes ring { 20% { transform: rotate(14deg); } 45% { transform: rotate(-10deg); } 70% { transform: rotate(5deg); } }
+.new-n { animation: popin 0.5s var(--ease); }
+.mplay { width: 100%; padding: 10px 0; cursor: ew-resize; touch-action: pan-y; }
+.dotbar i { transition: background 0.2s; }
+.dotbar i.me { background: var(--fg); }
 .new-n { min-width: 30px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--acc); color: #fff; font: 600 12px/22px var(--font-mono); text-align: center; }
 .merge { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; justify-items: center; gap: 20px; width: 100%; color: var(--dim); }
 .merge .src { display: grid; grid-template-columns: repeat(8, 9px); gap: 9px; }
-.merge .src i { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); animation: on 0.4s var(--ease) both; }
+.merge .src { transition: gap 0.6s var(--ease); }
+.merge .src i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); animation: flow 2.8s ease-in-out infinite; animation-delay: calc(var(--c, 0) * 110ms); }
+.ban:hover .merge .src { gap: 3px; }
+@keyframes flow { 0%, 60%, 100% { background: var(--line); } 25% { background: var(--fg); } }
+.merge .one i { animation: beat 2.8s var(--ease) 0.95s infinite; }
+@keyframes beat { 0%, 30%, 100% { transform: scale(1); } 12% { transform: scale(1.22); } }
+/* синхронизация: два устройства, между ними по точкам ходит красная точка */
+.sync { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: stretch; gap: 14px; width: 100%; }
+.dev { display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fg); color: var(--fg); }
+.dev.phone { width: 62px; height: 108px; border-radius: 16px; }
+.dev.desk { width: 150px; height: 98px; border-radius: 12px; }
+.dev.desk .glyph, .dev.desk svg { animation: got 5.2s var(--ease) infinite; }
+@keyframes got { 0%, 40% { opacity: 0.25; } 50%, 90% { opacity: 1; } 100% { opacity: 0.25; } }
+.wire { position: relative; height: 10px; background: radial-gradient(circle, var(--dim) 1.4px, transparent 1.8px) 0 50% / 12px 10px repeat-x; }
+.wire i { position: absolute; top: 0; left: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); animation: travel 5.2s var(--ease) infinite; }
+@keyframes travel { 0%, 5% { left: 0; } 45%, 55% { left: calc(100% - 10px); } 95%, 100% { left: 0; } }
 .merge .one i { display: block; width: 46px; height: 46px; border-radius: 50%; background: var(--acc); }
 /* инверсный блок: тёмный в светлой теме и наоборот */
 .inv { --bg: #000000; --card: #000000; --fg: #f2f2f2; --dim: #8b8b8b; --line: #2c2c2c; --ghost: #2c2c2c; background: var(--bg); color: var(--fg); }

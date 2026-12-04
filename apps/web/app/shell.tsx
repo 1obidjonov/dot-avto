@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { DOT, accountsOn } from "@/lib/account";
-import { DotWord, Glyph, type GlyphName } from "./dots";
+import { Glyph, type GlyphName } from "./dots";
 import { Night } from "./field";
 import { Brand, Toaster } from "./ui";
 
@@ -76,17 +76,8 @@ const FOOT: { h: string; links: [string, string][] }[] = [
 ];
 const FAMILY: [string, string][] = [["dot · goals", DOT], ["dot · notes", "https://dot-notes-silk.vercel.app"], ["dot · browser", `${DOT}/browser`]];
 
-/** Подвал, всегда чёрный: ночь из точек (как у лендингов семьи dot), разделы и большой знак из точек. */
+/** Подвал, всегда чёрный: ночь из точек (как у лендингов семьи dot), разделы и семья dot. */
 function Footer() {
-  const mark = useRef<HTMLDivElement>(null);
-  const [lit, setLit] = useState(false);
-  useEffect(() => {
-    const el = mark.current;
-    if (!el) return;
-    const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { setLit(true); io.disconnect(); } }, { threshold: 0.4 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
   return (
     <footer className="foot">
       <Night />
@@ -106,7 +97,6 @@ function Footer() {
             {FAMILY.map(([l, h]) => <a key={l} href={h} target="_blank" rel="noopener">{l}</a>)}
           </nav>
         </div>
-        <div ref={mark} className={`f-mark ${lit ? "lit" : ""}`}><DotWord /></div>
       </div>
     </footer>
   );

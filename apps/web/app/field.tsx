@@ -1,10 +1,24 @@
 "use client";
-// Живые детали из лендингов семьи dot (dot/app/ld.tsx): точечное поле первого экрана, бегущая строка,
+// Живые детали из лендингов семьи dot (dot/app/ld.tsx): тихое точечное поле первого экрана, бегущая строка,
 // появление блоков при прокрутке, счётчики и картина ночи для подвала.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Видно ли элемент на экране (один раз: дальше остаётся true). */
+export function useInView<T extends HTMLElement>(threshold = 0.3) {
+  const ref = useRef<T>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { threshold });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+  return [ref, on] as const;
+}
 
 /** Блок проявляется, когда доезжает до экрана. */
 export function Reveal({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -47,7 +61,7 @@ export function Strip({ items }: { items: { label: string; n?: string; href: str
   );
 }
 
-/** Точечное поле: точки дышат волной и тянутся к курсору; четыре случайные — красные. Цвет — из темы. */
+/** Точечное поле первого экрана: еле заметные точки медленно дышат волной; четыре случайные — красные. Цвет — из темы. */
 export function DotField() {
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -56,7 +70,6 @@ export function DotField() {
     const reduce = still();
     let w = 0, h = 0, raf = 0, visible = true, ink = "17,17,17";
     const gap = 26;
-    const mouse = { x: -999, y: -999, tx: -999, ty: -999 };
     const accents = new Set<number>();
     const tint = () => {
       const d = document.createElement("i");
@@ -73,24 +86,18 @@ export function DotField() {
       tint();
     };
     const draw = (t: number) => {
-      mouse.x += (mouse.tx - mouse.x) * 0.12; mouse.y += (mouse.ty - mouse.y) * 0.12;
       ctx.clearRect(0, 0, w, h);
       const cols = Math.ceil(w / gap), rows = Math.ceil(h / gap);
       let k = 0;
       for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++, k++) {
-        const px = x * gap + gap / 2, py = y * gap + gap / 2;
-        const near = Math.max(0, 1 - Math.hypot(px - mouse.x, py - mouse.y) / 170);
-        const wave = reduce ? 0 : (Math.sin(t / 1400 + x * 0.35 + y * 0.22) + 1) / 2;
-        const r = 1.1 + wave * 0.5 + near * near * 4.2;
+        const wave = reduce ? 0 : (Math.sin(t / 1800 + x * 0.3 + y * 0.2) + 1) / 2;
         const acc = accents.has(k);
-        ctx.beginPath(); ctx.arc(px, py, acc ? r + 1.6 : r, 0, Math.PI * 2);
-        ctx.fillStyle = acc ? "#d71921" : `rgba(${ink},${0.12 + near * 0.75 + wave * 0.06})`;
+        ctx.beginPath(); ctx.arc(x * gap + gap / 2, y * gap + gap / 2, acc ? 1.8 : 1 + wave * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = acc ? "rgba(215,25,33,.7)" : `rgba(${ink},${0.07 + wave * 0.06})`;
         ctx.fill();
       }
       if (visible && !reduce) raf = requestAnimationFrame(draw);
     };
-    const move = (e: PointerEvent) => { const r = c.getBoundingClientRect(); mouse.tx = e.clientX - r.left; mouse.ty = e.clientY - r.top; };
-    const leave = () => { mouse.tx = -999; mouse.ty = -999; };
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !reduce) { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); } });
     const theme = new MutationObserver(() => { tint(); if (reduce) draw(0); });
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -98,9 +105,8 @@ export function DotField() {
     size(); draw(0); io.observe(c);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     mq.addEventListener("change", re);
-    const parent = c.parentElement!;
-    addEventListener("resize", re); parent.addEventListener("pointermove", move); parent.addEventListener("pointerleave", leave);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); theme.disconnect(); mq.removeEventListener("change", re); removeEventListener("resize", re); parent.removeEventListener("pointermove", move); parent.removeEventListener("pointerleave", leave); };
+    addEventListener("resize", re);
+    return () => { cancelAnimationFrame(raf); io.disconnect(); theme.disconnect(); mq.removeEventListener("change", re); removeEventListener("resize", re); };
   }, []);
   return <canvas ref={cv} className="field" aria-hidden />;
 }

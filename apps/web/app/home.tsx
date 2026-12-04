@@ -40,7 +40,7 @@ export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
       <p className="h-sub rise" style={{ ["--i" as string]: 2 }}>
         Объявления из {st ? `${fmt(st.sources)} ` : ""}<span className="nw">Telegram-каналов</span> и&nbsp;сайтов.
       </p>
-      <form className="qbox h-q rise" style={{ ["--i" as string]: 3 }} role="search" onSubmit={go}>
+      <form className="qbox h-q glow rise" style={{ ["--i" as string]: 3 }} role="search" onSubmit={go}>
         <Glyph name="search" s="md" />
         <input value={q} className={fade ? "fade" : ""} placeholder={EXAMPLES[ex]} aria-label="Поиск машины: модель, год, цена, город"
           enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}

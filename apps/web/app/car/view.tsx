@@ -87,7 +87,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             {m && (
               <div className="mkt">
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">медиана {fmt(m.median)} $</span></div>
-                <MarketBar diff={m.diff} />
+                <MarketBar diff={m.diff} run />
               </div>)}
           </section>
 

@@ -85,13 +85,27 @@ export function specLine(c: Car): string[] {
   return [fmtKm(c.km), c.tr ? TRANS[c.tr] : null, fuelLabel(c.f, c.gs)].filter(Boolean) as string[];
 }
 
+// Свет по рамке карточки выгодной машины: пробегает один раз, когда карточка видна на экране почти целиком.
+// Один наблюдатель на все карточки; после показа элемент больше не отслеживается.
+export const HOT = -0.15;
+let lightIO: IntersectionObserver | null = null;
+const lightOnce = (el: HTMLElement | null) => {
+  if (!el || typeof IntersectionObserver === "undefined") return;
+  lightIO ??= new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add("lit"); lightIO!.unobserve(e.target); }
+  }), { threshold: 0.75 });
+  lightIO.observe(el);
+};
+
 export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market; rate: number; i?: number; seen?: boolean }) {
   const fresh = ageDays(c.d) < 1;
   const pc = c.pc ?? c.ph.length;
   const router = useRouter();
   const warm = () => router.prefetch(`/car/?id=${c.id}`);  // подгружаем страницу при наведении или касании — открытие мгновенное
+  const hot = !isRs(c) && (m?.diff ?? 0) <= HOT;
   return (
-    <Link href={`/car/?id=${c.id}`} prefetch={false} onPointerEnter={warm} onTouchStart={warm} className={`card ${seen ? "seen" : ""}`} style={{ ["--i" as string]: i % 12 }}>
+    <Link ref={hot ? lightOnce : undefined} href={`/car/?id=${c.id}`} prefetch={false} onPointerEnter={warm} onTouchStart={warm}
+      className={`card ${seen ? "seen" : ""} ${hot ? "glow once" : ""}`} style={{ ["--i" as string]: i % 12 }}>
       <div className="ph">
         <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} />
         <div className="top-l">{fresh && <span className="tag new">новое</span>}{seen && <span className="tag">просмотрено</span>}</div>
@@ -112,7 +126,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market
 
 export function CardSkeleton({ n = 6 }: { n?: number }) {
   return <>{Array.from({ length: n }, (_, i) => (
-    <div key={i} className="skel" aria-hidden><div className="sph" /><div className="sb"><i style={{ width: "70%" }} /><i style={{ width: "40%", height: 22 }} /><i style={{ width: "85%" }} /></div></div>
+    <div key={i} className="skel glow turn" style={{ ["--k" as string]: i % 4 }} aria-hidden><div className="sph" /><div className="sb"><i style={{ width: "70%" }} /><i style={{ width: "40%", height: 22 }} /><i style={{ width: "85%" }} /></div></div>
   ))}</>;
 }
 

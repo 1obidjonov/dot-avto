@@ -525,16 +525,29 @@ button.hcol { cursor: pointer; }
 .h-dot { display: inline-block; width: 0.16em; height: 0.16em; margin-left: 0.05em; border-radius: 50%; background: var(--acc); vertical-align: baseline; }
 .nw { white-space: nowrap; }
 .h-sub { margin: 0; max-width: 34em; color: var(--dim); font-size: clamp(17px, 1.6vw, 21px); text-wrap: balance; }
-.h-q { position: relative; width: 100%; margin-top: 12px; text-align: left; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent); }
-/* по рамке поиска медленно бежит свет, чтобы строка не сливалась с фоном */
+.h-q { width: 100%; margin-top: 12px; text-align: left; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent); }
+.h-q:focus-within::after { opacity: 0; }
+
+/* свет по рамке: белая полоса с красным хвостом обегает блок. .glow — бежит всё время (поиск на главной, поиск с новыми машинами),
+   .glow.once — один проход, когда карточку видно (класс .lit ставит ui.tsx), .glow.turn — заглушки загрузки по очереди, по четыре */
 @property --qa { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.h-q::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+.glow { position: relative; }
+.glow::after { content: ""; position: absolute; inset: 0; z-index: 3; padding: 1.5px; border-radius: inherit; pointer-events: none;
   background: conic-gradient(from var(--qa), transparent 0 72%, color-mix(in srgb, var(--fg) 70%, transparent) 88%, var(--acc) 92%, transparent 96%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
   animation: qspin 7s linear infinite; }
-.h-q:focus-within::before { opacity: 0; }
+.glow.once::after { opacity: 0; animation: none; }
+.glow.once.lit::after { animation: glowonce 2.6s var(--ease) both; animation-delay: calc(0.2s + mod(var(--i, 0), 4) * 0.55s); }
+.glow.turn::after { opacity: 0; animation: glowturn 4.8s linear infinite; animation-delay: calc(var(--k, 0) * 1.2s); }
 @keyframes qspin { to { --qa: 360deg; } }
+@keyframes glowonce { 0% { --qa: 0deg; opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { --qa: 360deg; opacity: 0; } }
+@keyframes glowturn { 0% { --qa: 0deg; opacity: 0; } 3%, 21% { opacity: 1; } 25%, 100% { --qa: 360deg; opacity: 0; } }
+
+/* шкала рынка на странице машины: от рыночных точек к этой машине один раз бежит свет */
+.dotbar.run i.tr { animation: trail 0.9s var(--ease) both; animation-delay: calc(0.4s + var(--k) * 70ms); }
+.dotbar.run i.now { animation: popin 0.5s var(--ease) both, pulse 2.4s ease-in-out infinite; animation-delay: calc(0.45s + var(--k) * 70ms), calc(1.4s + var(--k) * 70ms); }
+@keyframes trail { 0% { background: var(--line); } 25% { background: var(--fg); } 100% { background: var(--line); } }
 .h-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
 .h-quick .chip { flex: none; background: var(--bg); }
 .h-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-top: 16px; }

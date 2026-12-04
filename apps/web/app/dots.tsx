@@ -105,12 +105,15 @@ export function DotScale({ on, n = 4, acc = false }: { on: number; n?: number; a
   );
 }
 
-/** 24 точки: шкала от −30% до +30% к медиане, красная — эта машина. */
-export function MarketBar({ diff }: { diff: number }) {
+/** 24 точки: шкала от −30% до +30% к медиане, красная — эта машина. С `run` от рынка к этой точке один раз пробегает свет. */
+export function MarketBar({ diff, run = false }: { diff: number; run?: boolean }) {
   const pos = Math.max(0, Math.min(23, Math.round(((diff + 0.3) / 0.6) * 23)));
+  const from = pos < 12 ? 11 : 12;
+  const lit = (i: number) => run && (pos < from ? i < from && i > pos : i > from && i < pos);
   return (
-    <div className="dotbar" aria-hidden>
-      {Array.from({ length: 24 }, (_, i) => <i key={i} className={i === pos ? "now" : i === 11 || i === 12 ? "on" : ""} />)}
+    <div className={`dotbar ${run ? "run" : ""}`} aria-hidden>
+      {Array.from({ length: 24 }, (_, i) => <i key={i} className={i === pos ? "now" : i === 11 || i === 12 ? "on" : lit(i) ? "tr" : ""}
+        style={lit(i) || (run && i === pos) ? { ["--k" as string]: Math.abs(i - from) } : undefined} />)}
     </div>
   );
 }

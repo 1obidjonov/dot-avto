@@ -41,7 +41,7 @@ export default function Searches() {
           {me.searches.map((s, i) => {
             const st = stats.get(s.id);
             return (
-              <div key={s.id} className="search-row" style={{ ["--i" as string]: i }}>
+              <div key={s.id} className={`search-row ${st && st.fresh > 0 ? "glow" : ""}`} style={{ ["--i" as string]: i }}>
                 <div className="tp">
                   <span className="title">{s.name}</span>
                   <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label="Удалить поиск"><Glyph name="trash" s="sm" /></button>

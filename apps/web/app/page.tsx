@@ -6,29 +6,13 @@ import { type Car, LOW, OTHER_MODEL, ageDays, isRs, fmt, plural } from "@/lib/da
 import { useFeed } from "@/lib/feed";
 import { sorter } from "@/lib/filters";
 import { useStore } from "@/lib/store";
-import { Glyph, HeroCar } from "./dots";
+import { Glyph } from "./dots";
 import { CarCard, CardSkeleton } from "./ui";
 
+/** Быстрые входы: самые частые запросы одним нажатием. */
+const QUICK: [string, string][] = [["Ниже рынка", "low=1&sort=deal"], ["Новые за сутки", "age=1"], ["До 10 000 $", "pTo=10000"], ["Автомат", "tr=automatic"], ["Газ", "f=gas"], ["Чистая краска", "pz=1"]];
 const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
   "tracker 2023 кредит", "spark arzon", "byd song plus электро"];
-
-/** Число, которое «набегает» при первом показе. */
-function CountUp({ to }: { to: number }) {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setV(to); return; }
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 1100);
-      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [to]);
-  return <>{fmt(v)}</>;
-}
 
 /** Подборка: заголовок, ссылка в каталог и горизонтальная лента карточек. */
 function Rail({ title, href, cars, feed }: { title: string; href: string; cars: Car[]; feed: ReturnType<typeof useFeed> }) {
@@ -82,32 +66,25 @@ export default function Home() {
   return (
     <main className="wrap">
       <section className="hero">
-        <div style={{ display: "grid", gap: 18 }}>
-          <div className="count rise">
-            <span className="num tnum">{feed ? <CountUp to={items.length} /> : "···"}</span>
-            <span className="unit">{plural(items.length, "машина", "машины", "машин")} в продаже</span>
-          </div>
-          <h1 className="display rise" style={{ ["--i" as string]: 1 }}>Все машины Узбекистана. Одна лента.</h1>
-          <p className="sm dim rise" style={{ ["--i" as string]: 2, margin: 0, maxWidth: 520 }}>
-            Объявления из Telegram-каналов и групп в одном месте — без дублей и с ценой рынка рядом.
-          </p>
-        </div>
-        <div className="hero-art"><HeroCar /></div>
-        <div className="qs rise" style={{ ["--i" as string]: 3 }}>
-          <form className="qbox" role="search" onSubmit={go}>
-            <Glyph name="search" s="md" />
-            <input value={q} className={fade ? "fade" : ""} placeholder={EXAMPLES[ex]} aria-label="Поиск машины"
-              enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
-              onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => setQ(e.target.value)} />
-            <button className="btn" type="submit">Найти</button>
-          </form>
-          <div className="understood">
-            <div className="chips scroll" style={{ margin: 0, padding: 0 }}>
-              {picks.models.slice(0, 9).map((p) => (
-                <Link key={p.md} className="chip" href={`/cars/?mk=${encodeURIComponent(p.mk)}&md=${encodeURIComponent(p.md)}`}>{p.md}<span className="c">{fmt(p.n)}</span></Link>))}
-            </div>
+        <h1 className="sr">dot.avto — поиск машин в Узбекистане</h1>
+        <form className="qbox rise" role="search" onSubmit={go}>
+          <Glyph name="search" s="md" />
+          <input value={q} className={fade ? "fade" : ""} placeholder={EXAMPLES[ex]} aria-label="Поиск машины: модель, год, цена, город"
+            enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+            onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => setQ(e.target.value)} />
+          <button className="btn" type="submit">Найти</button>
+        </form>
+        <div className="quick rise" style={{ ["--i" as string]: 1 }}>
+          <div className="chips scroll" style={{ margin: 0, padding: 0 }}>
+            {QUICK.map(([label, qs]) => <Link key={label} className="chip" href={`/cars/?${qs}`}>{label}</Link>)}
+            <i className="vr" aria-hidden />
+            {picks.models.slice(0, 10).map((p) => (
+              <Link key={p.md} className="chip" href={`/cars/?mk=${encodeURIComponent(p.mk)}&md=${encodeURIComponent(p.md)}`}>{p.md}<span className="c">{fmt(p.n)}</span></Link>))}
           </div>
         </div>
+        <Link href="/cars/" className="all-link rise" style={{ ["--i" as string]: 2 }}>
+          {feed ? <>Весь каталог — {fmt(items.length)} {plural(items.length, "машина", "машины", "машин")}</> : "Весь каталог"}<Glyph name="right" s="xs" />
+        </Link>
       </section>
 
       <Rail title="Свежие" href="/cars/" cars={picks.fresh} feed={feed} />

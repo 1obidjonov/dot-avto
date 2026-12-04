@@ -159,7 +159,12 @@ button.hcol { cursor: pointer; }
 .dload i:nth-child(3) { animation-delay: 0.3s; }
 
 /* ── герой ────────────────────────────────────────── */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 8px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 20px 0 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.quick .chip { flex: none; }
+.quick .vr { flex: none; width: 1px; height: 20px; align-self: center; background: var(--line); margin: 0 4px; }
+.all-link { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--dim); font-size: 14px; transition: color 0.2s; }
+.all-link:hover { color: var(--fg); }
 .hero .stat { display: flex; align-items: center; gap: 10px; }
 .live { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); animation: pulse 2.4s ease-in-out infinite; flex: none; }
 .hero .count { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -437,7 +442,7 @@ button.hcol { cursor: pointer; }
   .nav + .end { margin-left: 8px; }
   .tabs, .pad-tabs { display: none; }
   .toast { bottom: 32px; }
-  .hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: 48px; padding: 40px 0 12px; }
+  .hero { max-width: 860px; gap: 16px; padding: 32px 0 0; }
   .hero-art { display: block; }
   .qs { grid-column: 1 / -1; }
   .feed { grid-template-columns: 296px minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -485,7 +490,7 @@ button.hcol { cursor: pointer; }
 /* ── каталог и главная ────────────────────────────── */
 .cat-head { display: grid; gap: 20px; padding: 28px 0 0; }
 .cat-head .display { font-size: clamp(32px, 5vw, 48px); }
-.pick { padding-top: 20px; }
+.pick { padding-top: 12px; }
 .pick .sec-h .link { display: inline-flex; align-items: center; gap: 8px; }
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 72%); gap: 16px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 0 16px; }
 .rail::-webkit-scrollbar { display: none; }

@@ -8,8 +8,9 @@ import { CarMark, Glyph } from "./dots";
 
 /** Фото: проявляется после загрузки; протухшая ссылка CDN даёт пустую плашку, а не значок битой картинки. */
 /** Фото: обычная ссылка или кадр коллажа «url#x,y,w,h,ar» (доли исходника) — вырезаем кадр при показе. */
-export function Photo({ src, alt, eager = false, fit = "cover" }: { src?: string | null; alt: string; eager?: boolean; fit?: "cover" | "contain" }) {
+export function Photo({ src, alt, eager = false, fit = "cover", onFail }: { src?: string | null; alt: string; eager?: boolean; fit?: "cover" | "contain"; onFail?: () => void }) {
   const [st, setSt] = useState<"load" | "ok" | "err">("load");
+  useEffect(() => { if (st === "err" || !src) onFail?.(); }, [st, src]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!src || st === "err") return <NoPhoto />;
   const [u, frag] = src.split("#");
   const img = (style?: React.CSSProperties) => (
@@ -97,7 +98,7 @@ const lightOnce = (el: HTMLElement | null) => {
   lightIO.observe(el);
 };
 
-export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market; rate: number; i?: number; seen?: boolean }) {
+export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car; m: Market; rate: number; i?: number; seen?: boolean; onNoPhoto?: () => void }) {
   const fresh = ageDays(c.d) < 1;
   const pc = c.pc ?? c.ph.length;
   const router = useRouter();
@@ -107,7 +108,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false }: { c: Car; m: Market
     <Link ref={hot ? lightOnce : undefined} href={`/car/?id=${c.id}`} prefetch={false} onPointerEnter={warm} onTouchStart={warm}
       className={`card ${seen ? "seen" : ""} ${hot ? "glow once" : ""}`} style={{ ["--i" as string]: i % 12 }}>
       <div className="ph">
-        <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} />
+        <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} onFail={onNoPhoto} />
         <div className="top-l">{fresh && <span className="tag new">новое</span>}{seen && <span className="tag">просмотрено</span>}</div>
         {pc > 1 && <div className="bot-l"><span className="tag">{pc} фото</span></div>}
       </div>

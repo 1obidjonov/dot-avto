@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Car, fmt, fmtUzs } from "@/lib/data";
@@ -12,7 +13,7 @@ export function Back() {
   useEffect(() => { setFromFeed(!!document.referrer && new URL(document.referrer).origin === location.origin || history.length > 1); }, []);
   return (
     <Link href="/cars/" className="link" onClick={(e) => { if (fromFeed && history.length > 1) { e.preventDefault(); history.back(); } }}>
-      <Glyph name="left" s="sm" /> К поиску
+      <Glyph name="left" s="sm" /> {t("К поиску")}
     </Link>
   );
 }
@@ -43,13 +44,13 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
       <div className="gal">
         <div className="track" ref={track} onScroll={onScroll}>
           {photos.map((src, k) => (
-            <button key={k} type="button" className="slide" onClick={() => setOpen(k)} aria-label={`Открыть фото ${k + 1} из ${photos.length}`}>
-              <Photo src={src} alt={`${alt}, фото ${k + 1}`} eager={k === 0} />
+            <button key={k} type="button" className="slide" onClick={() => setOpen(k)} aria-label={t("Открыть фото {a} из {b}", { a: k + 1, b: photos.length })}>
+              <Photo src={src} alt={`${alt}, ${t("фото")} ${k + 1}`} eager={k === 0} />
             </button>))}
         </div>
         {photos.length > 1 && <>
-          <button className="ibtn nav-b l" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Предыдущее фото" style={{ opacity: i === 0 ? 0 : 1 }}><Glyph name="left" s="sm" /></button>
-          <button className="ibtn nav-b r" onClick={() => go(i + 1)} disabled={i === photos.length - 1} aria-label="Следующее фото" style={{ opacity: i === photos.length - 1 ? 0 : 1 }}><Glyph name="right" s="sm" /></button>
+          <button className="ibtn nav-b l" onClick={() => go(i - 1)} disabled={i === 0} aria-label={t("Предыдущее фото")} style={{ opacity: i === 0 ? 0 : 1 }}><Glyph name="left" s="sm" /></button>
+          <button className="ibtn nav-b r" onClick={() => go(i + 1)} disabled={i === photos.length - 1} aria-label={t("Следующее фото")} style={{ opacity: i === photos.length - 1 ? 0 : 1 }}><Glyph name="right" s="sm" /></button>
           <div className="dots" aria-hidden>{photos.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
           <span className="count tnum">{i + 1} / {photos.length}</span>
         </>}
@@ -57,7 +58,7 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
       {photos.length > 1 && (
         <div className="thumbs">
           {photos.map((src, k) => (
-            <button key={k} className={k === i ? "on" : ""} onClick={() => go(k)} aria-label={`Фото ${k + 1}`}>
+            <button key={k} className={k === i ? "on" : ""} onClick={() => go(k)} aria-label={`${t("Фото")} ${k + 1}`}>
               <Photo src={src} alt="" />
             </button>))}
         </div>)}
@@ -78,15 +79,15 @@ function Lightbox({ photos, start, alt, onClose }: { photos: string[]; start: nu
     return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; };
   }, [i, onClose, step]);
   return (
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label="Фото">
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={t("Фото")}>
       <div className="lh"><span className="mono tnum">{i + 1} / {photos.length}</span>
-        <button className="ibtn" onClick={() => onClose(i)} aria-label="Закрыть"><Glyph name="x" s="sm" /></button></div>
+        <button className="ibtn" onClick={() => onClose(i)} aria-label={t("Закрыть")}><Glyph name="x" s="sm" /></button></div>
       <div className="stage" onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => { if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); x0.current = null; }}>
-        <Photo key={i} src={photos[i]} alt={`${alt}, фото ${i + 1}`} eager fit="contain" />
+        <Photo key={i} src={photos[i]} alt={`${alt}, ${t("фото")} ${i + 1}`} eager fit="contain" />
         {photos.length > 1 && <>
-          <button className="ibtn lnav l" onClick={() => step(-1)} aria-label="Предыдущее"><Glyph name="left" s="sm" /></button>
-          <button className="ibtn lnav r" onClick={() => step(1)} aria-label="Следующее"><Glyph name="right" s="sm" /></button>
+          <button className="ibtn lnav l" onClick={() => step(-1)} aria-label={t("Предыдущее")}><Glyph name="left" s="sm" /></button>
+          <button className="ibtn lnav r" onClick={() => step(1)} aria-label={t("Следующее")}><Glyph name="right" s="sm" /></button>
         </>}
       </div>
       <div className="lf" aria-hidden>{photos.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
@@ -99,7 +100,7 @@ async function share(title: string) {
   try {
     if (navigator.share) { await navigator.share({ title, url }); return; }
     await navigator.clipboard.writeText(url);
-    toast("Ссылка скопирована");
+    toast(t("Ссылка скопирована"));
   } catch { /* отменили */ }
 }
 
@@ -107,9 +108,9 @@ async function share(title: string) {
 export function Actions({ c, url, title }: { c: Car; url: string; title: string }) {
   return (
     <div className="actions">
-      <a className="btn" href={url} target="_blank" rel="noopener"><span>Связаться<span className="long"> с продавцом</span></span><Glyph name="ext" s="sm" /></a>
+      <a className="btn" href={url} target="_blank" rel="noopener"><span>{t("Связаться")}<span className="long"> {t("с продавцом")}</span></span><Glyph name="ext" s="sm" /></a>
       <FavButton c={c} className="ibtn" />
-      <button className="ibtn" onClick={() => share(title)} aria-label="Поделиться" title="Поделиться"><Glyph name="share" s="sm" /></button>
+      <button className="ibtn" onClick={() => share(title)} aria-label={t("Поделиться")} title={t("Поделиться")}><Glyph name="share" s="sm" /></button>
     </div>
   );
 }
@@ -125,12 +126,12 @@ export function BuyBar({ c, url, rate }: { c: Car; url: string; rate: number }) 
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  const main = c.p ? (settings.cur === "uzs" && rate ? fmtUzs(c.p, rate) : `${fmt(c.p)} $`) : "Цена не указана";
+  const main = c.p ? (settings.cur === "uzs" && rate ? fmtUzs(c.p, rate) : `${fmt(c.p)} $`) : t("Цена не указана");
   return (
     <div className={`buybar ${show ? "show" : ""}`} aria-hidden={!show}>
-      <div className="pp"><b className="tnum">{main.replace(/ (млн|млрд) сум| \$/, "")}</b><span className="lbl">{/млрд/.test(main) ? "млрд сум" : /млн/.test(main) ? "млн сум" : "$"}</span></div>
+      <div className="pp"><b className="tnum">{c.p ? main.split(" ")[0] : main}</b><span className="lbl">{c.p ? main.split(" ").slice(1).join(" ") : ""}</span></div>
       <FavButton c={c} className="ibtn" />
-      <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>Связаться<Glyph name="ext" s="sm" /></a>
+      <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>{t("Связаться")}<Glyph name="ext" s="sm" /></a>
     </div>
   );
 }

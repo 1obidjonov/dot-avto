@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useMemo } from "react";
 import { fmt, plural } from "@/lib/data";
@@ -26,15 +27,15 @@ export default function Searches() {
   return (
     <main className="wrap">
       <div className="page-h">
-        <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>Мои поиски</h1>
-        <p className="sm dim" style={{ margin: 0, maxWidth: 560 }}>Сохраните поиск в ленте кнопкой с колокольчиком — здесь будет видно, сколько машин появилось с прошлого раза. Уведомления в Telegram — скоро.</p>
+        <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t("Мои поиски")}</h1>
+        <p className="sm dim" style={{ margin: 0, maxWidth: 560 }}>{t("Сохраните поиск в ленте кнопкой с колокольчиком — здесь будет видно, сколько машин появилось с прошлого раза. Уведомления в Telegram — скоро.")}</p>
       </div>
       {me.searches.length === 0 ? (
         <div className="blank">
           <Glyph name="bell" s="xl" />
-          <p className="title" style={{ margin: 0 }}>Сохранённых поисков пока нет</p>
-          <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>Найдите машину в ленте — например, «кобальт 2020 автомат до 12к» — и нажмите на колокольчик.</p>
-          <Link href="/cars/" className="btn">Начать поиск</Link>
+          <p className="title" style={{ margin: 0 }}>{t("Сохранённых поисков пока нет")}</p>
+          <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>{t("Найдите машину в ленте — например, «кобальт 2020 автомат до 12к» — и нажмите на колокольчик.")}</p>
+          <Link href="/cars/" className="btn">{t("Начать поиск")}</Link>
         </div>
       ) : (
         <div className="stack">
@@ -44,11 +45,11 @@ export default function Searches() {
               <div key={s.id} className={`search-row ${st && st.fresh > 0 ? "glow" : ""}`} style={{ ["--i" as string]: i }}>
                 <div className="tp">
                   <span className="title">{s.name}</span>
-                  <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label="Удалить поиск"><Glyph name="trash" s="sm" /></button>
+                  <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label={t("Удалить поиск")}><Glyph name="trash" s="sm" /></button>
                 </div>
                 <div className="tp">
                   {st ? <span className="newn">{st.fresh > 0 && <i />}{st.fresh > 0 ? `${fmt(st.fresh)} ${plural(st.fresh, "новая", "новые", "новых")} · ` : ""}{fmt(st.all)} {plural(st.all, "машина", "машины", "машин")}</span> : <DotLoader />}
-                  <Link className="btn sm" href={`/cars/?${s.q}`} onClick={() => store.seenSearch(s.id)}>Смотреть</Link>
+                  <Link className="btn sm" href={`/cars/?${s.q}`} onClick={() => store.seenSearch(s.id)}>{t("Смотреть")}</Link>
                 </div>
               </div>);
           })}

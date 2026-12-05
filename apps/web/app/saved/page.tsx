@@ -1,4 +1,5 @@
 "use client";
+import { t, tv } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
 import { fmt, fmtKm } from "@/lib/data";
@@ -15,16 +16,16 @@ function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number |
       <div className="th"><Photo src={s.ph} alt="" /></div>
       <div className="info">
         <b>{s.t}</b>
-        <span className="mono">{live?.p ? `${fmt(live.p)} $` : s.p ? `${fmt(s.p)} $` : "цена не указана"}
+        <span className="mono">{live?.p ? `${fmt(live.p)} $` : s.p ? `${fmt(s.p)} $` : t("цена не указана")}
           {delta !== 0 && <span className={`delta ${delta < 0 ? "down" : ""}`}> {delta < 0 ? "−" : "+"}{fmt(Math.abs(delta))} $</span>}</span>
-        <span className="xs dim">{gone ? "Продана или снята с продажи" : [fmtKm(s.km), s.rg].filter(Boolean).join(" · ")}</span>
+        <span className="xs dim">{gone ? t("Продана или снята с продажи") : [fmtKm(s.km), tv(s.rg)].filter(Boolean).join(" · ")}</span>
       </div>
     </>
   );
   return (
     <div className={`saved-row ${gone ? "gone" : ""}`} style={{ ["--i" as string]: i }}>
       {gone ? body : <Link href={`/car/?id=${s.id}`} style={{ display: "contents" }}>{body}</Link>}
-      {onRemove && <button className="ibtn" onClick={onRemove} aria-label="Убрать"><Glyph name="x" s="sm" /></button>}
+      {onRemove && <button className="ibtn" onClick={onRemove} aria-label={t("Убрать")}><Glyph name="x" s="sm" /></button>}
     </div>
   );
 }
@@ -39,26 +40,26 @@ export default function Saved() {
   return (
     <main className="wrap">
       <div className="page-h">
-        <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>Избранное</h1>
+        <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t("Избранное")}</h1>
         <p className="sm dim" style={{ margin: 0 }}>
-          {cheaper > 0 ? `${cheaper} из сохранённых подешевели с момента сохранения. ` : ""}Хранится на этом устройстве — после входа в аккаунт будет на всех.
+          {cheaper > 0 ? `${t("{n} из сохранённых подешевели с момента сохранения.", { n: cheaper })} ` : ""}{t("Хранится на этом устройстве — после входа в аккаунт будет на всех.")}
         </p>
         <div className="seg" role="tablist">
-          <button role="tab" aria-selected={tab === "fav"} className={tab === "fav" ? "on" : ""} onClick={() => setTab("fav")}>Сохранённые · {me.fav.length}</button>
-          <button role="tab" aria-selected={tab === "recent"} className={tab === "recent" ? "on" : ""} onClick={() => setTab("recent")}>Просмотренные · {me.recent.length}</button>
+          <button role="tab" aria-selected={tab === "fav"} className={tab === "fav" ? "on" : ""} onClick={() => setTab("fav")}>{t("Сохранённые")} · {me.fav.length}</button>
+          <button role="tab" aria-selected={tab === "recent"} className={tab === "recent" ? "on" : ""} onClick={() => setTab("recent")}>{t("Просмотренные")} · {me.recent.length}</button>
         </div>
       </div>
       {list.length === 0 ? (
         <div className="blank">
           <Glyph name={tab === "fav" ? "heart" : "clock"} s="xl" />
-          <p className="title" style={{ margin: 0 }}>{tab === "fav" ? "Пока ничего не сохранено" : "Вы ещё не смотрели машины"}</p>
-          <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>{tab === "fav" ? "Нажмите на сердце на карточке машины — она появится здесь. Покажем, если цена снизится или машину продадут." : "Открытые машины появятся здесь, чтобы к ним было легко вернуться."}</p>
-          <Link href="/cars/" className="btn">Смотреть машины</Link>
+          <p className="title" style={{ margin: 0 }}>{tab === "fav" ? t("Пока ничего не сохранено") : t("Вы ещё не смотрели машины")}</p>
+          <p className="sm dim" style={{ margin: 0, maxWidth: 440 }}>{t(tab === "fav" ? "Нажмите на сердце на карточке машины — она появится здесь. Покажем, если цена снизится или машину продадут." : "Открытые машины появятся здесь, чтобы к ним было легко вернуться.")}</p>
+          <Link href="/cars/" className="btn">{t("Смотреть машины")}</Link>
         </div>
       ) : (
         <div className="stack">
           {list.map((s, i) => <Row key={s.id} s={s} i={i} live={live(s.id)} onRemove={tab === "fav" ? () => store.removeFav(s.id) : undefined} />)}
-          {tab === "recent" && <button className="link" style={{ justifySelf: "start", padding: "8px 0" }} onClick={() => store.clearRecent()}>Очистить историю</button>}
+          {tab === "recent" && <button className="link" style={{ justifySelf: "start", padding: "8px 0" }} onClick={() => store.clearRecent()}>{t("Очистить историю")}</button>}
         </div>
       )}
     </main>

@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -60,34 +61,34 @@ export default function Login() {
     router.replace(step.back);
   };
 
-  const head = (t: string) => <div className="page-h"><h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t}</h1></div>;
+  const head = (h: string) => <div className="page-h"><h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t(h)}</h1></div>;
 
   if (!accountsOn) return (
     <main className="wrap" style={{ maxWidth: 560 }}>
       {head("Вход")}
       <section className="blank">
         <Glyph name="user" s="xl" />
-        <p className="title" style={{ margin: 0 }}>Вход появится скоро</p>
-        <p className="sm dim" style={{ margin: 0 }}>Через dot ID — один аккаунт на всю семью dot. Пока избранное и поиски хранятся на этом устройстве.</p>
+        <p className="title" style={{ margin: 0 }}>{t("Вход появится скоро")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Через dot ID — один аккаунт на всю семью dot. Пока избранное и поиски хранятся на этом устройстве.")}</p>
       </section>
     </main>
   );
 
   if (step.s === "ask") {
     const { n } = step;
-    const parts = [n.fav && `${n.fav} ${plural(n.fav, "машина", "машины", "машин")} в избранном`, n.searches && `${n.searches} ${plural(n.searches, "поиск", "поиска", "поисков")}`, n.recent && `${n.recent} ${plural(n.recent, "просмотренная", "просмотренные", "просмотренных")}`].filter(Boolean);
+    const parts = [n.fav && t("{n} {u} в избранном", { n: n.fav, u: plural(n.fav, "машина", "машины", "машин") }), n.searches && `${n.searches} ${plural(n.searches, "поиск", "поиска", "поисков")}`, n.recent && `${n.recent} ${plural(n.recent, "просмотренная", "просмотренные", "просмотренных")}`].filter(Boolean);
     return (
       <main className="wrap" style={{ maxWidth: 560 }}>
         {head("Вы вошли")}
         <section className="blank">
           <span className="lbl">{step.user.email}</span>
-          <p className="title" style={{ margin: 0 }}>Перенести в аккаунт то, что на этом устройстве?</p>
-          <p className="sm dim" style={{ margin: 0 }}>{parts.join(", ")}. После переноса они будут на всех устройствах, где вы вошли.</p>
+          <p className="title" style={{ margin: 0 }}>{t("Перенести в аккаунт то, что на этом устройстве?")}</p>
+          <p className="sm dim" style={{ margin: 0 }}>{parts.join(", ")}. {t("После переноса они будут на всех устройствах, где вы вошли.")}</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <button className="btn" onClick={() => finish(true)}>Перенести</button>
-            <button className="btn ghost" onClick={() => finish(false)}>Не переносить</button>
+            <button className="btn" onClick={() => finish(true)}>{t("Перенести")}</button>
+            <button className="btn ghost" onClick={() => finish(false)}>{t("Не переносить")}</button>
           </div>
-          <p className="xs dim" style={{ margin: 0 }}>Если не переносить, они останутся на этом устройстве и вернутся, когда вы выйдете из аккаунта.</p>
+          <p className="xs dim" style={{ margin: 0 }}>{t("Если не переносить, они останутся на этом устройстве и вернутся, когда вы выйдете из аккаунта.")}</p>
         </section>
       </main>
     );
@@ -97,8 +98,8 @@ export default function Login() {
     <main className="wrap" style={{ maxWidth: 560 }}>
       {head("Вход")}
       <section className="blank">
-        <p className="title" style={{ margin: 0 }}>Вы уже вошли как {me.acct.user.email}</p>
-        <Link href="/me/" className="btn">Открыть профиль</Link>
+        <p className="title" style={{ margin: 0 }}>{t("Вы уже вошли как {e}", { e: me.acct.user.email })}</p>
+        <Link href="/me/" className="btn">{t("Открыть профиль")}</Link>
       </section>
     </main>
   );
@@ -108,11 +109,11 @@ export default function Login() {
     <main className="wrap" style={{ maxWidth: 560 }}>
       {head("Вход")}
       <section className="blank">
-        <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? "Входим…" : "Войти через dot"}</p>
-        <p className="sm dim" style={{ margin: 0 }}>Один аккаунт на всю семью dot. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.</p>
-        {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{step.why}</p>}
-        <button className="btn" disabled={busy} onClick={go}>{busy ? "Открываю dot…" : "Войти через dot"}</button>
-        <a className="link" href={DOT} target="_blank" rel="noopener">Нет аккаунта — создать в dot</a>
+        <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? t("Входим…") : t("Войти через dot")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один аккаунт на всю семью dot. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.")}</p>
+        {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{t(step.why)}</p>}
+        <button className="btn" disabled={busy} onClick={go}>{busy ? t("Открываю dot…") : t("Войти через dot")}</button>
+        <a className="link" href={DOT} target="_blank" rel="noopener">{t("Нет аккаунта — создать в dot")}</a>
       </section>
     </main>
   );

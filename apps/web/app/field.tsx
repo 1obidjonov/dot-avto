@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 // Живые детали из лендингов семьи dot (dot/app/ld.tsx): тихое точечное поле первого экрана, бегущая строка,
 // появление блоков при прокрутке, счётчики и картина ночи для подвала.
 import Link from "next/link";
@@ -110,7 +111,7 @@ export function DotField() {
 export function Night() {
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => paintNight(cv.current!), []);
-  return <figure className="night"><canvas ref={cv} role="img" aria-label="Ночь из точек: горы, море и красное солнце, к которому по воде идёт светлая дорожка" /></figure>;
+  return <figure className="night"><canvas ref={cv} role="img" aria-label={t("Ночь из точек: горы, море и красное солнце, к которому по воде идёт светлая дорожка")} /></figure>;
 }
 
 // Картина ночи из футера семьи dot (dot/app/ld.tsx, paintNight): горы, море и одно красное солнце.

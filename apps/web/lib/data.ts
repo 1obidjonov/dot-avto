@@ -1,3 +1,4 @@
+import { getLang, t, translated, tv } from "./i18n";
 // Данные витрины и общие форматтеры.
 
 /** Подробности из текста объявления (только в full.json — страница машины). */
@@ -21,28 +22,28 @@ export type Data = { updated: string; sold7?: number; items: Car[] };
 
 /** «1 канал», «3 канала», «5 каналов». */
 export const plural = (n: number, one: string, few: string, many: string) =>
-  n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+  getLang() === "uz" ? t(one) : n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 
-export const FUEL: Record<string, string> = {
+export const FUEL: Record<string, string> = translated({
   petrol: "бензин", gas_petrol: "бензин + газ", methane_petrol: "бензин + метан",
   diesel: "дизель", hybrid: "гибрид", electric: "электро",
-};
-export const TRANS: Record<string, string> = { automatic: "автомат", manual: "механика" };
+});
+export const TRANS: Record<string, string> = translated({ automatic: "автомат", manual: "механика" });
 
 const nf = new Intl.NumberFormat("ru-RU");
 export const fmt = (n: number) => nf.format(Math.round(n));
-export const fmtKm = (km: number | null) => (km == null ? null : km === 0 ? "без пробега" : `${fmt(km)} км`);
+export const fmtKm = (km: number | null) => (km == null ? null : km === 0 ? t("без пробега") : `${fmt(km)} ${t("км")}`);
 
 /** Сумма в сумах коротко: «128,5 млн сум», «1,2 млрд сум». */
 export function fmtUzs(usd: number, rate: number) {
   const s = usd * rate;
-  if (s >= 1e9) return `${(s / 1e9).toFixed(s >= 1e10 ? 0 : 1).replace(".", ",")} млрд сум`;
-  return `${(s / 1e6).toFixed(s >= 1e8 ? 0 : 1).replace(".", ",").replace(",0", "")} млн сум`;
+  if (s >= 1e9) return `${(s / 1e9).toFixed(s >= 1e10 ? 0 : 1).replace(".", ",")} ${t("млрд сум")}`;
+  return `${(s / 1e6).toFixed(s >= 1e8 ? 0 : 1).replace(".", ",").replace(",0", "")} ${t("млн сум")}`;
 }
 
 /** Топливо с уточнением газа: «бензин + пропан». */
 export const fuelLabel = (f: string | null, gas?: string) =>
-  !f ? null : gas && (f === "gas_petrol" || f === "methane_petrol") ? `бензин + ${gas}` : FUEL[f] ?? null;
+  !f ? null : gas && (f === "gas_petrol" || f === "methane_petrol") ? `${t("бензин")} + ${t(gas)}` : FUEL[f] ?? null;
 
 /** Возраст объявления в днях. */
 export const ageDays = (iso: string | null | undefined) => (iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : 999);
@@ -50,16 +51,18 @@ export const ageDays = (iso: string | null | undefined) => (iso ? (Date.now() - 
 export function ago(iso: string | null | undefined): string {
   if (!iso) return "";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 60) return `${Math.max(1, m)} мин назад`;
+  if (m < 60) return t("{n} мин назад", { n: Math.max(1, m) });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} ч назад`;
+  if (h < 24) return t("{n} ч назад", { n: h });
   const d = Math.round(h / 24);
-  return d === 1 ? "вчера" : `${d} ${plural(d, "день", "дня", "дней")} назад`;
+  return d === 1 ? t("вчера") : t("{n} {u} назад", { n: d, u: plural(d, "день", "дня", "дней") });
 }
 
 export const OTHER_MODEL = "другая модель";
 /** «Chevrolet Cobalt» — без года (год показываем отдельно). Для «другой модели» — только марка. */
 export const carName = (c: Pick<Car, "mk" | "md" | "t">) => (c.mk ? (c.md && c.md !== OTHER_MODEL ? `${c.mk} ${c.md}` : c.mk) : c.t);
+/** Регион или город объявления на языке интерфейса. */
+export const place = (c: Pick<Car, "ct" | "rg">, fallback = "") => tv(c.ct ?? c.rg ?? (fallback || null)) ?? "";
 
 /** Продаётся в рассрочку: указанная цена — первый взнос, а не стоимость машины. */
 export const isRs = (c: Pick<Car, "rs" | "x">) => !!(c.rs || c.x?.rs);

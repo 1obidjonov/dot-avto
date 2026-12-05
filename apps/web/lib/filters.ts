@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Фильтры ленты: состояние, применение, счётчики по вариантам (фасеты), подписи активных фильтров.
 import { type Car, LOW, TRANS, ageDays, fmt, isRs } from "./data";
 import type { marketIndex } from "./data";
@@ -76,29 +77,29 @@ export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
 export function activeLabels(f: F, col?: string): { label: string; keys: FKey[] }[] {
   const out: { label: string; keys: FKey[] }[] = [];
   const inc = brands(f.mk), exc = brands(f.xmk);
-  const few = (xs: string[]) => (xs.length <= 2 ? xs.join(", ") : `${xs.slice(0, 2).join(", ")} и ещё ${xs.length - 2}`);
-  if (col) out.push({ label: col, keys: ["mk", "xmk", "md"] });
+  const few = (xs: string[]) => (xs.length <= 2 ? xs.join(", ") : t("{a} и ещё {n}", { a: xs.slice(0, 2).join(", "), n: xs.length - 2 }));
+  if (col) out.push({ label: t(col), keys: ["mk", "xmk", "md"] });
   else {
     if (inc.length) out.push({ label: inc.length === 1 && f.md ? `${inc[0]} ${f.md}` : few(inc), keys: ["mk", "md"] });
-    if (exc.length && !inc.length) out.push({ label: `без ${few(exc)}`, keys: ["xmk"] });
+    if (exc.length && !inc.length) out.push({ label: t("без {a}", { a: few(exc) }), keys: ["xmk"] });
   }
-  const range = (a: string, b: string, u: string) => (a && b ? (a === b ? `${a}${u}` : `${fmt(+a)}–${fmt(+b)}${u}`) : a ? `от ${fmt(+a)}${u}` : `до ${fmt(+b)}${u}`);
-  if (f.yFrom || f.yTo) out.push({ label: range(f.yFrom, f.yTo, " г.").replace(/(\d)\s(\d{3})/g, "$1$2"), keys: ["yFrom", "yTo"] });
+  const range = (a: string, b: string, u: string) => (a && b ? (a === b ? `${a}${u}` : `${fmt(+a)}–${fmt(+b)}${u}`) : a ? t("от {v}", { v: `${fmt(+a)}${u}` }) : t("до {v}", { v: `${fmt(+b)}${u}` }));
+  if (f.yFrom || f.yTo) out.push({ label: range(f.yFrom, f.yTo, t(" г.")).replace(/(\d)\s(\d{3})/g, "$1$2"), keys: ["yFrom", "yTo"] });
   if (f.pFrom || f.pTo) out.push({ label: range(f.pFrom, f.pTo, " $"), keys: ["pFrom", "pTo"] });
-  if (f.kmTo) out.push({ label: `до ${fmt(+f.kmTo)} км`, keys: ["kmTo"] });
+  if (f.kmTo) out.push({ label: t("до {v}", { v: `${fmt(+f.kmTo)} ${t("км")}` }), keys: ["kmTo"] });
   if (f.tr) out.push({ label: TRANS[f.tr] ?? f.tr, keys: ["tr"] });
-  if (f.f) out.push({ label: (FUEL_GROUPS.find(([k]) => k === f.f)?.[1] ?? f.f).toLowerCase(), keys: ["f"] });
-  if (f.rg) out.push({ label: f.rg, keys: ["rg"] });
-  if (f.ps) out.push({ label: `${f.ps} позиция`, keys: ["ps"] });
-  if (f.cl) out.push({ label: f.cl, keys: ["cl"] });
-  if (f.age) out.push({ label: `за ${AGES.find(([k]) => k === f.age)?.[1].toLowerCase() ?? f.age}`.replace("за сутки", "за сутки"), keys: ["age"] });
+  if (f.f) out.push({ label: t(FUEL_GROUPS.find(([k]) => k === f.f)?.[1] ?? f.f).toLowerCase(), keys: ["f"] });
+  if (f.rg) out.push({ label: t(f.rg), keys: ["rg"] });
+  if (f.ps) out.push({ label: t("{n} позиция", { n: f.ps }), keys: ["ps"] });
+  if (f.cl) out.push({ label: t(f.cl), keys: ["cl"] });
+  if (f.age) out.push({ label: t("за {p}", { p: t(AGES.find(([k]) => k === f.age)?.[1] ?? f.age).toLowerCase() }), keys: ["age"] });
   const flags: [FKey, string][] = [["rs", "рассрочка"], ["low", "ниже рынка"], ["pz", "чистая краска"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
-  for (const [k, l] of flags) if (f[k]) out.push({ label: l, keys: [k] });
+  for (const [k, l] of flags) if (f[k]) out.push({ label: t(l), keys: [k] });
   return out;
 }
 
 /** Имя сохранённого поиска: «Chevrolet Cobalt · 2020 г. · до 12 000 $». */
 export const describe = (f: F, col?: string) => {
   const parts = activeLabels(f, col).map((a) => a.label);
-  return parts.length ? parts.slice(0, 4).join(" · ") : f.q || "Все машины";
+  return parts.length ? parts.slice(0, 4).join(" · ") : f.q || t("Все машины");
 };

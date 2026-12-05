@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 // Точечная графика dot: вся графика — матрица точек.
 import type { ReactElement } from "react";
 // Карта: строки через пробел. '#' — точка fg, 'o' — акцентная acc, ':' — бледная (line), '.' — пусто, 'n' — шум (гаснет).
@@ -99,7 +100,7 @@ export function CarMark() {
 /** Шкала из точек: n точек, закрашены первые `on`. Для позиции комплектации и т. п. */
 export function DotScale({ on, n = 4, acc = false }: { on: number; n?: number; acc?: boolean }) {
   return (
-    <span className="dscale" aria-label={`${on} из ${n}`}>
+    <span className="dscale" aria-label={t("{a} из {b}", { a: on, b: n })}>
       {Array.from({ length: n }, (_, i) => <i key={i} className={i < on ? (acc && i === on - 1 ? "now" : "on") : ""} />)}
     </span>
   );
@@ -143,6 +144,6 @@ export function DotHisto({ bins, rows: R = 8, sel, mark, onPick }: {
 
 /** Индикатор загрузки: три точки, средняя — красная. */
 export function DotLoader({ label = "Загружаю" }: { label?: string }) {
-  return <span className="dload" role="status" aria-label={label}><i /><i /><i /></span>;
+  return <span className="dload" role="status" aria-label={t(label)}><i /><i /><i /></span>;
 }
 

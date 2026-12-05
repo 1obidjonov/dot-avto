@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type Car, LOW, fmt, plural } from "@/lib/data";
 import type { Feed } from "@/lib/feed";
-import { BUDGETS, type BannerId, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
+import { BUDGETS, type BannerId, type ColStat, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
 import { DotHisto, Glyph } from "./dots";
 import { Count, DotField, Strip, useInView } from "./field";
 import { CarCard, CardSkeleton } from "./ui";
@@ -107,6 +107,23 @@ export function Models({ title, models }: { title: string; models: ModelStat[] }
             <span className="xs dim">{m.mk}</span>
             <b>{m.md}</b>
             <span className="sm dim tnum">{fmt(m.n)} · обычно {fmt(Math.round(m.med / 100) * 100)} $</span>
+          </Link>))}
+      </div>
+    </section>
+  );
+}
+
+/** Иномарки: японские, китайские, корейские, немецкие — и все сразу. Внутри подборки любую марку можно выключить. */
+export function Cols({ title, cols }: { title: string; cols: ColStat[] }) {
+  return (
+    <section className="pick">
+      <div className="sec-h"><div className="sec-t"><h2 className="h2">{title}</h2><span className="sm dim">Кроме Chevrolet и Daewoo — по странам. Лишнюю марку выключите в фильтре.</span></div></div>
+      <div className="cols">
+        {cols.map((c) => (
+          <Link key={c.key} className={`col-c ${c.key === "ino" ? "wide" : ""}`} href={c.href}>
+            <b className="t">{c.title}</b>
+            <span className="n"><span className="pix">{fmt(c.n)}</span><span className="sm dim">в продаже{c.med ? ` · обычно ${fmt(Math.round(c.med / 100) * 100)} $` : ""}</span></span>
+            <span className="br-t sm dim">{c.top.map(([m, n]) => `${m} ${fmt(n)}`).join(" · ")}</span>
           </Link>))}
       </div>
     </section>

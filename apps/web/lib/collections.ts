@@ -16,6 +16,8 @@ export const COLS: Col[] = [
       "Deepal", "Geely", "Venucia", "Xpeng", "Exeed", "MG", "Wuling", "Neta", "Kaiyi", "Hengchi", "Great Wall", "Tank", "Omoda", "Jaecoo",
       "Avatr", "Aito", "Nio", "FAW", "Lynk & Co", "Haima", "Lifan", "Foton", "BAIC", "Seres", "Soueast", "Zotye", "Changhe", "Livan", "Forthing", "Jetta"] },
   { key: "kr", title: "Корейские", sub: "Kia, Hyundai, Genesis, SsangYong", mk: ["Kia", "Hyundai", "Genesis", "SsangYong", "KGM"] },
+  { key: "us", title: "Американские", sub: "Tesla, Ford, Jeep, Cadillac и другие",
+    mk: ["Tesla", "Ford", "Jeep", "Dodge", "Chrysler", "Cadillac", "Lincoln", "Buick", "GMC", "RAM", "Hummer", "Lucid", "Rivian"] },
   { key: "de", title: "Немецкие", sub: "Mercedes-Benz, BMW, Volkswagen, Audi", mk: ["Mercedes-Benz", "BMW", "Audi", "Volkswagen", "Porsche", "Opel", "Smart"] },
 ];
 

@@ -83,7 +83,26 @@ export function Budgets({ st }: { st: Stats | null }) {
   );
 }
 
+/** Фото из Telegram-CDN со временем протухают. На главной машины без фото портят вид: проверяем ссылки заранее и убираем такие карточки. */
+const deadPhoto = new Set<string>();
 export function Rail({ title, sub, href, cars, feed, seen }: { title: string; sub?: string; href: string; cars: Car[] | null; feed: Feed | null; seen: Set<number> }) {
+  const [bad, setBad] = useState<Set<number>>(() => new Set());
+  const drop = (id: number) => setBad((b) => (b.has(id) ? b : new Set(b).add(id)));
+  useEffect(() => {
+    if (!cars) return;
+    let live = true;
+    for (const c of cars) {
+      const u = c.ph[0]?.split("#")[0];
+      if (!u || deadPhoto.has(u)) { drop(c.id); continue; }
+      const im = new Image();
+      im.referrerPolicy = "no-referrer";
+      im.onerror = () => { deadPhoto.add(u); if (live) drop(c.id); };
+      im.src = u;
+    }
+    return () => { live = false; };
+  }, [cars]);
+  const ok = cars?.filter((c) => !bad.has(c.id));
+  if (ok && ok.length < 4) return null;
   return (
     <section className="pick">
       <div className="sec-h">
@@ -91,7 +110,7 @@ export function Rail({ title, sub, href, cars, feed, seen }: { title: string; su
         <Link href={href} className="link">Все<Glyph name="right" s="xs" /></Link>
       </div>
       <div className="rail">
-        {!feed || !cars ? <CardSkeleton n={4} /> : cars.map((c, i) => <CarCard key={c.id} c={c} m={feed.market(c)} rate={feed.rate} i={i} seen={seen.has(c.id)} />)}
+        {!feed || !ok ? <CardSkeleton n={4} /> : ok.map((c, i) => <CarCard key={c.id} c={c} m={feed.market(c)} rate={feed.rate} i={i} seen={seen.has(c.id)} onNoPhoto={() => drop(c.id)} />)}
       </div>
     </section>
   );

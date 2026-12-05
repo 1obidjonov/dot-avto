@@ -87,10 +87,9 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   };
   const banner = (id: BannerId) => out.push({ kind: "banner", key: "b-" + id, id });
 
-  // своё: что смотрели и похожее
+  // своё: похожее на то, что смотрели (сами просмотренные — в «Избранном», не на главной)
   const byId = new Map(items.map((c) => [c.id, c]));
   const recent = recentIds.map((id) => byId.get(id)).filter((c): c is Car => !!c);
-  if (recent.length >= 2) out.push({ kind: "rail", key: "recent", title: "Вы смотрели", href: "/saved/", cars: recent.slice(0, 12) });
   if (recent.length) {
     const seen = new Set(recentIds);
     const mds = new Map<string, number>();

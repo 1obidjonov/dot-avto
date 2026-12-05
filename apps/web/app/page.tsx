@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { accountsOn } from "@/lib/account";
 import { useFeed } from "@/lib/feed";
@@ -34,8 +35,8 @@ export default function Home() {
       <Reveal><Budgets st={st} /></Reveal>
       {!feed || !st ? (
         <>
-          <Rail title="Свежие" href="/cars/" cars={null} feed={null} seen={seen} />
-          <Rail title="Дешевле рынка" href="/cars/?low=1&sort=deal" cars={null} feed={null} seen={seen} />
+          <Rail title={t("Свежие")} href="/cars/" cars={null} feed={null} seen={seen} />
+          <Rail title={t("Дешевле рынка")} href="/cars/?low=1&sort=deal" cars={null} feed={null} seen={seen} />
         </>
       ) : (
         <>
@@ -48,7 +49,7 @@ export default function Home() {
                     : p.kind === "pulse" ? <Pulse feed={feed} st={st} />
                       : <Banner id={p.id} st={st} />}
             </Reveal>))}
-          {shown < picks.length ? <div ref={more} className="more-s"><Rail title="Ещё подборки" href="/cars/" cars={null} feed={null} seen={seen} /></div> : <End st={st} />}
+          {shown < picks.length ? <div ref={more} className="more-s"><Rail title={t("Ещё подборки")} href="/cars/" cars={null} feed={null} seen={seen} /></div> : <End st={st} />}
         </>
       )}
     </main>

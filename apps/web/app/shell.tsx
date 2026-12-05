@@ -1,4 +1,5 @@
 "use client";
+import { initLang, setLang, t, useLang } from "@/lib/i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +17,24 @@ const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches
   { href: "/me/", label: "Профиль", g: "user" },
 ];
 
+/** Рус / Oʻz: выбор хранится на устройстве, интерфейс перерисовывается целиком. */
+function LangSwitch() {
+  const l = useLang();
+  return (
+    <div className="lang" role="radiogroup" aria-label="Язык / Til">
+      <button role="radio" aria-checked={l === "ru"} className={l === "ru" ? "on" : ""} onClick={() => setLang("ru")}>Рус</button>
+      <button role="radio" aria-checked={l === "uz"} className={l === "uz" ? "on" : ""} onClick={() => setLang("uz")}>Oʻz</button>
+    </div>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
+  useEffect(() => initLang(), []);
+  const lang = useLang();
+  return <Frame key={lang}>{children}</Frame>;
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const s = useStore();
   const [scrolled, setScrolled] = useState(false);
@@ -40,28 +58,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <header className={`top ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap">
-          <Link href="/" aria-label="dot.avto — на главную"><Brand /></Link>
-          <nav className="nav" aria-label="Разделы">
-            {TABS.slice(1, 4).map((t) => (
-              <Link key={t.href} href={t.href} className={isOn(t.href) ? "on" : ""} aria-current={isOn(t.href) ? "page" : undefined}>
-                {t.label}{count(t.key) > 0 && <span className="cnt">{count(t.key)}</span>}
+          <Link href="/" aria-label={t("dot.avto — на главную")}><Brand /></Link>
+          <nav className="nav" aria-label={t("Разделы")}>
+            {TABS.slice(1, 4).map((x) => (
+              <Link key={x.href} href={x.href} className={isOn(x.href) ? "on" : ""} aria-current={isOn(x.href) ? "page" : undefined}>
+                {t(x.label)}{count(x.key) > 0 && <span className="cnt">{count(x.key)}</span>}
               </Link>))}
           </nav>
           <div className="end">
+            <LangSwitch />
             {s.acct
               ? <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined} title={s.acct.user.email}><Glyph name="user" s="sm" />{s.acct.user.email.split("@")[0].slice(0, 14)}</Link>
-              : <Link href={accountsOn ? `/login/?back=${encodeURIComponent(path)}` : "/me/"} className="btn ghost sm" aria-current={isOn("/me/") || isOn("/login/") ? "page" : undefined}><Glyph name="user" s="sm" />Войти</Link>}
+              : <Link href={accountsOn ? `/login/?back=${encodeURIComponent(path)}` : "/me/"} className="btn ghost sm" aria-current={isOn("/me/") || isOn("/login/") ? "page" : undefined}><Glyph name="user" s="sm" />{t("Войти")}</Link>}
           </div>
         </div>
       </header>
       {children}
       <Footer />
       <div className="pad-tabs" />
-      <nav className={`tabs ${hide && !onCar ? "hide" : ""}`} aria-label="Меню" style={onCar ? { display: "none" } : undefined}>
-        {TABS.map((t) => (
-          <Link key={t.href} href={t.href} className={isOn(t.href) ? "on" : ""} aria-current={isOn(t.href) ? "page" : undefined}>
-            <Glyph name={t.g} s="md" />{t.label}
-            {t.key === "fav" && count(t.key) > 0 && <span className="badge">{count(t.key)}</span>}
+      <nav className={`tabs ${hide && !onCar ? "hide" : ""}`} aria-label={t("Меню")} style={onCar ? { display: "none" } : undefined}>
+        {TABS.map((x) => (
+          <Link key={x.href} href={x.href} className={isOn(x.href) ? "on" : ""} aria-current={isOn(x.href) ? "page" : undefined}>
+            <Glyph name={x.g} s="md" />{t(x.label)}
+            {x.key === "fav" && count(x.key) > 0 && <span className="badge">{count(x.key)}</span>}
           </Link>))}
       </nav>
       <Toaster />
@@ -85,15 +104,15 @@ function Footer() {
         <div className="f-cols">
           <div className="f-about">
             <Brand />
-            <p className="sm dim">Все объявления о продаже машин в Узбекистане — из Telegram-каналов и групп, а скоро и с сайтов. Одна машина — одна карточка, цена сравнивается с рынком. Контакты продавцов — только в оригинальных объявлениях.</p>
+            <p className="sm dim">{t("Все объявления о продаже машин в Узбекистане — из Telegram-каналов и групп, а скоро и с сайтов. Одна машина — одна карточка, цена сравнивается с рынком. Контакты продавцов — только в оригинальных объявлениях.")}</p>
           </div>
           {FOOT.map((c) => (
-            <nav key={c.h} className="f-col" aria-label={c.h}>
-              <span className="lbl">{c.h}</span>
-              {c.links.map(([l, h]) => <Link key={h} href={h}>{l}</Link>)}
+            <nav key={c.h} className="f-col" aria-label={t(c.h)}>
+              <span className="lbl">{t(c.h)}</span>
+              {c.links.map(([l, h]) => <Link key={h} href={h}>{t(l)}</Link>)}
             </nav>))}
-          <nav className="f-col" aria-label="семья dot">
-            <span className="lbl">семья dot</span>
+          <nav className="f-col" aria-label={t("семья dot")}>
+            <span className="lbl">{t("семья dot")}</span>
             {FAMILY.map(([l, h]) => <a key={l} href={h} target="_blank" rel="noopener">{l}</a>)}
           </nav>
         </div>

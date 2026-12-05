@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -38,9 +39,9 @@ function Car_() {
     <main className="wrap" style={{ maxWidth: 560 }}>
       <section className="blank" style={{ marginTop: 32 }}>
         <Glyph name="car" s="xl" />
-        <p className="title" style={{ margin: 0 }}>Машину продали или сняли с продажи</p>
-        <p className="sm dim" style={{ margin: 0 }}>Объявления больше нет в каналах. Похожие машины — в каталоге.</p>
-        <Link href="/cars/" className="btn">Открыть каталог</Link>
+        <p className="title" style={{ margin: 0 }}>{t("Машину продали или сняли с продажи")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Объявления больше нет в каналах. Похожие машины — в каталоге.")}</p>
+        <Link href="/cars/" className="btn">{t("Открыть каталог")}</Link>
       </section>
     </main>
   );

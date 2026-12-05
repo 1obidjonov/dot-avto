@@ -1,4 +1,5 @@
 "use client";
+import { searchExamples, t } from "@/lib/i18n";
 // Блоки главной: первый экран, бюджеты, подборки, пульс рынка, баннеры.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,8 +13,6 @@ import { CarCard, CardSkeleton } from "./ui";
 
 type Stats = ReturnType<typeof homeStats>;
 const QUICK: [string, string][] = [["Ниже рынка", "low=1&sort=deal"], ["Новые за сутки", "age=1"], ["До 10 000 $", "pTo=10000"], ["Автомат", "tr=automatic"], ["Газ", "f=gas"], ["Чистая краска", "pz=1"]];
-const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
-  "tracker 2023 кредит", "spark arzon", "byd song plus электро"];
 const mq = (m: ModelStat) => `/cars/?mk=${encodeURIComponent(m.mk)}&md=${encodeURIComponent(m.md)}`;
 const n = (v: number, one: string, few: string, many: string) => `${fmt(v)} ${plural(v, one, few, many)}`;
 
@@ -26,7 +25,7 @@ export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
   const [focus, setFocus] = useState(false);
   useEffect(() => {
     if (focus || q) return;
-    const t = setInterval(() => { setFade(true); setTimeout(() => { setEx((e) => (e + 1) % EXAMPLES.length); setFade(false); }, 380); }, 3600);
+    const t = setInterval(() => { setFade(true); setTimeout(() => { setEx((e) => (e + 1) % searchExamples().length); setFade(false); }, 380); }, 3600);
     return () => clearInterval(t);
   }, [focus, q]);
   const go = (e: React.FormEvent) => { e.preventDefault(); router.push(q.trim() ? `/cars/?q=${encodeURIComponent(q.trim())}` : "/cars/"); };
@@ -36,25 +35,25 @@ export function Hero({ feed, st }: { feed: Feed | null; st: Stats | null }) {
     <>
     <section className="hero">
       <DotField />
-      <h1 className="h-title one rise" style={{ ["--i" as string]: 1 }}><span>Машины Узбекистана</span> <span>в&nbsp;одной ленте<i className="h-dot" /></span></h1>
+      <h1 className="h-title one rise" style={{ ["--i" as string]: 1 }}><span>{t("Машины Узбекистана")}</span> <span>{t("в\u00a0одной ленте")}<i className="h-dot" /></span></h1>
       <p className="h-sub rise" style={{ ["--i" as string]: 2 }}>
-        Объявления из {st ? `${fmt(st.sources)} ` : ""}<span className="nw">Telegram-каналов</span> и&nbsp;сайтов.
+        {t("Объявления из {n}", { n: st ? `${fmt(st.sources)} ` : "" })}<span className="nw">{t("Telegram-каналов")}</span> {t("и\u00a0сайтов.")}
       </p>
       <form className="qbox h-q glow rise" style={{ ["--i" as string]: 3 }} role="search" onSubmit={go}>
         <Glyph name="search" s="md" />
-        <input value={q} className={fade ? "fade" : ""} placeholder={EXAMPLES[ex]} aria-label="Поиск машины: модель, год, цена, город"
+        <input value={q} className={fade ? "fade" : ""} placeholder={searchExamples()[ex % searchExamples().length]} aria-label={t("Поиск машины: модель, год, цена, город")}
           enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
           onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" type="submit">Найти</button>
+        <button className="btn" type="submit">{t("Найти")}</button>
       </form>
       <div className="h-quick rise" style={{ ["--i" as string]: 4 }}>
-        {QUICK.map(([label, qs]) => <Link key={label} className="chip" href={`/cars/?${qs}`}>{label}</Link>)}
+        {QUICK.map(([label, qs]) => <Link key={label} className="chip" href={`/cars/?${qs}`}>{t(label)}</Link>)}
       </div>
       <div className="h-stats rise" style={{ ["--i" as string]: 5 }}>
-        <Link href="/cars/"><b><Count v={st?.total ?? null} /></b><span>машин в продаже</span></Link>
-        <Link href="/cars/?age=1"><b><Count v={st?.day ?? null} pre="+" /></b><span>за сутки</span></Link>
-        <Link href="/cars/?low=1&sort=deal"><b className="acc"><Count v={st?.low ?? null} /></b><span>дешевле рынка</span></Link>
-        <Link href="/cars/"><b><Count v={st?.sources ?? null} /></b><span>источников</span></Link>
+        <Link href="/cars/"><b><Count v={st?.total ?? null} /></b><span>{t("машин в продаже")}</span></Link>
+        <Link href="/cars/?age=1"><b><Count v={st?.day ?? null} pre="+" /></b><span>{t("за сутки")}</span></Link>
+        <Link href="/cars/?low=1&sort=deal"><b className="acc"><Count v={st?.low ?? null} /></b><span>{t("дешевле рынка")}</span></Link>
+        <Link href="/cars/"><b><Count v={st?.sources ?? null} /></b><span>{t("источников")}</span></Link>
       </div>
     </section>
     <Strip items={models.map((m) => ({ label: m.md, n: fmt(m.n), href: mq(m) }))} />
@@ -67,13 +66,13 @@ export function Budgets({ st }: { st: Stats | null }) {
   const max = st ? Math.max(...st.budgets) : 1;
   return (
     <section className="pick">
-      <div className="sec-h"><h2 className="h2">Сколько готовы потратить?</h2></div>
+      <div className="sec-h"><h2 className="h2">{t("Сколько готовы потратить?")}</h2></div>
       <div className="budgets">
         {BUDGETS.map((b, i) => {
           const v = st?.budgets[i] ?? 0;
           return (
             <Link key={b.label} className="budget" href={budgetHref(b)}>
-              <b>{b.label}</b>
+              <b>{t(b.label)}</b>
               <span className="share" aria-hidden>{Array.from({ length: 10 }, (_, k) => <i key={k} className={st && k < Math.max(1, Math.round((v / max) * 10)) ? "on" : ""} />)}</span>
               <span className="sm dim tnum">{st ? n(v, "машина", "машины", "машин") : " "}</span>
             </Link>);
@@ -107,7 +106,7 @@ export function Rail({ title, sub, href, cars, feed, seen }: { title: string; su
     <section className="pick">
       <div className="sec-h">
         <div className="sec-t"><h2 className="h2">{title}</h2>{sub && <span className="sm dim">{sub}</span>}</div>
-        <Link href={href} className="link">Все<Glyph name="right" s="xs" /></Link>
+        <Link href={href} className="link">{t("Все")}<Glyph name="right" s="xs" /></Link>
       </div>
       <div className="rail">
         {!feed || !ok ? <CardSkeleton n={4} /> : ok.map((c, i) => <CarCard key={c.id} c={c} m={feed.market(c)} rate={feed.rate} i={i} seen={seen.has(c.id)} onNoPhoto={() => drop(c.id)} />)}
@@ -119,13 +118,13 @@ export function Rail({ title, sub, href, cars, feed, seen }: { title: string; su
 export function Models({ title, models }: { title: string; models: ModelStat[] }) {
   return (
     <section className="pick">
-      <div className="sec-h"><h2 className="h2">{title}</h2><Link href="/cars/" className="link">Каталог<Glyph name="right" s="xs" /></Link></div>
+      <div className="sec-h"><h2 className="h2">{title}</h2><Link href="/cars/" className="link">{t("Каталог")}<Glyph name="right" s="xs" /></Link></div>
       <div className="models">
         {models.map((m) => (
           <Link key={m.mk + m.md} className="model" href={mq(m)}>
             <span className="xs dim">{m.mk}</span>
             <b>{m.md}</b>
-            <span className="sm dim tnum">{fmt(m.n)} · обычно {fmt(Math.round(m.med / 100) * 100)} $</span>
+            <span className="sm dim tnum">{t("{n} · обычно {p} $", { n: fmt(m.n), p: fmt(Math.round(m.med / 100) * 100) })}</span>
           </Link>))}
       </div>
     </section>
@@ -136,12 +135,12 @@ export function Models({ title, models }: { title: string; models: ModelStat[] }
 export function Cols({ title, cols }: { title: string; cols: ColStat[] }) {
   return (
     <section className="pick">
-      <div className="sec-h"><div className="sec-t"><h2 className="h2">{title}</h2><span className="sm dim">Кроме Chevrolet и Daewoo — по странам. Лишнюю марку выключите в фильтре.</span></div></div>
+      <div className="sec-h"><div className="sec-t"><h2 className="h2">{title}</h2><span className="sm dim">{t("Кроме Chevrolet и Daewoo — по странам. Лишнюю марку выключите в фильтре.")}</span></div></div>
       <div className="cols">
         {cols.map((c) => (
           <Link key={c.key} className={`col-c ${c.key === "ino" ? "wide" : ""}`} href={c.href}>
             <b className="t">{c.title}</b>
-            <span className="n"><span className="pix">{fmt(c.n)}</span><span className="sm dim">в продаже{c.med ? ` · обычно ${fmt(Math.round(c.med / 100) * 100)} $` : ""}</span></span>
+            <span className="n"><span className="pix">{fmt(c.n)}</span><span className="sm dim">{t("в продаже")}{c.med ? ` · ${t("обычно {p} $", { p: fmt(Math.round(c.med / 100) * 100) })}` : ""}</span></span>
             <span className="br-t sm dim">{c.top.map(([m, n]) => `${m} ${fmt(n)}`).join(" · ")}</span>
           </Link>))}
       </div>
@@ -172,20 +171,20 @@ export function Pulse({ feed, st }: { feed: Feed; st: Stats }) {
     <section className="pick">
       <div className="pulse">
         <div className="p-head">
-          <h2 className="h">Чаще всего машины продают за {fmt(peak * step)}–{fmt((peak + 1) * step)} $</h2>
+          <h2 className="h">{t("Чаще всего машины продают за {a}–{b} $", { a: fmt(peak * step), b: fmt((peak + 1) * step) })}</h2>
         </div>
         <div className="p-nums">
-          <div><b className="num-m">+{fmt(st.day)}</b><span className="sm dim">новых за сутки</span></div>
-          {feed.data.sold7 ? <div><b className="num-m">{fmt(feed.data.sold7)}</b><span className="sm dim">продали или сняли за неделю</span></div> : null}
-          <div><b className="num-m acc">{fmt(st.low)}</b><span className="sm dim">дешевле рынка на {Math.round(-LOW * 100)}%+</span></div>
+          <div><b className="num-m">+{fmt(st.day)}</b><span className="sm dim">{t("новых за сутки")}</span></div>
+          {feed.data.sold7 ? <div><b className="num-m">{fmt(feed.data.sold7)}</b><span className="sm dim">{t("продали или сняли за неделю")}</span></div> : null}
+          <div><b className="num-m acc">{fmt(st.low)}</b><span className="sm dim">{t("дешевле рынка на {n}%+", { n: Math.round(-LOW * 100) })}</span></div>
         </div>
         <div className="p-histo">
-          <span className="sm dim">Цены в продаже, $ — нажмите на столбец</span>
+          <span className="sm dim">{t("Цены в продаже, $ — нажмите на столбец")}</span>
           <DotHisto bins={bins} rows={9} mark={peak} onPick={(i) => router.push(`/cars/?pFrom=${i * step}&pTo=${(i + 1) * step}`)} />
           <div className="axis mono dim"><span>0</span><span>10 000</span><span>20 000</span><span>30 000</span><span>40 000</span><span>50 000</span></div>
         </div>
         <div className="p-models">
-          <span className="sm dim">Обычная цена популярных моделей</span>
+          <span className="sm dim">{t("Обычная цена популярных моделей")}</span>
           {top.map((m) => (
             <Link key={m.mk + m.md} href={mq(m)} className="p-row">
               <span>{m.md}</span>
@@ -203,9 +202,9 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "market") return (
     <section className="ban inv">
       <div className="ban-t">
-        <p className="ban-h">Красная точка — дешевле рынка</p>
-        <p className="sm ban-p">Сравниваем с похожими машинами: та же модель, близкий год и пробег. Ниже обычной цены на 10% и больше — отмечаем красным. Сейчас таких {fmt(st.low)}.</p>
-        <Link href="/cars/?low=1&sort=deal" className="btn">Смотреть выгодные</Link>
+        <p className="ban-h">{t("Красная точка — дешевле рынка")}</p>
+        <p className="sm ban-p">{t("Сравниваем с похожими машинами: та же модель, близкий год и пробег. Ниже обычной цены на 10% и больше — отмечаем красным. Сейчас таких {n}.", { n: fmt(st.low) })}</p>
+        <Link href="/cars/?low=1&sort=deal" className="btn">{t("Смотреть выгодные")}</Link>
       </div>
       <MarketPlay />
     </section>
@@ -213,9 +212,9 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "save") return (
     <section className="ban">
       <div className="ban-t">
-        <p className="ban-h">Сохраните поиск — новые машины покажем первыми</p>
-        <p className="sm ban-p">Выберите модель, год и цену в каталоге и нажмите «Сохранить». В «Поисках» будет видно, сколько появилось нового с прошлого раза.</p>
-        <Link href="/cars/" className="btn">Настроить поиск</Link>
+        <p className="ban-h">{t("Сохраните поиск — новые машины покажем первыми")}</p>
+        <p className="sm ban-p">{t("Выберите модель, год и цену в каталоге и нажмите «Сохранить». В «Поисках» будет видно, сколько появилось нового с прошлого раза.")}</p>
+        <Link href="/cars/" className="btn">{t("Настроить поиск")}</Link>
       </div>
       <SavePlay />
     </section>
@@ -223,9 +222,9 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "one") return (
     <section className="ban">
       <div className="ban-t">
-        <p className="ban-h">Одна машина — одна карточка</p>
-        <p className="sm ban-p">Одну машину часто выкладывают в несколько каналов сразу. Мы склеиваем такие объявления и показываем, где она дешевле. Каналов и сайтов в ленте: {fmt(st.sources)}.</p>
-        <Link href="/cars/?age=1" className="btn">Свежие за сутки</Link>
+        <p className="ban-h">{t("Одна машина — одна карточка")}</p>
+        <p className="sm ban-p">{t("Одну машину часто выкладывают в несколько каналов сразу. Мы склеиваем такие объявления и показываем, где она дешевле. Каналов и сайтов в ленте: {n}.", { n: fmt(st.sources) })}</p>
+        <Link href="/cars/?age=1" className="btn">{t("Свежие за сутки")}</Link>
       </div>
       <div className="ban-art merge" aria-hidden>
         <span className="src">{Array.from({ length: Math.min(st.sources, 40) }, (_, k) => <i key={k} style={{ ["--c" as string]: k % 8 }} />)}</span>
@@ -237,9 +236,9 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   return (
     <section className="ban inv">
       <div className="ban-t">
-        <p className="ban-h">Избранное и поиски — на всех устройствах</p>
-        <p className="sm ban-p">Войдите через dot: один аккаунт на всю семью dot. dot.avto узнает только вашу почту.</p>
-        <Link href="/login/?back=/" className="btn">Войти через dot</Link>
+        <p className="ban-h">{t("Избранное и поиски — на всех устройствах")}</p>
+        <p className="sm ban-p">{t("Войдите через dot: один аккаунт на всю семью dot. dot.avto узнает только вашу почту.")}</p>
+        <Link href="/login/?back=/" className="btn">{t("Войти через dot")}</Link>
       </div>
       <div className="ban-art sync" aria-hidden>
         <span className="dev phone"><Glyph name="heart" s="md" /></span>
@@ -282,9 +281,9 @@ function MarketPlay() {
       <div className="mplay" onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHand(false)}>
         <div className="dotbar" aria-hidden>{Array.from({ length: 24 }, (_, i) => <i key={i} className={i === pos ? (d <= LOW ? "now" : "me") : i === 11 || i === 12 ? "on" : ""} />)}</div>
       </div>
-      <div className="ban-scale mono"><span>−30%</span><span>рынок</span><span>+30%</span></div>
-      <span className={`mk ${d <= LOW ? "low" : pct < 10 ? "mid" : ""}`}><i />{d <= LOW ? `ниже рынка на ${pct}%` : pct < 10 ? "в рынке" : `выше рынка на ${pct}%`}</span>
-      <span className="sm dim">Проведите по шкале — так отмечаем каждую машину</span>
+      <div className="ban-scale mono"><span>−30%</span><span>{t("рынок")}</span><span>+30%</span></div>
+      <span className={`mk ${d <= LOW ? "low" : pct < 10 ? "mid" : ""}`}><i />{d <= LOW ? t("ниже рынка на {n}%", { n: pct }) : pct < 10 ? t("в рынке") : t("выше рынка на {n}%", { n: pct })}</span>
+      <span className="sm dim">{t("Проведите по шкале — так отмечаем каждую машину")}</span>
     </div>
   );
 }
@@ -302,12 +301,12 @@ function SavePlay() {
     <div ref={ref} className="ban-art">
       <div className="ban-mock">
         <span key={n} className="ring"><Glyph name="bell" s="lg" /></span>
-        <div><b>Cobalt · автомат</b><span className="sm dim">2019–2022 · до 13 000 $</span></div>
+        <div><b>{t("Cobalt · автомат")}</b><span className="sm dim">{t("2019–2022 · до 13 000 $")}</span></div>
         <span key={"n" + n} className="new-n">+{n}</span>
       </div>
       <div className="ban-mock ghost">
         <Glyph name="bell" s="lg" />
-        <div><b>Gentra · 3 позиция</b><span className="sm dim">Ташкент · чистая краска</span></div>
+        <div><b>{t("Gentra · 3 позиция")}</b><span className="sm dim">{t("Ташкент · чистая краска")}</span></div>
         <span className="new-n">+2</span>
       </div>
     </div>
@@ -318,11 +317,11 @@ function SavePlay() {
 export function End({ st }: { st: Stats }) {
   return (
     <section className="h-end">
-      <p className="h-title">Это все подборки на&nbsp;сегодня<i className="h-dot" /></p>
-      <p className="h-sub">В каталоге — все {n(st.total, "машина", "машины", "машин")} с фильтрами по году, цене, пробегу и региону.</p>
+      <p className="h-title">{t("Это все подборки на\u00a0сегодня")}<i className="h-dot" /></p>
+      <p className="h-sub">{t("В каталоге — все {n} с фильтрами по году, цене, пробегу и региону.", { n: n(st.total, "машина", "машины", "машин") })}</p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
-        <Link href="/cars/" className="btn">Открыть каталог</Link>
-        <Link href="/cars/?low=1&sort=deal" className="btn ghost">Дешевле рынка</Link>
+        <Link href="/cars/" className="btn">{t("Открыть каталог")}</Link>
+        <Link href="/cars/?low=1&sort=deal" className="btn ghost">{t("Дешевле рынка")}</Link>
       </div>
     </section>
   );

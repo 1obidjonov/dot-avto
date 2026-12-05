@@ -1,5 +1,6 @@
+import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fuelLabel, isRs, marketIndex, plural } from "@/lib/data";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isRs, marketIndex, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
@@ -24,21 +25,21 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   const age = c.y ? Math.max(1, yearNow - c.y) : null;
 
   const tiles: Tile[] = [
-    c.y ? { g: "cal", k: "год", v: c.y, pix: true, sub: age && age > 1 ? `${age} ${plural(age, "год", "года", "лет")}` : "почти новая" } : null,
+    c.y ? { g: "cal", k: "год", v: c.y, pix: true, sub: age && age > 1 ? `${age} ${plural(age, "год", "года", "лет")}` : t("почти новая") } : null,
     c.km != null ? { g: "gauge", k: "пробег", v: c.km === 0 ? "0" : fmt(c.km), pix: true,
-      sub: c.km === 0 ? "без пробега" : age && c.km > 0 ? `км · ≈ ${fmt(Math.round(c.km / age / 1000) * 1000)} в год` : "км" } : null,
+      sub: c.km === 0 ? t("без пробега") : age && c.km > 0 ? t("км · ≈ {n} в год", { n: fmt(Math.round(c.km / age / 1000) * 1000) }) : t("км") } : null,
     c.tr ? { g: "gear", k: "коробка", v: TRANS[c.tr] } : null,
     c.f ? { g: "fuel", k: "топливо", v: fuelLabel(c.f, x.gas) } : null,
-    c.e ? { g: "engine", k: "двигатель", v: <>{c.e.toFixed(1)}<small>л</small></> } : null,
-    x.posn || x.pos ? { g: "bars", k: "позиция", v: x.posn ? <span style={{ display: "flex", alignItems: "center", gap: 10 }}>{x.posn}<DotScale on={x.posn} n={4} /></span> : x.pos,
+    c.e ? { g: "engine", k: "двигатель", v: <>{c.e.toFixed(1)}<small>{t("л")}</small></> } : null,
+    x.posn || x.pos ? { g: "bars", k: "позиция", v: x.posn ? <span style={{ display: "flex", alignItems: "center", gap: 10 }}>{x.posn}<DotScale on={x.posn} n={4} /></span> : tv(x.pos),
       sub: x.posn && x.pos && x.pos.replace(/^\d\s*/, "") ? x.pos.replace(/^\d\s*/, "") : undefined } : null,
-    x.paint || c.pt ? { g: "drop", k: "краска", v: x.paint === "без окраса" ? "чистая" : x.paint ?? c.pt } : null,
-    x.cl ? { g: "color", k: "цвет", v: x.cl } : null,
-    x.drive ? { g: "drive", k: "привод", v: x.drive } : null,
-    x.body ? { g: "car", k: "кузов", v: x.body } : null,
+    x.paint || c.pt ? { g: "drop", k: "краска", v: tv(x.paint === "без окраса" ? "чистая" : x.paint ?? c.pt) } : null,
+    x.cl ? { g: "color", k: "цвет", v: tv(x.cl) } : null,
+    x.drive ? { g: "drive", k: "привод", v: tv(x.drive) } : null,
+    x.body ? { g: "car", k: "кузов", v: tv(x.body) } : null,
     x.owners ? { g: "user", k: "владельцев", v: x.owners } : null,
-    x.cond ? { g: "check", k: "состояние", v: x.cond } : null,
-    c.rg || c.ct ? { g: "pin", k: "где", v: c.ct ?? c.rg, sub: c.ct && c.rg && c.ct !== c.rg ? c.rg : undefined } : null,
+    x.cond ? { g: "check", k: "состояние", v: tv(x.cond) } : null,
+    c.rg || c.ct ? { g: "pin", k: "где", v: place(c), sub: c.ct && c.rg && c.ct !== c.rg ? tv(c.rg) : undefined } : null,
   ].filter(Boolean) as Tile[];
 
   const terms: [GlyphName, string, string][] = [];
@@ -69,15 +70,15 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
           <section className={`panel pc c-price ${m && m.diff <= HOT && !isRs(c) ? "glow once lit" : ""}`} id="price-card">
             <div className="hd">
               <h1 className="c-name">{name}</h1>
-              <span className="sm dim">{[c.y, c.km != null ? (c.km === 0 ? "без пробега" : `${fmt(c.km)} км`) : null, c.ct ?? c.rg].filter(Boolean).join(" · ")}</span>
+              <span className="sm dim">{[c.y, fmtKm(c.km), place(c)].filter(Boolean).join(" · ")}</span>
             </div>
             <Price p={c.p} rate={rate} big />
-            {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />рассрочка</span> Это первый взнос, а не цена машины. Сроки и платежи — в описании продавца.</p>}
-            {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? "Торг уместен" : "", note].filter(Boolean).join(" · ")}</span>}
+            {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это первый взнос, а не цена машины. Сроки и платежи — в описании продавца.")}</p>}
+            {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} url={c.url!} title={`${name} ${c.y ?? ""}`} />
             {m && (
               <div className="mkt">
-                <div className="verdict"><MarketMark m={m} /><span className="mono dim">медиана {fmt(m.median)} $</span></div>
+                <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("медиана {p} $", { p: fmt(m.median) })}</span></div>
                 <MarketBar diff={m.diff} run />
               </div>)}
           </section>
@@ -85,15 +86,15 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
         <div className="c-body">
           {tiles.length > 0 && (
             <Reveal>
-            <section aria-label="Характеристики">
-              <div className="sec-h"><h2 className="h2">Характеристики</h2></div>
+            <section aria-label={t("Характеристики")}>
+              <div className="sec-h"><h2 className="h2">{t("Характеристики")}</h2></div>
               <div className="specs">
-                {tiles.map((t, i) => (
-                  <div key={t.k} className="spec-t" style={{ ["--i" as string]: i }}>
-                    <Glyph name={t.g} s="md" />
-                    <span className="k">{t.k}</span>
-                    <span className={`v ${t.pix ? "pix" : ""}`}>{t.v}</span>
-                    {t.sub && <span className="sub">{t.sub}</span>}
+                {tiles.map((x, i) => (
+                  <div key={x.k} className="spec-t" style={{ ["--i" as string]: i }}>
+                    <Glyph name={x.g} s="md" />
+                    <span className="k">{t(x.k)}</span>
+                    <span className={`v ${x.pix ? "pix" : ""}`}>{x.v}</span>
+                    {x.sub && <span className="sub">{x.sub}</span>}
                   </div>))}
               </div>
             </section>
@@ -101,36 +102,36 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
 
           {x.opts && x.opts.length > 0 && (
             <Reveal><section>
-              <div className="sec-h"><h2 className="h2">Комплектация и доработки</h2></div>
-              <div className="panel opts">{x.opts.map((o) => <span key={o}><Glyph name="check" s="sm" />{o}</span>)}</div>
+              <div className="sec-h"><h2 className="h2">{t("Комплектация и доработки")}</h2></div>
+              <div className="panel opts">{x.opts.map((o) => <span key={o}><Glyph name="check" s="sm" />{t(o)}</span>)}</div>
             </section></Reveal>)}
 
           {terms.length > 0 && (
             <Reveal><section>
-              <div className="sec-h"><h2 className="h2">Условия сделки</h2></div>
+              <div className="sec-h"><h2 className="h2">{t("Условия сделки")}</h2></div>
               <div className="panel terms">
-                {terms.map(([g, k, v]) => <div key={k} className="row"><span className="t"><Glyph name={g} s="sm" />{k}</span><span className="sm dim">{v}</span></div>)}
+                {terms.map(([g, k, v]) => <div key={k} className="row"><span className="t"><Glyph name={g} s="sm" />{t(k)}</span><span className="sm dim">{t(v)}</span></div>)}
               </div>
             </section></Reveal>)}
 
           <Reveal><section>
-            <div className="sec-h"><h2 className="h2">Описание продавца</h2></div>
+            <div className="sec-h"><h2 className="h2">{t("Описание продавца")}</h2></div>
             <div className="panel">
-              {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>Продавец не добавил описания.</p>}
+              {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>{t("Продавец не добавил описания.")}</p>}
             </div>
           </section></Reveal>
 
           {m && c.p && (
             <Reveal><section className="mk-sec">
-              <div className="sec-h"><div className="sec-t"><h2 className="h2">Сколько стоят такие машины</h2><span className="sm dim">{c.md}{c.y ? ` ${c.y - 1}–${c.y + 1}` : ""} в продаже сейчас</span></div></div>
+              <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Сколько стоят такие машины")}</h2><span className="sm dim">{c.md}{c.y ? ` ${c.y - 1}–${c.y + 1}` : ""} {t("в продаже сейчас")}</span></div></div>
               <MarketSimple c={c} items={items} />
             </section></Reveal>)}
 
           <Reveal><section>
-            <div className="sec-h"><div className="sec-t"><h2 className="h2">Где продаётся</h2>
-              <span className="sm dim">{onSale >= 1 ? `В продаже ${onSale} ${plural(onSale, "день", "дня", "дней")}` : "Появилась сегодня"}{sources.length > 1 ? ` · в ${sources.length} ${plural(sources.length, "канале", "каналах", "каналах")}` : ""}</span></div></div>
+            <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Где продаётся")}</h2>
+              <span className="sm dim">{onSale >= 1 ? t("В продаже {n} {u}", { n: onSale, u: plural(onSale, "день", "дня", "дней") }) : t("Появилась сегодня")}{sources.length > 1 ? ` · ${t("в {n} {u}", { n: sources.length, u: plural(sources.length, "канале", "каналах", "каналах") })}` : ""}</span></div></div>
             <div className="panel">
-            {prices.length > 1 && <p className="sm" style={{ margin: "0 0 8px" }}>Цена в разных каналах отличается: {prices.map((p) => `${fmt(p)} $`).join(" и ")}.</p>}
+            {prices.length > 1 && <p className="sm" style={{ margin: "0 0 8px" }}>{t("Цена в разных каналах отличается: {p}.", { p: prices.map((p) => `${fmt(p)} $`).join(` ${t("и")} `) })}</p>}
             <div className="srcs">
               {sources.map((s) => (
                 <a key={s.url} href={s.url} target="_blank" rel="noopener">
@@ -145,16 +146,16 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
           <section className="panel safe">
             <Glyph name="lock" s="sm" />
             <div style={{ display: "grid", gap: 6 }}>
-              <b style={{ fontWeight: 500 }}>Не переводите деньги заранее</b>
-              <span className="sm dim">Смотрите машину вживую, сверяйте документы и номер кузова. dot.avto не продаёт машины и не принимает оплату — контакты продавца в оригинальном объявлении.</span>
+              <b style={{ fontWeight: 500 }}>{t("Не переводите деньги заранее")}</b>
+              <span className="sm dim">{t("Смотрите машину вживую, сверяйте документы и номер кузова. dot.avto не продаёт машины и не принимает оплату — контакты продавца в оригинальном объявлении.")}</span>
             </div>
           </section>
         </div>
       </div>
 
       {similar.length > 0 && (
-        <section aria-label="Похожие машины">
-          <div className="sec-h"><div className="sec-t"><h2 className="h2">Похожие {c.md}</h2><span className="sm dim">{c.y ? `${c.y - 1}–${c.y + 1}, ближе по цене` : "Ближе по цене"}</span></div></div>
+        <section aria-label={t("Похожие машины")}>
+          <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Похожие {md}", { md: c.md })}</h2><span className="sm dim">{c.y ? `${c.y - 1}–${c.y + 1}, ${t("ближе по цене")}` : t("Ближе по цене")}</span></div></div>
           <div className="hscroll">{similar.map((s, i) => <CarCard key={s.id} c={s} m={market(s)} rate={rate} i={i} />)}</div>
         </section>)}
 

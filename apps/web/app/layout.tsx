@@ -14,7 +14,7 @@ export const viewport: Viewport = {
 };
 
 // тема из настроек ставится до первой отрисовки — без вспышки
-const THEME = `try{var t=JSON.parse(localStorage.getItem("dotavto.v1")||"{}").settings;t&&t.theme&&t.theme!=="system"&&document.documentElement.setAttribute("data-theme",t.theme)}catch(e){}`;
+const THEME = `try{if(localStorage.getItem("dotavto.lang")==="uz"){document.documentElement.setAttribute("data-l","uz");setTimeout(function(){document.documentElement.classList.add("l-ok")},1500)}}catch(e){}try{var t=JSON.parse(localStorage.getItem("dotavto.v1")||"{}").settings;t&&t.theme&&t.theme!=="system"&&document.documentElement.setAttribute("data-theme",t.theme)}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -130,6 +130,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
       `${m.n} в продаже · обычно ${Math.round(m.med / 100) * 100} $`);
   }
   colRail("kr");
+  colRail("us");
   rail("hybrid", "Гибриды", q({ f: "hybrid" }), (c) => c.f === "hybrid" && week(c), "new");
   const rg = new Map<string, number>();
   items.forEach((c) => { if (c.rg) rg.set(c.rg, (rg.get(c.rg) ?? 0) + 1); });

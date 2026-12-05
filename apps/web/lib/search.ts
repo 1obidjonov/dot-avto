@@ -66,6 +66,7 @@ const WORDS: [RegExp, (p: SearchFilters) => void, string][] = [
   [/^(kitay\w*|kitais\w*|xitoy\w*|china|chinese)$/, colSet("cn"), "китайские"],
   [/^(korey\w*|koreya\w*|korea\w*)$/, colSet("kr"), "корейские"],
   [/^(nemets\w*|nemis\w*|german\w*)$/, colSet("de"), "немецкие"],
+  [/^(amerikan\w*|american\w*|usa|ssha)$/, colSet("us"), "американские"],
   [/^(avtomat\w*|akpp|automatic|at|a\/t|avtomatik)$/, (p) => (p.tr = "automatic"), "автомат"],
   [/^(mexanik\w*|mehanik\w*|mekhanik\w*|mkpp|manual|mt|m\/t|ruchka)$/, (p) => (p.tr = "manual"), "механика"],
   [/^(metan\w*)$/, (p) => (p.f = "methane_petrol"), "метан"],

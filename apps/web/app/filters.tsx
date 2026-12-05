@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Car, LOW, OTHER_MODEL, fmt, marketIndex, isRs } from "@/lib/data";
-import { AGES, EMPTY, type F, type FKey, FUEL_GROUPS, matcher } from "@/lib/filters";
+import { COLS, colFilter, colOf } from "@/lib/collections";
+import { AGES, EMPTY, type F, type FKey, FUEL_GROUPS, brands, matcher } from "@/lib/filters";
 import { norm } from "@/lib/search";
 import { DotHisto, Glyph } from "./dots";
 
@@ -75,13 +76,58 @@ function Switch({ on, label, count, onToggle, glyph }: { on: boolean; label: str
   );
 }
 
+/** Марки: подборки одним нажатием, затем любую марку можно включить (показывать только её и другие отмеченные) или скрыть. */
+function Brands({ f, set, makes, items }: { f: F; set: Set; makes: [string, number][]; items: Car[] }) {
+  const [all, setAll] = useState(false);
+  const [q, setQ] = useState("");
+  const inc = brands(f.mk), exc = brands(f.xmk);
+  const col = colOf(f.mk, f.xmk, items);
+  const put = (mk: string[], xmk: string[]) => set({ mk: mk.join(","), xmk: xmk.join(","), md: "" });
+  const toggle = (m: string) => inc.includes(m) ? put(inc.filter((x) => x !== m), exc) : put([...inc, m], exc.filter((x) => x !== m));
+  const hide = (m: string) => exc.includes(m) ? put(inc, exc.filter((x) => x !== m)) : put(inc.filter((x) => x !== m), [...exc, m]);
+  // отмеченные и скрытые — всегда наверху, даже если их нет в выдаче
+  const known = new Map(makes);
+  const rows: [string, number][] = [...inc, ...exc].filter((m) => !known.has(m)).map((m) => [m, 0] as [string, number]).concat(makes);
+  const n = norm(q);
+  // отмеченные — наверху, скрытые — внизу, остальные — по числу машин
+  const rank = (m: string) => (inc.includes(m) ? 0 : exc.includes(m) ? 2 : 1);
+  const list = n ? rows.filter(([m]) => norm(m).includes(n)) : rows.slice().sort((a, b) => rank(a[0]) - rank(b[0]));
+  const shown = all || n ? list : list.slice(0, 8);
+  return (
+    <div className="brands">
+      <div className="chips">
+        <button className={`chip ${!inc.length && !exc.length ? "on" : ""}`} onClick={() => put([], [])}>Все марки</button>
+        {COLS.map((c) => <button key={c.key} className={`chip ${col?.key === c.key ? "on" : ""}`} title={c.sub}
+          onClick={() => { const v = colFilter(c, items); set(col?.key === c.key ? { mk: "", xmk: "", md: "" } : v); }}>{c.title}</button>)}
+      </div>
+      {exc.length > 0 && <p className="sm dim br-hid">Скрыто: {exc.length <= 3 ? exc.join(", ") : `${exc.slice(0, 3).join(", ")} и ещё ${exc.length - 3}`}
+        <button className="link" onClick={() => put(inc, [])}>вернуть</button></p>}
+      {(all || rows.length > 8) && <input className="inp br-q" placeholder="Найти марку" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Найти марку" />}
+      <div className="br-list" role="group" aria-label="Марки">
+        {shown.map(([m, c]) => {
+          const on = inc.includes(m), off = exc.includes(m), dim = inc.length > 0 && !on;
+          return (
+            <div key={m} className={`br ${on ? "on" : ""} ${off ? "off" : ""} ${dim ? "dim" : ""}`}>
+              <button type="button" className="br-m" role="checkbox" aria-checked={on} onClick={() => toggle(m)}>
+                <span className="box" aria-hidden />{m}<span className="c">{off ? "скрыта" : fmt(c)}</span></button>
+              <button type="button" className="br-x" onClick={() => hide(m)} aria-label={off ? `Вернуть ${m}` : `Скрыть ${m}`} title={off ? "Вернуть" : "Скрыть"}>
+                <Glyph name={off ? "plus" : "x"} s="xs" /></button>
+            </div>);
+        })}
+        {!n && rows.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? "Свернуть" : `Все марки · ${rows.length}`}</button>}
+      </div>
+    </div>
+  );
+}
+
 const BINS = 28;
 
 export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: Car[]; market: Mk }) {
   // счётчики вариантов: для каждого фильтра — по выборке без него самого
   const facet = (skip: FKey | FKey[]) => items.filter(matcher(f, market, skip));
-  const makes = useMemo(() => [...countBy(facet(["mk", "md"]), (c) => c.mk)].sort((a, b) => b[1] - a[1]), [items, f, market]);
-  const models = useMemo(() => !f.mk ? [] : [...countBy(facet("md").filter((c) => c.mk === f.mk), (c) => (c.md === OTHER_MODEL ? null : c.md))].sort((a, b) => b[1] - a[1]), [items, f, market]);
+  const makes = useMemo(() => [...countBy(facet(["mk", "xmk", "md"]), (c) => c.mk)].sort((a, b) => b[1] - a[1]), [items, f, market]);
+  const one = brands(f.mk).length === 1 ? f.mk : "";
+  const models = useMemo(() => !one ? [] : [...countBy(facet("md").filter((c) => c.mk === one), (c) => (c.md === OTHER_MODEL ? null : c.md))].sort((a, b) => b[1] - a[1]), [items, f, market]);
   const regions = useMemo(() => [...countBy(facet("rg"), (c) => c.rg)].sort((a, b) => b[1] - a[1]), [items, f, market]);
   const fuels = useMemo(() => countBy(facet("f"), (c) => (c.f === "gas_petrol" || c.f === "methane_petrol" ? "gas" : c.f)), [items, f, market]);
   const poss = useMemo(() => countBy(facet("ps"), (c) => (c.ps ? String(c.ps) : null)), [items, f, market]);
@@ -123,11 +169,9 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
   return (
     <div className="fl">
       <div className="fg">
-        <span className="lbl">Марка и модель</span>
-        <div style={{ display: "grid", gap: 6 }}>
-          <Combo label="Марка" value={f.mk} placeholder="Любая марка" options={makes} onPick={(v) => set({ mk: v, md: "" })} />
-          {f.mk && models.length > 0 && <Combo label="Модель" value={f.md} placeholder="Любая модель" options={models} onPick={(v) => set({ md: v })} />}
-        </div>
+        <span className="lbl">Марки</span>
+        <Brands f={f} set={set} makes={makes} items={items} />
+        {one && models.length > 0 && <div style={{ marginTop: 10 }}><Combo label={`Модель ${one}`} value={f.md} placeholder="Любая модель" options={models} onPick={(v) => set({ md: v })} /></div>}
       </div>
 
       <div className="fg">

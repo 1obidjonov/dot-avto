@@ -3,16 +3,18 @@ import { type Car, LOW, TRANS, ageDays, fmt, isRs } from "./data";
 import type { marketIndex } from "./data";
 
 export type F = {
-  q: string; mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
+  q: string; mk: string; xmk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
   rg: string; f: string; tr: string; age: string; ps: string; cl: string;
   low: boolean; rs: boolean; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean; photo: boolean; sort: string;
 };
 export const EMPTY: F = {
-  q: "", mk: "", md: "", yFrom: "", yTo: "", pFrom: "", pTo: "", kmTo: "", rg: "", f: "", tr: "", age: "", ps: "", cl: "",
+  q: "", mk: "", xmk: "", md: "", yFrom: "", yTo: "", pFrom: "", pTo: "", kmTo: "", rg: "", f: "", tr: "", age: "", ps: "", cl: "",
   low: false, rs: false, pz: false, tg: false, ob: false, kr: false, dr: false, photo: false, sort: "new",
 };
 const BOOL = new Set(["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo"]);
 export type FKey = keyof F;
+/** Марки в фильтре: mk — какие показать (через запятую), xmk — какие скрыть. */
+export const brands = (s: string) => (s ? s.split(",").filter(Boolean) : []);
 
 export const FUEL_GROUPS: [string, string][] = [["petrol", "Бензин"], ["gas", "Газ"], ["diesel", "Дизель"], ["hybrid", "Гибрид"], ["electric", "Электро"]];
 export const AGES: [string, string][] = [["1", "Сутки"], ["3", "3 дня"], ["7", "Неделя"], ["30", "Месяц"]];
@@ -43,8 +45,9 @@ export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKe
   const sk = new Set(Array.isArray(skip) ? skip : skip ? [skip] : []);
   const [y1, y2, p1, p2, km2] = [num(f.yFrom), num(f.yTo), num(f.pFrom), num(f.pTo), num(f.kmTo)];
   const on = (k: FKey) => !sk.has(k) && f[k] !== EMPTY[k];
+  const inc = new Set(brands(f.mk)), exc = new Set(brands(f.xmk));
   return (c: Car) =>
-    (!on("mk") || c.mk === f.mk) && (!on("md") || c.md === f.md) &&
+    (!on("mk") || inc.has(c.mk)) && (!on("xmk") || !exc.has(c.mk)) && (!on("md") || c.md === f.md) &&
     (sk.has("yFrom") || !y1 || (c.y ?? 0) >= y1) && (sk.has("yTo") || !y2 || (c.y ?? 9999) <= y2) &&
     (sk.has("pFrom") || !p1 || (c.p ?? 0) >= p1) && (sk.has("pTo") || !p2 || (c.p != null && c.p <= p2)) &&
     (sk.has("kmTo") || !km2 || (c.km != null && c.km <= km2)) &&
@@ -70,9 +73,15 @@ export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
 }
 
 /** Подписи активных фильтров с ключами, которые сбрасывает крестик. */
-export function activeLabels(f: F): { label: string; keys: FKey[] }[] {
+export function activeLabels(f: F, col?: string): { label: string; keys: FKey[] }[] {
   const out: { label: string; keys: FKey[] }[] = [];
-  if (f.mk) out.push({ label: f.md ? `${f.mk} ${f.md}` : f.mk, keys: ["mk", "md"] });
+  const inc = brands(f.mk), exc = brands(f.xmk);
+  const few = (xs: string[]) => (xs.length <= 2 ? xs.join(", ") : `${xs.slice(0, 2).join(", ")} и ещё ${xs.length - 2}`);
+  if (col) out.push({ label: col, keys: ["mk", "xmk", "md"] });
+  else {
+    if (inc.length) out.push({ label: inc.length === 1 && f.md ? `${inc[0]} ${f.md}` : few(inc), keys: ["mk", "md"] });
+    if (exc.length && !inc.length) out.push({ label: `без ${few(exc)}`, keys: ["xmk"] });
+  }
   const range = (a: string, b: string, u: string) => (a && b ? (a === b ? `${a}${u}` : `${fmt(+a)}–${fmt(+b)}${u}`) : a ? `от ${fmt(+a)}${u}` : `до ${fmt(+b)}${u}`);
   if (f.yFrom || f.yTo) out.push({ label: range(f.yFrom, f.yTo, " г.").replace(/(\d)\s(\d{3})/g, "$1$2"), keys: ["yFrom", "yTo"] });
   if (f.pFrom || f.pTo) out.push({ label: range(f.pFrom, f.pTo, " $"), keys: ["pFrom", "pTo"] });
@@ -89,7 +98,7 @@ export function activeLabels(f: F): { label: string; keys: FKey[] }[] {
 }
 
 /** Имя сохранённого поиска: «Chevrolet Cobalt · 2020 г. · до 12 000 $». */
-export const describe = (f: F) => {
-  const parts = activeLabels(f).map((a) => a.label);
+export const describe = (f: F, col?: string) => {
+  const parts = activeLabels(f, col).map((a) => a.label);
   return parts.length ? parts.slice(0, 4).join(" · ") : f.q || "Все машины";
 };

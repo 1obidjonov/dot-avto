@@ -1,5 +1,6 @@
 // Главная: подборки из ленты. Чистые функции — без React, всё считается на устройстве из listings.json.
 import { type Car, LOW, OTHER_MODEL, ageDays, isRs, marketIndex } from "./data";
+import { COLS, colFilter, colTest } from "./collections";
 import { sorter } from "./filters";
 
 type Mkt = ReturnType<typeof marketIndex>;
@@ -8,8 +9,10 @@ export type Pick =
   | { kind: "rail"; key: string; title: string; sub?: string; href: string; cars: Car[] }
   | { kind: "models"; key: string; title: string; models: ModelStat[] }
   | { kind: "regions"; key: string; title: string; regions: { rg: string; n: number }[] }
+  | { kind: "cols"; key: string; title: string; cols: ColStat[] }
   | { kind: "pulse"; key: string }
   | { kind: "banner"; key: string; id: BannerId };
+export type ColStat = { key: string; title: string; n: number; med: number; top: [string, number][]; href: string };
 export type BannerId = "market" | "save" | "one" | "account";
 
 export const BUDGETS: { label: string; from?: number; to?: number }[] = [
@@ -32,6 +35,19 @@ export function modelStats(items: Car[]): ModelStat[] {
   }
   return [...m.values()].filter((e) => e.p.length >= 5).sort((a, b) => b.p.length - a.p.length)
     .map((e) => ({ mk: e.mk, md: e.md, n: e.p.length, med: median(e.p), min: Math.min(...e.p) }));
+}
+
+/** Подборки иномарок: сколько в продаже, обычная цена, главные марки. */
+export function colStats(items: Car[]): ColStat[] {
+  const live = items.filter((c) => !isRs(c));
+  return COLS.map((col) => {
+    const cars = live.filter(colTest(col));
+    const by = new Map<string, number>();
+    cars.forEach((c) => by.set(c.mk, (by.get(c.mk) ?? 0) + 1));
+    const f = colFilter(col, items);
+    return { key: col.key, title: col.title, n: cars.length, med: median(cars.map((c) => c.p).filter(Boolean) as number[]),
+      top: [...by].sort((a, b) => b[1] - a[1]).slice(0, 4), href: q(f.mk ? { mk: f.mk } : { xmk: f.xmk }) };
+  }).filter((c) => c.n >= 4);
 }
 
 export function homeStats(items: Car[], market: Mkt) {
@@ -65,6 +81,10 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
     const cars = take(pool.filter(test).sort(sorter(sort, market)));
     if (cars.length >= 4) out.push({ kind: "rail", key, title, sub, href, cars });
   };
+  const colRail = (k: string) => {
+    const c = COLS.find((x) => x.key === k)!, f = colFilter(c, items), t = colTest(c);
+    rail("c-" + k, c.title, q({ ...(f.mk ? { mk: f.mk } : { xmk: f.xmk }), sort: "deal" }), (x) => t(x) && month(x), "deal", c.sub);
+  };
   const banner = (id: BannerId) => out.push({ kind: "banner", key: "b-" + id, id });
 
   // своё: что смотрели и похожее
@@ -85,18 +105,22 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   rail("fresh", "Свежие", q({ age: 1 }), () => true, "new", day ? `за сутки — ${day}` : undefined);
   banner("market");
   rail("deals", "Дешевле рынка", q({ low: 1, sort: "deal" }), (c) => deal(c) && week(c), "deal", "на 10% и больше ниже похожих");
+  out.push({ kind: "cols", key: "cols", title: "Иномарки", cols: colStats(items) });
   out.push({ kind: "models", key: "models", title: "Популярные модели", models: models.slice(0, 12) });
   rail("clean", "Чистая краска", q({ pz: 1 }), (c) => !!c.pz && week(c), "new", "без окрашенных деталей — со слов продавца");
   out.push({ kind: "pulse", key: "pulse" });
   rail("nearnew", "Почти новые", q({ yFrom: 2023, kmTo: 30000 }), (c) => (c.y ?? 0) >= 2023 && c.km != null && c.km <= 30000 && week(c), "deal", "2023 и новее, до 30 000 км");
+  colRail("jp");
   banner("save");
   rail("auto", "Автомат до 15 000 $", q({ tr: "automatic", pTo: 15000 }), (c) => c.tr === "automatic" && !!c.p && c.p <= 15000 && week(c), "deal");
   for (const m of models.slice(0, 3)) {
     rail("m-" + m.md, m.md, q({ mk: m.mk, md: m.md, sort: "deal" }), (c) => c.mk === m.mk && c.md === m.md && week(c), "deal",
       `${m.n} в продаже · обычно ${Math.round(m.med / 100) * 100} $`);
   }
+  colRail("cn");
   rail("electric", "Электромобили", q({ f: "electric" }), (c) => c.f === "electric" && week(c), "new");
   banner("one");
+  colRail("de");
   rail("credit", "В кредит", q({ kr: 1 }), (c) => !!c.kr && month(c), "new");
   rail("swap", "Обмен", q({ ob: 1 }), (c) => !!c.ob && month(c), "new", "продавец готов рассмотреть обмен");
   rail("first", "Первая машина: до 6 000 $", q({ pTo: 6000, sort: "deal" }), (c) => !!c.p && c.p <= 6000 && week(c), "deal");
@@ -105,6 +129,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
     rail("m-" + m.md, m.md, q({ mk: m.mk, md: m.md, sort: "deal" }), (c) => c.mk === m.mk && c.md === m.md && week(c), "deal",
       `${m.n} в продаже · обычно ${Math.round(m.med / 100) * 100} $`);
   }
+  colRail("kr");
   rail("hybrid", "Гибриды", q({ f: "hybrid" }), (c) => c.f === "hybrid" && week(c), "new");
   const rg = new Map<string, number>();
   items.forEach((c) => { if (c.rg) rg.set(c.rg, (rg.get(c.rg) ?? 0) + 1); });

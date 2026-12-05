@@ -5,7 +5,7 @@ import { useFeed } from "@/lib/feed";
 import { buildPicks, homeStats } from "@/lib/picks";
 import { useStore } from "@/lib/store";
 import { Reveal } from "./field";
-import { Banner, Budgets, End, Hero, Models, Pulse, Rail, Regions } from "./home";
+import { Banner, Budgets, Cols, End, Hero, Models, Pulse, Rail, Regions } from "./home";
 
 // Главная: первый экран с поиском, бюджеты и лента подборок, которая подгружается по мере прокрутки.
 export default function Home() {
@@ -43,6 +43,7 @@ export default function Home() {
             <Reveal key={p.key}>
               {p.kind === "rail" ? <Rail title={p.title} sub={p.sub} href={p.href} cars={p.cars} feed={feed} seen={seen} />
                 : p.kind === "models" ? <Models title={p.title} models={p.models} />
+                : p.kind === "cols" ? <Cols title={p.title} cols={p.cols} />
                   : p.kind === "regions" ? <Regions title={p.title} regions={p.regions} />
                     : p.kind === "pulse" ? <Pulse feed={feed} st={st} />
                       : <Banner id={p.id} st={st} />}

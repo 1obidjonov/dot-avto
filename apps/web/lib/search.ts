@@ -3,11 +3,13 @@
 // год / диапазон лет, пробег, цену в $ и сумах, коробку, топливо, регион, «дёшево», «свежие».
 
 export type Dict = { models: [string, string, string][]; makes: [string, string][]; regions: [string, string, string | null][]; usd: number };
-export type SearchFilters = Partial<{ mk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string;
+export type SearchFilters = Partial<{ mk: string; xmk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string;
   kmTo: string; rg: string; f: string; tr: string; age: string; low: boolean;
   ps: string; cl: string; pz: boolean; tg: boolean; ob: boolean; kr: boolean; rs: boolean; dr: boolean }>;
 export type Chip = { label: string; tokens: number[] };
 export type Parsed = { filters: SearchFilters; chips: Chip[]; rest: string[] };
+
+import { COLS } from "./collections";
 
 // ---------- нормализация: как в workers/dotavto/text.py ----------
 const CYR: Record<string, string> = {
@@ -55,7 +57,15 @@ function score(q: string, alias: string): number {
 }
 
 // ---------- словари слов ----------
+const col = (k: string) => COLS.find((c) => c.key === k)!;
+const colSet = (k: string) => (p: SearchFilters) => { const c = col(k); if (c.mk) p.mk = c.mk.join(","); else p.xmk = c.xmk!.join(","); };
 const WORDS: [RegExp, (p: SearchFilters) => void, string][] = [
+  // подборки: «японские», «xitoy», «иномарки» -> набор марок
+  [/^(inomark\w*|chet ?el\w*)$/, colSet("ino"), "иномарки"],
+  [/^(yapon\w*|japan\w*)$/, colSet("jp"), "японские"],
+  [/^(kitay\w*|kitais\w*|xitoy\w*|china|chinese)$/, colSet("cn"), "китайские"],
+  [/^(korey\w*|koreya\w*|korea\w*)$/, colSet("kr"), "корейские"],
+  [/^(nemets\w*|nemis\w*|german\w*)$/, colSet("de"), "немецкие"],
   [/^(avtomat\w*|akpp|automatic|at|a\/t|avtomatik)$/, (p) => (p.tr = "automatic"), "автомат"],
   [/^(mexanik\w*|mehanik\w*|mekhanik\w*|mkpp|manual|mt|m\/t|ruchka)$/, (p) => (p.tr = "manual"), "механика"],
   [/^(metan\w*)$/, (p) => (p.f = "methane_petrol"), "метан"],

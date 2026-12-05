@@ -9,6 +9,7 @@ import { DotLoader, Glyph } from "../dots";
 import { FilterPanel } from "../filters";
 import { CarCard, CardSkeleton, toast } from "../ui";
 import { ModelEntry } from "../car/market";
+import { COLS, colFilter, colOf } from "@/lib/collections";
 
 const PAGE = 24;
 const EXAMPLES = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$",
@@ -141,13 +142,14 @@ export default function Catalog() {
   const remember = () => { try { sessionStorage.setItem("dotavto.pos", JSON.stringify({ q: location.search, y: scrollY, limit })); } catch { /* */ } };
 
   const seenIds = useMemo(() => new Set(me.recent.map((r) => r.id)), [me.recent]);
-  const actives = activeLabels(f);
+  const col = colOf(f.mk, f.xmk, items)?.title;
+  const actives = activeLabels(f, col);
   const nActive = activeCount(eff);
   const toResults = () => resultsTop.current && window.scrollY > resultsTop.current.offsetTop && resultsTop.current.scrollIntoView({ block: "start" });
   const saveSearch = () => {
     const q = toQuery({ ...f, sort: "new" });
     if (!q) { toast("Сначала задайте поиск или фильтры"); return; }
-    toast(store.saveSearch(q, describe(eff)) ? "Поиск сохранён. Новые машины покажем в «Поисках»" : "Этот поиск уже сохранён");
+    toast(store.saveSearch(q, describe(eff, col)) ? "Поиск сохранён. Новые машины покажем в «Поисках»" : "Этот поиск уже сохранён");
   };
   const setView2 = (v: "grid" | "rows") => { setView(v); try { localStorage.setItem("dotavto.view", v); } catch { /* */ } };
   const sortLabel = SORTS.find(([k]) => k === f.sort)?.[1];
@@ -189,8 +191,10 @@ export default function Catalog() {
             </>) : (
               <div className="chips scroll" style={{ margin: 0, padding: 0 }}>
                 <button className={`chip ${f.low ? "on" : ""}`} onClick={() => set({ low: !f.low })}><Glyph name="percent" s="sm" />Ниже рынка<span className="c">{fmt(lowCount)}</span></button>
+                {COLS.map((c) => { const on = col === c.title; return (
+                  <button key={c.key} className={`chip ${on ? "on" : ""}`} title={c.sub} onClick={() => set(on ? { mk: "", xmk: "", md: "" } : colFilter(c, items))}>{c.title}</button>); })}
                 {popular.slice(0, 9).map((p) => (
-                  <button key={p.md} className={`chip ${eff.md === p.md ? "on" : ""}`} onClick={() => set(eff.md === p.md ? { mk: "", md: "" } : { mk: p.mk, md: p.md })}>
+                  <button key={p.md} className={`chip ${eff.md === p.md ? "on" : ""}`} onClick={() => set(eff.md === p.md ? { mk: "", md: "" } : { mk: p.mk, xmk: "", md: p.md })}>
                     {p.md}<span className="c">{fmt(p.n)}</span></button>))}
               </div>
             )}

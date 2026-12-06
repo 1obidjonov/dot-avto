@@ -106,10 +106,10 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   banner("market");
   rail("deals", t("Дешевле рынка"), q({ low: 1, sort: "deal" }), (c) => deal(c) && week(c), "deal", t("на 10% и больше ниже похожих"));
   out.push({ kind: "cols", key: "cols", title: t("Иномарки"), cols: colStats(items) });
-  out.push({ kind: "models", key: "models", title: t("Популярные модели"), models: models.slice(0, 12) });
   rail("clean", t("Чистая краска"), q({ pz: 1 }), (c) => !!c.pz && week(c), "new", t("без окрашенных деталей — со слов продавца"));
-  out.push({ kind: "pulse", key: "pulse" });
+  out.push({ kind: "models", key: "models", title: t("Популярные модели"), models: models.slice(0, 12) });
   rail("nearnew", t("Почти новые"), q({ yFrom: 2023, kmTo: 30000 }), (c) => (c.y ?? 0) >= 2023 && c.km != null && c.km <= 30000 && week(c), "deal", t("2023 и новее, до 30 000 км"));
+  out.push({ kind: "pulse", key: "pulse" });
   colRail("jp");
   banner("save");
   rail("auto", t("Автомат до 15 000 $"), q({ tr: "automatic", pTo: 15000 }), (c) => c.tr === "automatic" && !!c.p && c.p <= 15000 && week(c), "deal");
@@ -135,7 +135,17 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   const rg = new Map<string, number>();
   items.forEach((c) => { if (c.rg) rg.set(c.rg, (rg.get(c.rg) ?? 0) + 1); });
   out.push({ kind: "regions", key: "regions", title: t("По регионам"), regions: [...rg.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => ({ rg: r, n })) });
-  return out;
+  return spread(out);
+}
+
+/** Блоки из серых плиток (иномарки, модели, пульс, регионы) не ставим подряд: между ними — лента с фото. */
+const TILES = new Set<Pick["kind"]>(["cols", "models", "pulse", "regions"]);
+function spread(a: Pick[]): Pick[] {
+  for (let i = 1; i < a.length; i++) if (TILES.has(a[i].kind) && TILES.has(a[i - 1].kind)) {
+    const j = a.findIndex((p, k) => k > i && p.kind === "rail");
+    if (j > 0) a.splice(i, 0, a.splice(j, 1)[0]);
+  }
+  return a;
 }
 
 /** Цены в продаже: корзины по 2 000 $ до 50 000 $ — для гистограммы «пульса». */

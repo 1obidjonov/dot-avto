@@ -46,5 +46,5 @@ export const translated = (o: Record<string, string>): Record<string, string> =>
 
 /** Примеры для строки поиска — на языке интерфейса (парсер понимает оба). */
 const EX_RU = ["кобальт 2020 автомат до 12к", "gentra 4 позиция краска чистая", "малибу 2 ташкент", "нексия 3 газ до 8000$", "tracker 2023 кредит", "spark arzon", "byd song plus электро"];
-const EX_UZ = ["cobalt 2020 avtomat 12k gacha", "gentra 4 pozitsiya kraska toza", "malibu 2 toshkent", "nexia 3 gaz 8000$ gacha", "tracker 2023 kredit", "spark arzon", "byd song plus elektro"];
+const EX_UZ = ["cobalt 2020 avtomat 12k gaça", "gentra 4 pozitsiya kraska toza", "malibu 2 toşkent", "nexia 3 gaz 8000$ gaça", "tracker 2023 kredit", "spark arzon", "byd song plus elektro"];
 export const searchExamples = () => (lang === "uz" ? EX_UZ : EX_RU);

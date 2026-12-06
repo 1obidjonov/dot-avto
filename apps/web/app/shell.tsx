@@ -17,13 +17,13 @@ const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches
   { href: "/me/", label: "Профиль", g: "user" },
 ];
 
-/** Рус / Oʻz: выбор хранится на устройстве, интерфейс перерисовывается целиком. */
+/** Рус / Öz: выбор хранится на устройстве, интерфейс перерисовывается целиком. */
 function LangSwitch() {
   const l = useLang();
   return (
     <div className="lang" role="radiogroup" aria-label="Язык / Til">
       <button role="radio" aria-checked={l === "ru"} className={l === "ru" ? "on" : ""} onClick={() => setLang("ru")}>Рус</button>
-      <button role="radio" aria-checked={l === "uz"} className={l === "uz" ? "on" : ""} onClick={() => setLang("uz")}>Oʻz</button>
+      <button role="radio" aria-checked={l === "uz"} className={l === "uz" ? "on" : ""} onClick={() => setLang("uz")}>Öz</button>
     </div>
   );
 }

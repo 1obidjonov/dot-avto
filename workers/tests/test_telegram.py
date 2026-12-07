@@ -146,3 +146,19 @@ def test_exact_fields_glue_across_templates():
     assert same(a, b) == "text"
     b.km = 116000
     assert same(a, b) is None
+
+
+def test_price_skips_spent_on_upgrades():
+    # «850$ га пропан қўйилган» — стоимость доработки, цена машины ниже
+    t = "Bestune T77 Pro сотилади\n— 850$ га пропан қўйилган (56 талик);\n— тонировка урилган\n\n18.000$ kelishamiz"
+    assert tg._price(t)[:2] == (18000, "USD")
+    assert tg._price("Салонига 1000$ дан куп сарфланган\n3,500$ ками бор")[0] == 3500
+    assert tg._price("- 30.000$ bosh tolov bilan nasiyaga chiqadi\n- 55.000$ tan narxi")[0] == 55000
+
+
+def test_price_amount_parsing():
+    assert tg._price("2022 yil Jetour x90 20500$ ga baraka bo'pti")[0] == 20500  # год не склеивается с суммой
+    assert tg._price("Цена: 11 500 $")[0] == 11500
+    assert tg._price("- Narxi 6.900.$")[0] == 6900
+    # рассрочка: при равных — первый взнос, как раньше
+    assert tg._price("Boshiga 2,000$ — 13 oy 350$\nBoshiga 3,000$ — 13 oy 250$")[0] == 2000

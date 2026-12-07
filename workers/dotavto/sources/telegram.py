@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 5
+PARSER_VERSION = 6
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -140,26 +140,47 @@ def _mileage(text: str, year: int | None = None) -> int | None:
     return int(num) if 0 <= num <= 1_000_000 else None
 
 
+# Сумма в строке — не цена машины: потратили на доработки, купили когда-то, взнос, платёж в месяц, залог за аренду.
+_SPENT = re.compile(r"(қўй(ил|ган)|qo.?y(il|gan)|қуй(ил|ган)|quy(il|gan)|тақилган|taqilgan|урил|uril|установ|поставил|вложил|вложено|потрат|"
+                    r"sarfla|сарфла|ketgan|кетган|ketkan|кеткан|qilingan|қилинган|ремонт|remont|olingan|олинган|olganman|олганман|"
+                    r"купил|брал|oyiga|ойига|в месяц|ежемес|oylik|ойлик|\d\s*(oy|ой)\b|boshiga|бошига|bowga|bosh\s*to.?lov|"
+                    r"взнос|vznos|puli\s*bor|пули\s*бор|boriga|борига|nasiya|насия|залог|zalog|аренд|arend)", re.I)
+_ASK = re.compile(r"(нарх|narx|цена|price|kelish|келиш|торг|torg|окончат|final|sotiladi|сотилади|срочно|srochno|ками\s*бор|kami\s*bor)", re.I)
+_AMT = r"(\d{1,3}(?:[\s,.]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)"
+
+
+def _usd(line: str):
+    n = line.lower()
+    m = re.search(_AMT + r"\.?\s*(\$|у\.?е|y\.?e|usd|долл)", n) or re.search(r"\$\s*" + _AMT, n)
+    if not m:
+        return None
+    raw = re.sub(r"[\s,.](?=\d{3}\b)", "", m.group(1))  # 8,000 / 12.500 / 13 500 -> тысячи
+    try:
+        amt = float(raw.replace(",", "."))
+    except ValueError:
+        return None
+    return amt * 1000 if amt < 300 else amt  # «12.5k$», «8 минг $»
+
+
 def _price(text: str):
-    """-> (amount, currency, note)."""
+    """-> (amount, currency, note). Из всех сумм в долларах выбираем цену машины, а не стоимость доработок."""
     v = _field(text, r"нархи|narxi|нарх|narx|цена|price") or ""
-    cands = [v] if v else []
-    cands += [ln for ln in text.splitlines() if "$" in ln or "у.е" in ln.lower() or "y.e" in ln.lower()]
-    for line in cands:
-        n = line.lower()
-        m = re.search(r"(\d[\d\s,.]*)\s*(\$|у\.?е|y\.?e|usd|долл)", n) or re.search(r"\$\s*(\d[\d\s,.]*)", n)
-        if m:
-            raw = m.group(1).strip().replace(" ", "")
-            raw = re.sub(r"[.,](?=\d{3}\b)", "", raw)  # 8,000 / 12.500 -> тысячи
-            try:
-                amt = float(raw.replace(",", "."))
-            except ValueError:
-                continue
-            if amt < 300:  # «12.5k$», «8 минг $» и т.п.
-                amt *= 1000
-            note = re.sub(r"[\d\s,.$]+|у\.?е\.?|y\.?e\.?|usd", " ", n).strip(" :-") or None
-            return amt, "USD", note
-        m = re.search(r"(\d[\d\s,.]*)\s*(млн|mln|million)", n)
+    best = None
+    lines = ([v] if v else []) + [ln for ln in text.splitlines() if "$" in ln or "у.е" in ln.lower() or "y.e" in ln.lower()]
+    for i, line in enumerate(lines):
+        amt = _usd(line)
+        if amt is None:
+            continue
+        score = (3 if i == 0 and v else 0) + (2 if _ASK.search(line) else 0) - (5 if _SPENT.search(line) else 0)
+        if len(re.sub(r"[\d\s,.$]", "", line)) <= 20:
+            score += 1  # «18.000$ kelishamiz» — строка почти из одной суммы
+        if best is None or score > best[0]:  # при равенстве — первая сумма в тексте (рассрочка: первый взнос)
+            note = re.sub(r"[\d\s,.$]+|у\.?е\.?|y\.?e\.?|usd", " ", line.lower()).strip(" :-") or None
+            best = (score, amt, note)
+    if best:
+        return best[1], "USD", best[2]
+    for line in lines:
+        m = re.search(r"(\d[\d\s,.]*)\s*(млн|mln|million)", line.lower())
         if m:
             raw = m.group(1).strip().replace(" ", "")
             if re.fullmatch(r"\d{1,3}([.,]\d{3})+", raw):  # «150.000.000 млн» — уже в сумах

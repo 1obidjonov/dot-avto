@@ -133,7 +133,8 @@ export function CardSkeleton({ n = 6 }: { n?: number }) {
 }
 
 export function Brand() {
-  return <span className="brand" aria-label="dot.avto">dot<i aria-hidden /><span>avto</span></span>;
+  // Символ без плитки (рисунок владельца: светлое и тёмное колесо) + название в две строки: «dot.» и «avto».
+  return <span className="brand" aria-label="dot.avto"><img className="mk-l" src="/brand/avto-light.svg" alt="" width={46} height={46} /><img className="mk-d" src="/brand/avto-dark.svg" alt="" width={46} height={46} /><span className="bw"><b>dot<i aria-hidden /></b><span>avto</span></span></span>;
 }
 
 // ── уведомления ─────────────────────────────────────

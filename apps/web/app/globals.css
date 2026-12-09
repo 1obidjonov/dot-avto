@@ -66,9 +66,9 @@ img { display: block; max-width: 100%; }
 .brand img { width: 46px; height: 46px; flex: none; display: block; }
 .brand .mk-d { display: none; }
 .brand .bw { display: inline-flex; flex-direction: column; gap: 2px; }
-.brand b { font-weight: inherit; display: inline-flex; align-items: baseline; }
+.brand b { font-weight: 400; color: var(--dim); display: inline-flex; align-items: baseline; }
 .brand i { display: inline-block; width: 6px; height: 6px; margin-left: 2px; border-radius: 50%; background: var(--acc); }
-.brand .bw > span { color: var(--dim); font-weight: 400; }
+.brand .bw > span { color: var(--fg); font-weight: 650; }
 :root[data-theme="dark"] .brand .mk-l, .foot .brand .mk-l { display: none; }
 :root[data-theme="dark"] .brand .mk-d, .foot .brand .mk-d { display: block; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand .mk-l { display: none; } :root:not([data-theme="light"]) .brand .mk-d { display: block; } }

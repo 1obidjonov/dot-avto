@@ -69,9 +69,9 @@ export default function Me() {
         {me.acct ? <Account a={me.acct} /> : (
           <section className="blank">
             <Glyph name="user" s="xl" />
-            <p className="title" style={{ margin: 0 }}>{accountsOn ? t("Войдите через dot") : t("Вход появится скоро")}</p>
-            <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>{t("Через dot ID — один аккаунт на всю семью dot. После входа избранное, поиски и история просмотров будут на всех ваших устройствах. Сейчас всё хранится на этом устройстве.")}</p>
-            {accountsOn && <Link href="/login/" className="btn">{t("Войти через dot")}</Link>}
+            <p className="title" style={{ margin: 0 }}>{accountsOn ? t("Войдите с dot ID") : t("Вход появится скоро")}</p>
+            <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>{t("Один dot ID для goals, notes, browser, avto и forms. После входа избранное, поиски и история просмотров будут на всех ваших устройствах. Сейчас всё хранится на этом устройстве.")}</p>
+            {accountsOn && <Link href="/login/" className="btn">{t("Войти с dot ID")}</Link>}
           </section>
         )}
         <section className="panel" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>

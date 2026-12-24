@@ -16,12 +16,12 @@
 
 ## Вход через dot ID
 
-dot ID (репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один аккаунт на всю семью dot. Продукт получает только почту и id в dot.
+dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один вход для goals, notes, browser, avto и forms. Продукт получает только почту и id в dot.
 
 1. Сайт создаёт `verifier` (32 случайных байта, base64url) и `challenge = base64url(sha256(verifier))` (43 символа), `state` — 16 случайных байт.
    Запоминает их на устройстве и открывает
    `<dot>/connect?app=avto&return=<сайт>/login/&state=<state>&challenge=<challenge>`.
-2. Человек входит в dot (или уже вошёл) и нажимает «Продолжить». dot возвращает на `<сайт>/login/?code=<код>&state=<state>`.
+2. Человек вводит код из письма (или, если уже вошёл, нажимает «Продолжить»). dot ID возвращает на `<сайт>/login/?code=<код>&state=<state>`.
    Код одноразовый, живёт 2 минуты.
 3. Сайт сверяет `state` и отдаёт код и `verifier` серверу dot.avto:
 
@@ -44,7 +44,7 @@ dot ID (репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один 
 `created` — аккаунт dot.avto создан этим входом. Ошибки: `400 code` — код неверный, истёк или уже использован;
 `403 verify` — почта в dot не подтверждена; `502 dot` — dot не ответил.
 
-В dot продукт `avto` должен быть в списке `APPS` (`lib/connect.ts`) с адресом возврата `<сайт>/login/`.
+Адреса возврата `https://dotavto.vercel.app/login/` и `https://dot-avto.vercel.app/login/` уже разрешены в `APPS` (`lib/connect.ts` в dot); новый домен добавить туда же.
 
 ### `POST /v1/auth/logout`
 

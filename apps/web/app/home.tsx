@@ -237,8 +237,8 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
     <section className="ban inv">
       <div className="ban-t">
         <p className="ban-h">{t("Избранное и поиски — на всех устройствах")}</p>
-        <p className="sm ban-p">{t("Войдите через dot: один аккаунт на всю семью dot. dot.avto узнает только вашу почту.")}</p>
-        <Link href="/login/?back=/" className="btn">{t("Войти через dot")}</Link>
+        <p className="sm ban-p">{t("Один dot ID для goals, notes, browser, avto и forms. dot.avto узнает только вашу почту.")}</p>
+        <Link href="/login/?back=/" className="btn">{t("Войти с dot ID")}</Link>
       </div>
       <div className="ban-art sync" aria-hidden>
         <span className="dev phone"><Glyph name="heart" s="md" /></span>

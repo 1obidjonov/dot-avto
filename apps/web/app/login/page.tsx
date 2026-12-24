@@ -3,12 +3,12 @@ import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type User, ApiError, DOT, accountsOn, api, startLogin, takeLogin } from "@/lib/account";
+import { type User, ApiError, accountsOn, api, startLogin, takeLogin } from "@/lib/account";
 import { plural } from "@/lib/data";
 import { deviceData, store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
 
-// Вход через dot ID. Без параметров — экран входа; с ?code&state — вернулись из dot: меняем код на сеанс,
+// Вход с dot ID. ?back= — сразу на страницу dot ID; без параметров — экран входа; с ?code&state — вернулись из dot: меняем код на сеанс,
 // а если на устройстве уже есть личное — спрашиваем, переносить ли его в аккаунт.
 type Step =
   | { s: "start" } | { s: "go" } | { s: "busy" }
@@ -18,7 +18,7 @@ type Step =
 const ERR: Record<string, string> = {
   state: "Ссылка входа устарела или открыта в другом браузере. Начните вход ещё раз.",
   code: "Код входа истёк или уже использован. Начните вход ещё раз.",
-  verify: "Сначала подтвердите почту в dot: письмо со ссылкой пришло при регистрации.",
+  verify: "Почта в dot ID ещё не подтверждена. Войдите снова: пришлём код.",
   net: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
 };
 
@@ -28,12 +28,21 @@ export default function Login() {
   const [step, setStep] = useState<Step>({ s: "start" });
   const once = useRef(false);
 
+  const go = (replace = false) => {
+    setStep({ s: "go" });
+    const back = new URLSearchParams(location.search).get("back") || "/me/";
+    startLogin(back, replace).catch(() => setStep({ s: "err", why: "Браузер не дал начать вход. Откройте сайт по https и попробуйте ещё раз." }));
+  };
   useEffect(() => {
     if (once.current) return;
     once.current = true;
     const q = new URLSearchParams(location.search);
     const code = q.get("code");
-    if (!code) return;
+    if (!code) {
+      // Пришли по кнопке «Войти» (?back=) — сразу на общую страницу dot ID, без лишнего экрана.
+      if (accountsOn && q.has("back") && !(me.acct && !me.acct.expired)) go(true);
+      return;
+    }
     history.replaceState(null, "", "/login/");
     const p = takeLogin(q.get("state") ?? "");
     if (!p) { setStep({ s: "err", why: ERR.state }); return; }
@@ -50,11 +59,6 @@ export default function Login() {
     );
   }, [me.acct, router]);
 
-  const go = () => {
-    setStep({ s: "go" });
-    const back = new URLSearchParams(location.search).get("back") ?? "/me/";
-    startLogin(back).catch(() => setStep({ s: "err", why: "Браузер не дал начать вход. Откройте сайт по https и попробуйте ещё раз." }));
-  };
   const finish = (transfer: boolean) => {
     if (step.s !== "ask") return;
     void store.signIn(step.token, step.user, transfer);
@@ -69,7 +73,7 @@ export default function Login() {
       <section className="blank">
         <Glyph name="user" s="xl" />
         <p className="title" style={{ margin: 0 }}>{t("Вход появится скоро")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Через dot ID — один аккаунт на всю семью dot. Пока избранное и поиски хранятся на этом устройстве.")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для goals, notes, browser, avto и forms. Пока избранное и поиски хранятся на этом устройстве.")}</p>
       </section>
     </main>
   );
@@ -109,11 +113,10 @@ export default function Login() {
     <main className="wrap" style={{ maxWidth: 560 }}>
       {head("Вход")}
       <section className="blank">
-        <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? t("Входим…") : t("Войти через dot")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Один аккаунт на всю семью dot. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.")}</p>
+        <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? t("Входим…") : t("Войти с dot ID")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для goals, notes, browser, avto и forms. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.")}</p>
         {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{t(step.why)}</p>}
-        <button className="btn" disabled={busy} onClick={go}>{busy ? t("Открываю dot…") : t("Войти через dot")}</button>
-        <a className="link" href={DOT} target="_blank" rel="noopener">{t("Нет аккаунта — создать в dot")}</a>
+        <button className="btn" disabled={busy} onClick={() => go()}>{busy ? t("Открываю dot ID…") : t("Войти с dot ID")}</button>
       </section>
     </main>
   );

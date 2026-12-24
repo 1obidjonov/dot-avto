@@ -1,8 +1,8 @@
 // Аккаунт dot.avto: вход через dot ID и запросы к API на сервере в Узбекистане. Контракт: docs/api/account.md.
-// Адреса задаются при сборке: NEXT_PUBLIC_API — API dot.avto (пусто — вход ещё не включён), NEXT_PUBLIC_DOT_ID — dot.
+// Адреса задаются при сборке: NEXT_PUBLIC_API — API dot.avto (пусто — вход ещё не включён), NEXT_PUBLIC_DOT_ID — общий вход dot ID.
 
 export const API = (process.env.NEXT_PUBLIC_API ?? "").replace(/\/$/, "");
-export const DOT = (process.env.NEXT_PUBLIC_DOT_ID || "https://do-one-thing-kappa.vercel.app").replace(/\/$/, "");
+export const DOT = (process.env.NEXT_PUBLIC_DOT_ID || "https://dot-id.vercel.app").replace(/\/$/, "");
 export const accountsOn = API !== "";
 
 export type Kind = "fav" | "recent" | "search" | "set";
@@ -48,13 +48,13 @@ const rnd = (n: number) => b64u(crypto.getRandomValues(new Uint8Array(n)));
 
 export const returnUrl = () => `${location.origin}/login/`;
 
-/** Уходим в dot. back — куда вернуть человека после входа. */
-export async function startLogin(back: string) {
+/** Уходим в dot ID. back — куда вернуть человека после входа; replace — не оставлять страницу входа в истории. */
+export async function startLogin(back: string, replace = false) {
   const verifier = rnd(32), state = rnd(16);
   const challenge = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   // localStorage, а не sessionStorage: подтверждение почты в dot может открыть новую вкладку.
   localStorage.setItem(PEND, JSON.stringify({ verifier, state, back, at: Date.now() }));
-  location.href = `${DOT}/connect?${new URLSearchParams({ app: "avto", return: returnUrl(), state, challenge })}`;
+  location[replace ? "replace" : "assign"](`${DOT}/connect?${new URLSearchParams({ app: "avto", return: returnUrl(), state, challenge })}`);
 }
 
 /** Вернулись из dot: сверяем state и забираем verifier (одноразово). */

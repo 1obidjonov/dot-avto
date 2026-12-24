@@ -93,7 +93,7 @@ const FOOT: { h: string; links: [string, string][] }[] = [
   { h: "модели", links: [["Gentra", "/cars/?md=Gentra"], ["Cobalt", "/cars/?md=Cobalt"], ["Nexia", "/cars/?md=Nexia"], ["Spark", "/cars/?md=Spark"], ["Malibu", "/cars/?md=Malibu"], ["Tracker", "/cars/?md=Tracker"]] },
   { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Профиль", "/me/"]] },
 ];
-const FAMILY: [string, string][] = [["dot · goals", DOT], ["dot · notes", "https://dot-notes-silk.vercel.app"], ["dot · browser", `${DOT}/browser`]];
+const FAMILY: [string, string][] = [["dot goals", "https://dot-goals.vercel.app"], ["dot notes", "https://dot-notes-silk.vercel.app"], ["dot browser", "https://getdotbrowser.vercel.app"], ["dot forms", "https://dot-forms.vercel.app"], ["dot ID", DOT]];
 
 /** Подвал, всегда чёрный: ночь из точек (как у лендингов семьи dot), разделы и семья dot. */
 function Footer() {

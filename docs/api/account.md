@@ -32,8 +32,15 @@ dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `l
 ```
 
 Сервер сам обменивает код в dot: `POST <dot>/api/connect`
-`{ "action": "redeem", "app": "avto", "code": "…", "verifier": "…" }` → `{ "id": "…", "email": "…", "verified": true }`
+`{ "action": "redeem", "app": "avto", "code": "…", "verifier": "…" }` → `{ "id": "…", "email": "…", "verified": true, "sess": "…" }`
 (или `400 {"error":"code"}`). Затем находит пользователя по `dot_id` или создаёт, обновляет почту и выдаёт сеанс.
+
+Искать только по `dot_id`, никогда по почте: почту в dot ID можно сменить, и её может занять другой человек.
+
+**Выход из dot ID.** `sess` — ключ этого входа, сервер хранит его рядом с сеансом (зашифрованным) и никому не отдаёт. Не чаще раза в минуту
+на сеанс, при обычных запросах: `POST <dot>/api/connect` `{ "action": "alive", "sess": "…" }` → `{ "alive": true, "id": "…", "email": "…" }`
+или `{ "alive": false }`. Прямое `false` — удалить сеанс и ответить `401 auth`; dot не ответил — сеанс не трогать.
+При `/v1/auth/logout` — `{ "action": "leave", "sess": "…" }`. Для `sess` нужна колонка в `user_sessions` — добавить миграцией вместе с сервером.
 
 Ответ `200`:
 

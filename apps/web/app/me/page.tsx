@@ -70,7 +70,7 @@ export default function Me() {
           <section className="blank">
             <Glyph name="user" s="xl" />
             <p className="title" style={{ margin: 0 }}>{accountsOn ? t("Войдите с dot ID") : t("Вход появится скоро")}</p>
-            <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>{t("Один dot ID для goals, notes, browser, avto и forms. После входа избранное, поиски и история просмотров будут на всех ваших устройствах. Сейчас всё хранится на этом устройстве.")}</p>
+            <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>{t("Один dot ID для notes, browser, avto и forms. После входа избранное, поиски и история просмотров будут на всех ваших устройствах. Сейчас всё хранится на этом устройстве.")}</p>
             {accountsOn && <Link href="/login/" className="btn">{t("Войти с dot ID")}</Link>}
           </section>
         )}

@@ -16,7 +16,7 @@
 
 ## Вход через dot ID
 
-dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один вход для goals, notes, browser, avto и forms. Продукт получает только почту и id в dot.
+dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один вход для notes, browser, avto и forms. Продукт получает только почту и id в dot.
 
 1. Сайт создаёт `verifier` (32 случайных байта, base64url) и `challenge = base64url(sha256(verifier))` (43 символа), `state` — 16 случайных байт.
    Запоминает их на устройстве и открывает

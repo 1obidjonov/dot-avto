@@ -73,7 +73,7 @@ export default function Login() {
       <section className="blank">
         <Glyph name="user" s="xl" />
         <p className="title" style={{ margin: 0 }}>{t("Вход появится скоро")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для goals, notes, browser, avto и forms. Пока избранное и поиски хранятся на этом устройстве.")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для notes, browser, avto и forms. Пока избранное и поиски хранятся на этом устройстве.")}</p>
       </section>
     </main>
   );
@@ -114,7 +114,7 @@ export default function Login() {
       {head("Вход")}
       <section className="blank">
         <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? t("Входим…") : t("Войти с dot ID")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для goals, notes, browser, avto и forms. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для notes, browser, avto и forms. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.")}</p>
         {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{t(step.why)}</p>}
         <button className="btn" disabled={busy} onClick={() => go()}>{busy ? t("Открываю dot ID…") : t("Войти с dot ID")}</button>
       </section>

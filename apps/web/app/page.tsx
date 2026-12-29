@@ -5,14 +5,15 @@ import { accountsOn } from "@/lib/account";
 import { useFeed } from "@/lib/feed";
 import { buildPicks, homeStats } from "@/lib/picks";
 import { useStore } from "@/lib/store";
+import { Endless, cameBack, keep } from "./endless";
 import { Reveal } from "./field";
-import { Banner, Budgets, Cols, End, Hero, Models, Pulse, Rail, Regions } from "./home";
+import { Banner, Budgets, Cols, Hero, Models, Pulse, Rail, Regions } from "./home";
 
-// Главная: первый экран с поиском, бюджеты и лента подборок, которая подгружается по мере прокрутки.
+// Главная: первый экран с поиском, бюджеты и подборки, а за ними бесконечная лента всех машин.
 export default function Home() {
   const feed = useFeed();
   const me = useStore();
-  const [shown, setShown] = useState(5);
+  const [shown, setShown] = useState(() => (cameBack() ? keep.shown : 5));
   const more = useRef<HTMLDivElement>(null);
 
   const recentIds = useMemo(() => me.recent.map((r) => r.id), [me.recent]);
@@ -29,8 +30,28 @@ export default function Home() {
     return () => io.disconnect();
   }, [picks.length, shown]);
 
+  // Назад с машины — в то же место ленты: ставим прокрутку и подводим ту самую карточку туда, где она была.
+  const back = useRef(cameBack());
+  useEffect(() => { keep.shown = shown; }, [shown]);
+  useEffect(() => {
+    if (!feed || !back.current) return;
+    back.current = false;
+    const { y, href, top } = keep;
+    keep.y = 0;
+    const put = () => {
+      const near = [...document.querySelectorAll<HTMLElement>("main a.card")].filter((a) => a.getAttribute("href") === href)
+        .map((a) => a.getBoundingClientRect().top - top).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+      if (near) window.scrollBy({ top: near, behavior: "instant" });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(() => { window.scrollTo({ top: y, behavior: "instant" }); put(); }));
+  }, [feed]);
+  const remember = (e: React.MouseEvent) => {
+    const a = (e.target as HTMLElement).closest<HTMLElement>("a.card");
+    if (a) Object.assign(keep, { y: scrollY, href: a.getAttribute("href") ?? "", top: a.getBoundingClientRect().top });
+  };
+
   return (
-    <main className="wrap home">
+    <main className="wrap home" onClickCapture={remember}>
       <Hero feed={feed} st={st} />
       <Reveal><Budgets st={st} /></Reveal>
       {!feed || !st ? (
@@ -49,7 +70,7 @@ export default function Home() {
                     : p.kind === "pulse" ? <Pulse feed={feed} st={st} />
                       : <Banner id={p.id} st={st} />}
             </Reveal>))}
-          {shown < picks.length ? <div ref={more} className="more-s"><Rail title={t("Ещё подборки")} href="/cars/" cars={null} feed={null} seen={seen} /></div> : <End st={st} />}
+          {shown < picks.length ? <div ref={more} className="more-s"><Rail title={t("Ещё подборки")} href="/cars/" cars={null} feed={null} seen={seen} /></div> : <Endless feed={feed} picks={picks} seen={seen} />}
         </>
       )}
     </main>

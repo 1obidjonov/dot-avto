@@ -312,17 +312,3 @@ function SavePlay() {
     </div>
   );
 }
-
-/** Конец ленты подборок: дальше — весь каталог. */
-export function End({ st }: { st: Stats }) {
-  return (
-    <section className="h-end">
-      <p className="h-title">{t("Это все подборки на\u00a0сегодня")}<i className="h-dot" /></p>
-      <p className="h-sub">{t("В каталоге — все {n} с фильтрами по году, цене, пробегу и региону.", { n: n(st.total, "машина", "машины", "машин") })}</p>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
-        <Link href="/cars/" className="btn">{t("Открыть каталог")}</Link>
-        <Link href="/cars/?low=1&sort=deal" className="btn ghost">{t("Дешевле рынка")}</Link>
-      </div>
-    </section>
-  );
-}

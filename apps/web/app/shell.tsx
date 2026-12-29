@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { DOT, accountsOn } from "@/lib/account";
 import { Glyph, type GlyphName } from "./dots";
-import { Night } from "./field";
 import { Brand, Toaster } from "./ui";
 
 const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches" }[] = [
@@ -74,7 +73,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {children}
-      <Footer />
+      {path !== "/" && <Footer />}{/* главная бесконечная: подвала у неё нет */}
       <div className="pad-tabs" />
       <nav className={`tabs ${hide && !onCar ? "hide" : ""}`} aria-label={t("Меню")} style={onCar ? { display: "none" } : undefined}>
         {TABS.map((x) => (
@@ -95,11 +94,10 @@ const FOOT: { h: string; links: [string, string][] }[] = [
 ];
 const FAMILY: [string, string][] = [["dot notes", "https://dot-notes-silk.vercel.app"], ["dot browser", "https://getdotbrowser.vercel.app"], ["dot forms", "https://dot-forms.vercel.app"], ["dot ID", DOT]];
 
-/** Подвал, всегда чёрный: ночь из точек (как у лендингов семьи dot), разделы и семья dot. */
+/** Подвал, всегда чёрный: разделы и семья dot. */
 function Footer() {
   return (
     <footer className="foot">
-      <Night />
       <div className="wrap">
         <div className="f-cols">
           <div className="f-about">

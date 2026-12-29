@@ -148,6 +148,29 @@ function spread(a: Pick[]): Pick[] {
   return a;
 }
 
+/** Машины бесконечной ленты: с фото и правдоподобной ценой, новые сверху, без тех, что уже показаны в подборках. */
+export function endlessPool(items: Car[], market: Mkt, picks: Pick[]): Car[] {
+  const used = new Set(picks.flatMap((p) => (p.kind === "rail" ? p.cars.map((c) => c.id) : [])));
+  return items.filter((c) => c.ph.length > 0 && !used.has(c.id) && !isRs(c) && (market(c)?.diff ?? 0) > -0.45).sort(sorter("new", market));
+}
+
+/** Ленты между блоками бесконечной ленты: модели, которых не было в подборках, и регионы — по очереди. */
+export type EndlessRail = { title: string; region?: boolean; sub: string; href: string; cars: Car[] };
+export function endlessRails(items: Car[], market: Mkt): EndlessRail[] {
+  const pool = items.filter((c) => c.ph.length > 0 && !isRs(c) && (market(c)?.diff ?? 0) > -0.45 && ageDays(c.d) <= 30);
+  const top = (test: (c: Car) => boolean, sort: string) => pool.filter(test).sort(sorter(sort, market)).slice(0, 12);
+  const models: EndlessRail[] = modelStats(items).slice(6, 30).map((m) => ({
+    title: m.md, sub: t("{n} в продаже · обычно {p} $", { n: m.n, p: fmt(Math.round(m.med / 100) * 100) }),
+    href: q({ mk: m.mk, md: m.md, sort: "deal" }), cars: top((c) => c.mk === m.mk && c.md === m.md, "deal") }));
+  const by = new Map<string, number>();
+  items.forEach((c) => { if (c.rg) by.set(c.rg, (by.get(c.rg) ?? 0) + 1); });
+  const regions: EndlessRail[] = [...by].sort((a, b) => b[1] - a[1]).map(([rg, n]) => ({
+    title: rg, region: true, sub: `${fmt(n)} ${t("в продаже")}`, href: q({ rg }), cars: top((c) => c.rg === rg, "new") }));
+  const out: EndlessRail[] = [];
+  for (let i = 0; i < Math.max(models.length, regions.length); i++) { if (models[i]) out.push(models[i]); if (regions[i]) out.push(regions[i]); }
+  return out.filter((r) => r.cars.length >= 6);
+}
+
 /** Цены в продаже: корзины по 2 000 $ до 50 000 $ — для гистограммы «пульса». */
 export function priceBins(items: Car[], step = 2000, max = 50000) {
   const bins = Array.from({ length: max / step }, () => 0);

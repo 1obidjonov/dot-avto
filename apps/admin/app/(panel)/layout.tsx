@@ -15,5 +15,5 @@ export default async function Panel({ children }: { children: React.ReactNode })
   return (
     <div className="adm"><header className="a-top"><Brand />
       <form action={leave} className="a-row"><span className="sm dim">{ROLE[me.role]}</span><button className="btn ghost sm">Выйти</button></form></header>
-      <Nav items={items} /><main className="a-main">{TEST && <p className="sm dim">Тестовая версия. Имена и телефоны клиентов здесь не сохраняются.</p>}{children}</main></div>);
+      <Nav items={items} /><main className="a-main">{TEST && <p className="sm dim">Тестовая версия.</p>}{children}</main></div>);
 }

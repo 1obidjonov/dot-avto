@@ -2,7 +2,7 @@ import postgres from "postgres";
 
 /** Neon дописывает к адресу channel_binding: пулер принимает его за параметр сервера и отказывает. */
 export const dbUrl = (u = process.env.DATABASE_URL) => { if (!u) return "postgres://localhost/dotavto"; const x = new URL(u); x.searchParams.delete("channel_binding"); return x.href; };
-/** Тестовая версия на Vercel — вне Узбекистана: имена и телефоны клиентов здесь не сохраняем. */
+/** Тестовая версия на Vercel: функции живут до 5 минут, база — через пулер. */
 export const TEST = Boolean(process.env.VERCEL);
 
 const g = globalThis as unknown as { sql?: postgres.Sql };

@@ -1,13 +1,13 @@
 import { after } from "next/server";
 import { cars } from "../../../../lib/catalog";
-import { log, sql, TEST } from "../../../../lib/db";
+import { log, sql } from "../../../../lib/db";
 import { allow, cors, siteOk } from "../../../../lib/pub";
 import { load } from "../../../../lib/settings";
 
 export const dynamic = "force-dynamic";
 export const OPTIONS = (req: Request) => new Response(null, { status: 204, headers: cors(req) });
 
-/** О заявке в Telegram: только машина и ссылка. Имя и телефон остаются на сервере в Узбекистане. */
+/** О заявке в Telegram: только машина и ссылка. Имя и телефон остаются в админке. */
 async function notify(id: number, title: string, chat: string) {
   const tok = process.env.TG_BOT_TOKEN;
   if (!tok || !chat) return;
@@ -33,9 +33,7 @@ export async function POST(req: Request) {
   const car = Number.isInteger(id) && id > 0 && id < 2e9 ? (await cars({ id }))[0] : undefined;
   if (!car) return no(400, "bad");
   const title = `${car.mk} ${car.md} ${car.y}`;
-  // вне Узбекистана персональные данные не храним: заявка приходит обезличенной
-  const who = TEST ? { name: "Клиент (скрыто)", phone: "+998 ** *** ** **", message: null } : { name, phone, message: s("message", 500) || null };
-  const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${Math.round(car.k.total)}, ${who.name}, ${who.phone}, ${contact}, ${who.message}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
+  const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${Math.round(car.k.total)}, ${name}, ${phone}, ${contact}, ${s("message", 500) || null}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
   await log(null, "lead_new", `lead:${l.id}`);
   after(() => notify(l.id, title, set.chat));
   return Response.json({}, { headers: cors(req) });

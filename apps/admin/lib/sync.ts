@@ -23,11 +23,10 @@ async function get(url: string): Promise<Any> {
   }
 }
 async function pages(extra = "") {
-  const out: Any[] = [];
-  for (let p = 1, n = 1; p <= n; p++) {
-    const r = await get(`${API}?page=${p}&pageSize=100${extra}`);
-    n = Math.min(200, r.meta?.totalPages ?? 1);
-    out.push(...(r.data ?? []));
+  const one = (p: number) => get(`${API}?page=${p}&pageSize=100${extra}`);
+  const r = await one(1), out: Any[] = [...(r.data ?? [])], n = Math.min(200, r.meta?.totalPages ?? 1);
+  for (let p = 2; p <= n; p += 3) {
+    for (const x of await Promise.all([p, p + 1, p + 2].filter((i) => i <= n).map(one))) out.push(...(x.data ?? []));
     await sleep(100);
   }
   return out;

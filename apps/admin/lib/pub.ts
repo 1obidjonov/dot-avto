@@ -4,6 +4,9 @@ export const siteOk = (req: Request) => SITES().includes(req.headers.get("origin
 export function cors(req: Request, extra: Record<string, string> = {}) {
   return { vary: "Origin", ...(siteOk(req) ? { "access-control-allow-origin": req.headers.get("origin")! } : {}), "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST, OPTIONS", ...extra };
 }
+/** Закрытый просмотр: по ссылке с ключом PREVIEW_KEY раздел виден и до открытия. */
+export const canView = (key: unknown) => { const k = process.env.PREVIEW_KEY ?? ""; return k.length >= 16 && key === k; };
+export const viewKey = (req: Request) => new URL(req.url).searchParams.get("view");
 // Ограничение частоты: сервер один, счётчик в памяти.
 const hits = new Map<string, number[]>();
 export function allow(key: string, max: number, ms: number) {

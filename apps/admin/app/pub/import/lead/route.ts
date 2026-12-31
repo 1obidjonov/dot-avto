@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { cars } from "../../../../lib/catalog";
 import { log, sql } from "../../../../lib/db";
-import { allow, cors, siteOk } from "../../../../lib/pub";
+import { allow, canView, cors, siteOk } from "../../../../lib/pub";
 import { load } from "../../../../lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const s = (k: string, n: number) => (typeof b[k] === "string" ? (b[k] as string).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n) : "");
   if (s("site", 9)) return Response.json({}, { headers: cors(req) }); // поле-ловушка: заполняют только боты
   const { s: set } = await load();
-  if (!set.open) return no(404, "closed");
+  if (!set.open && !canView(b.view)) return no(404, "closed");
   const name = s("name", 80), phone = s("phone", 24), digits = phone.replace(/\D/g, ""), contact = ["telegram", "whatsapp"].includes(String(b.contact)) ? String(b.contact) : "call", id = Number(b.car);
   if (name.length < 2 || digits.length < 9 || digits.length > 15 || !/^[+\d\s()-]+$/.test(phone)) return no(400, "bad");
   const car = Number.isInteger(id) && id > 0 && id < 2e9 ? (await cars({ id }))[0] : undefined;

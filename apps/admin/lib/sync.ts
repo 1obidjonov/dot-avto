@@ -93,7 +93,7 @@ export async function runSync(note: (s: string) => void = () => {}) {
 }
 
 async function sync(note: (s: string) => void) {
-  const until = Date.now() + (TEST ? 240_000 : 3600_000); // функция Vercel живёт 5 минут: остальные фото — следующим запуском
+  const until = Date.now() + (TEST && !process.env.CI ? 240_000 : 3600_000); // функция Vercel живёт 5 минут: остальные фото — следующим запуском
   let warn: string | undefined;
   await syncFx().catch((e) => { warn = `курс не обновился: ${e.message}`; });
   const near = await market().catch((e) => { warn = `нет цен Узбекистана: ${e.message}`; return null; });

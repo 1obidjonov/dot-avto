@@ -24,9 +24,9 @@ export async function cars(opts: { id?: number; live?: boolean } = {}): Promise<
 }
 
 /** То, что видит сайт. Поля перечислены поимённо, чтобы закупка не утекла вместе с новой колонкой. */
-export async function publicList() {
+export async function publicList(preview = false) {
   const { s, rates, markup, ready, fx } = await load();
-  if (!s.open || !markup || !ready) return null;
+  if (!(s.open || preview) || !markup || !ready) return null;
   const items: ICar[] = (await cars({ live: true })).filter((c) => !c.old && c.photos.length).map((c) => ({
     id: c.id, mk: c.mk, md: c.md, tr: c.tr, y: c.y, my: c.my, reg: c.reg, km: c.km, f: c.f, b: c.b, cc: c.cc, at: c.at, cl: c.cl, st: c.st, ct: c.ct,
     p: c.p, ph: c.photos[0], n: c.photos.length, d: Number(c.listed_at), top: c.pinned || undefined, mkt: c.mkt_med && c.mkt_n ? [c.mkt_med, c.mkt_n] : undefined,

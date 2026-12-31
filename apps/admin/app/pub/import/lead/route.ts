@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const title = `${car.mk} ${car.md} ${car.y}`;
   // вне Узбекистана персональные данные не храним: заявка приходит обезличенной
   const who = TEST ? { name: "Клиент (скрыто)", phone: "+998 ** *** ** **", message: null } : { name, phone, message: s("message", 500) || null };
-  const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${car.k.total}, ${who.name}, ${who.phone}, ${contact}, ${who.message}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
+  const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${Math.round(car.k.total)}, ${who.name}, ${who.phone}, ${contact}, ${who.message}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
   await log(null, "lead_new", `lead:${l.id}`);
   after(() => notify(l.id, title, set.chat));
   return Response.json({}, { headers: cors(req) });

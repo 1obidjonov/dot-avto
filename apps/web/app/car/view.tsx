@@ -5,7 +5,8 @@ import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
-import { Actions, Back, BuyBar, Gallery, Viewed } from "./parts";
+import { useContact } from "@/lib/contact";
+import { Actions, Back, BuyBar, Call, Gallery, Phones, Viewed } from "./parts";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
 const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/^[\s\-–—•*·:|>]+/, "").replace(/\s{2,}/g, " ").trim()).filter(Boolean).join("\n");
@@ -18,7 +19,7 @@ const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefi
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
 
 export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; market: ReturnType<typeof marketIndex>; rate: number }) {
-  const x = c.x ?? {};
+  const x = c.x ?? {}, contact = useContact(c);
   const m = market(c);
   const name = carName(c);
   const yearNow = new Date().getFullYear();
@@ -75,7 +76,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             <Price p={c.p} rate={rate} big />
             {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это первый взнос, а не цена машины. Сроки и платежи — в описании продавца.")}</p>}
             {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
-            <Actions c={me} url={c.url!} title={`${name} ${c.y ?? ""}`} />
+            <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url!} />} />
+            <Phones k={contact} />
             {m && (
               <div className="mkt">
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("медиана {p} $", { p: fmt(m.median) })}</span></div>
@@ -147,7 +149,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             <Glyph name="lock" s="sm" />
             <div style={{ display: "grid", gap: 6 }}>
               <b style={{ fontWeight: 500 }}>{t("Не переводите деньги заранее")}</b>
-              <span className="sm dim">{t("Смотрите машину вживую, сверяйте документы и номер кузова. dot.avto не продаёт машины и не принимает оплату — контакты продавца в оригинальном объявлении.")}</span>
+              <span className="sm dim">{t("Смотрите машину вживую, сверяйте документы и номер кузова. dot.avto не продаёт машины и не принимает оплату: вы договариваетесь с продавцом напрямую.")}</span>
             </div>
           </section>
         </div>
@@ -159,7 +161,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
           <div className="hscroll">{similar.map((s, i) => <CarCard key={s.id} c={s} m={market(s)} rate={rate} i={i} />)}</div>
         </section>)}
 
-      <BuyBar c={me} url={c.url!} rate={rate} />
+      <BuyBar c={me} call={<Call k={contact} url={c.url!} short />} rate={rate} />
     </main>
   );
 }

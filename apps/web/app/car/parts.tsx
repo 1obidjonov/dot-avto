@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Car, fmt, fmtUzs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
-import { Glyph } from "../dots";
+import { type Contact, telFmt } from "@/lib/contact";
+import { DotLoader, Glyph } from "../dots";
 import { FavButton, NoPhoto, Photo, toast } from "../ui";
 
 /** «← К поиску»: если пришли из ленты — назад с сохранённым местом, иначе на главную. */
@@ -105,11 +106,30 @@ async function share(title: string) {
   } catch { /* отменили */ }
 }
 
-/** Главные действия: открыть объявление (там контакты), в избранное, поделиться. */
-export function Actions({ c, url, title, main }: { c: Car; url?: string; title: string; main?: React.ReactNode }) {
+/** Главная кнопка: позвонить продавцу. Номера нет или узнать не вышло — открыть исходное объявление. */
+export function Call({ k, url, short, tab }: { k: Contact | null | undefined; url: string; short?: boolean; tab?: number }) {
+  if (k === undefined) return <span className="btn wait" role="status" aria-label={t("Узнаём номер")}>{t("Позвонить")}<DotLoader /></span>;
+  if (k?.phones.length) return <a className="btn" href={`tel:${k.phones[0].n}`} tabIndex={tab}>{t("Позвонить")}<Glyph name="phone" s="sm" /></a>;
+  if (k?.tg) return <a className="btn" href={`https://t.me/${k.tg}`} target="_blank" rel="noopener" tabIndex={tab}>{t("Написать")}<Glyph name="ext" s="sm" /></a>;
+  return <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={tab}><span>{k?.state === "sold" || k?.state === "gone" ? t("Объявление") : <>{t("Связаться")}{!short && <span className="long"> {t("с продавцом")}</span>}</>}</span><Glyph name="ext" s="sm" /></a>;
+}
+/** Все номера продавца строками или честно: продано, объявление сняли. */
+export function Phones({ k }: { k: Contact | null | undefined }) {
+  if (!k || k.state === "none") return null;
+  if (k.state !== "ok") return <p className="tel-off"><b>{t("Похоже, машина продана")}</b><span className="sm dim">{k.state === "sold" ? t("Продавец отметил это в своём объявлении.") : t("Продавец удалил объявление в Telegram.")}</span></p>;
+  return (
+    <div className="tels">
+      {k.phones.map((p) => <a key={p.n} href={`tel:${p.n}`}><span className="tnum">{telFmt(p.n)}</span>{p.note && <span className="sm dim">{p.note}</span>}</a>)}
+      {k.tg && <a href={`https://t.me/${k.tg}`} target="_blank" rel="noopener"><span>@{k.tg}</span><span className="sm dim">Telegram</span></a>}
+    </div>
+  );
+}
+
+/** Главные действия: позвонить или оставить заявку, в избранное, поделиться. */
+export function Actions({ c, title, main }: { c: Car; title: string; main: React.ReactNode }) {
   return (
     <div className="actions">
-      {main ?? <a className="btn" href={url} target="_blank" rel="noopener"><span>{t("Связаться")}<span className="long"> {t("с продавцом")}</span></span><Glyph name="ext" s="sm" /></a>}
+      {main}
       <FavButton c={c} className="ibtn" />
       <button className="ibtn" onClick={() => share(title)} aria-label={t("Поделиться")} title={t("Поделиться")}><Glyph name="share" s="sm" /></button>
     </div>
@@ -117,7 +137,7 @@ export function Actions({ c, url, title, main }: { c: Car; url?: string; title: 
 }
 
 /** Нижняя панель телефона: появляется, когда карточка цены ушла с экрана. */
-export function BuyBar({ c, url, rate, onAsk, note }: { c: Car; url?: string; rate: number; onAsk?: () => void; note?: string }) {
+export function BuyBar({ c, call, rate, onAsk, note }: { c: Car; call?: React.ReactNode; rate: number; onAsk?: () => void; note?: string }) {
   const [show, setShow] = useState(false);
   const { settings } = useStore();
   useEffect(() => {
@@ -133,7 +153,7 @@ export function BuyBar({ c, url, rate, onAsk, note }: { c: Car; url?: string; ra
       <div className="pp"><b className="tnum">{c.p ? main.split(" ")[0] : main}</b><span className="lbl">{c.p ? [main.split(" ").slice(1).join(" "), note].filter(Boolean).join(" ") : ""}</span></div>
       <FavButton c={c} className="ibtn" />
       {onAsk ? <button className="btn" onClick={onAsk} tabIndex={show ? 0 : -1}>{t("Оставить заявку")}</button>
-        : <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>{t("Связаться")}<Glyph name="ext" s="sm" /></a>}
+        : show && call}
     </div>
   );
 }

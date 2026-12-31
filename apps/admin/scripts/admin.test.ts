@@ -7,6 +7,7 @@ import { evRange } from "../../web/lib/import/ev-range.ts";
 import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/types.ts";
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
+import { parse, postOk } from "../lib/contact.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
 
 const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
@@ -98,4 +99,17 @@ test("для машины работает самое точное правил�
   const m = parseMarkup('{"default":15,"rules":[{"brand":"BYD","pct":5},{"fuel":"ev","pct":10}]}');
   assert.equal(ruleFor(1, { brand: "BYD", fuel: "ev" }, m)?.pct, 5);
   assert.equal(ruleFor(1, { brand: "NIO", fuel: "petrol" }, m), undefined);
+});
+test("контакты продавца из поста Telegram", () => {
+  const post = (t: string) => `<div class="tgme_widget_message_text js-message_text" dir="auto">${t}</div>`;
+  assert.deepEqual(parse(post("#Gentra сотилади<br/>9,000$<br/>☎️ Тел: +998 90 000-00-01 Азиз<br/>🔔 Каналга обуна: @kanal_admin"), "kanal"),
+    { state: "ok", phones: [{ n: "+998900000001", note: "Азиз" }], tg: undefined });
+  assert.deepEqual(parse(post("(90)000-00-01 (91)000-00-02"), "kanal")?.phones.map((x) => x.n), ["+998900000001", "+998910000002"]);
+  assert.equal(parse(post("нархи 30,700$<br/>📧 @some_seller"), "kanal")?.tg, "some_seller");
+  assert.equal(parse(post("@one_user<br/>@two_user"), "kanal")?.state, "none"); // подпись канала
+  assert.equal(parse(post("Тел: +998900000001<br/>СОТИЛДИ ✅"), "kanal")?.state, "sold");
+  assert.equal(parse(post("6,300$ баракасига утиб берамиз<br/>+998900000001"), "kanal")?.state, "ok");
+  assert.equal(parse('<div class="tgme_widget_message_error" dir="auto">Post not found</div>', "kanal")?.state, "gone");
+  assert.equal(parse("<html></html>", "kanal"), null);
+  assert.ok(postOk("mashina_bozor/123") && !postOk("evil.com/1") && !postOk("a/../b/1") && !postOk("kanal/1?x"));
 });

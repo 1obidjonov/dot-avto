@@ -60,7 +60,7 @@ function Page() {
             <Ask c={c} photos={feed.data.photos} days={rates.days} tg={feed.data.tg} phone={feed.data.phone} open={ask} setOpen={setAsk} />
             {m && (
               <div className="mkt">
-                <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("медиана {p} $", { p: fmt(m.median) })}</span></div>
+                <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("обычно {p} $", { p: fmt(m.median) })}</span></div>
                 <MarketBar diff={m.diff} run />
                 <span className="xs dim">{t("Сравнили с {n} {u} в Узбекистане.", { n: m.count, u: plural(m.count, "объявлением", "объявлениями", "объявлениями") })}</span>
               </div>)}

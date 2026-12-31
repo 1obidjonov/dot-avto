@@ -7,8 +7,9 @@ import { t, tv } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, LOW, TRANS, ago, fmt, fmtKm, fuelLabel, isRs, place, plural } from "@/lib/data";
+import { type Car, LOW, type Market as TMarket, TRANS, ago, fmt, fmtKm, fuelLabel, isRs, place, plural, usual } from "@/lib/data";
 import { DotHisto } from "../dots";
+import { verdict } from "../ui";
 
 type F = "y" | "tr" | "f" | "rg";
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -28,7 +29,7 @@ type Sort = "p" | "km" | "y";
 export function peersOf(c: Car, items: Car[], span: Span = 1) {
   const raw = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && !isRs(y) && (span === 99 || (y.y && c.y && Math.abs(y.y - c.y) <= span)));
   if (!raw.length) return raw;
-  const med = median(raw.map((y) => y.p!));
+  const med = median([...raw.map((y) => y.p!), ...(c.p && !isRs(c) ? [c.p] : [])]);
   return raw.filter((y) => y.p! > med / 2.5 && y.p! < med * 2.5);
 }
 
@@ -42,24 +43,27 @@ export function modelOf(mk: string, md: string, items: Car[]) {
   return raw.filter((y) => { const m = (y.y && meds.get(y.y)) || all; return y.p! > m / 2.5 && y.p! < m * 2.5; });
 }
 
+/** Вывод одной фразой — тот же, что в метке у цены. */
+function Head({ diff }: { diff: number }) {
+  const v = verdict(diff);
+  return <p className="mk-h">{t(v.big)}{v.kind !== "mid" && <> <span className={v.kind === "low" ? "acc" : ""}>{v.n}%</span></>}</p>;
+}
+
 /** На странице машины: понятный вывод одной фразой, точки цен на одной шкале и ссылка на большой рынок. */
-export function MarketSimple({ c, items }: { c: Car; items: Car[] }) {
-  const peers = useMemo(() => peersOf(c, items), [c, items]);
-  if (peers.length < 5 || !c.p) return null;
-  const ps = peers.map((y) => y.p!), med = median(ps);
+export function MarketSimple({ c, m }: { c: Car; m: NonNullable<TMarket> }) {
+  if (!c.p) return null;
+  const { median: med, diff } = m;
+  // сама машина тоже в списке; если её цена отсечена как ошибка, показываем точку отдельно
+  const own = m.prices.indexOf(c.p), ps = own < 0 ? m.prices : m.prices.filter((_, i) => i !== own);
   const lo = Math.min(c.p, ...ps), hi = Math.max(c.p, ...ps), N = 18;
   const bin = (p: number) => Math.min(N - 1, Math.floor(((p - lo) / (hi - lo || 1)) * N));
   const bins = Array(N).fill(0) as number[];
   for (const p of [...ps, c.p]) bins[bin(p)]++;
   const at = (p: number) => `${Math.min(88, Math.max(12, ((bin(p) + 0.5) / N) * 100))}%`;
-  const diff = (c.p - med) / med, gap = Math.abs(c.p - med);
-  const cheaper = Math.round((ps.filter((p) => p > c.p!).length / ps.length) * 100);
-  const near = Math.abs(diff) < 0.05;
+  const gap = Math.abs(c.p - med), near = Math.abs(diff) < 0.02;
   return (
     <div className="mk-card panel mk-simple">
-      <p className="mk-h">
-        {near ? <>{t("Цена как у большинства похожих")}</> : cheaper >= 50 ? <>{t("Дешевле, чем")} <span className={diff <= LOW ? "acc" : ""}>{cheaper}%</span> {t("похожих")}</> : <>{t("Дороже, чем {n}% похожих", { n: 100 - cheaper })}</>}
-      </p>
+      <Head diff={diff} />
       <div className="mk-scale">
         <span className="mk-me" style={{ left: at(c.p) }}>{t("эта машина")}</span>
         <DotHisto bins={bins} rows={6} mark={bin(c.p)} />
@@ -72,8 +76,8 @@ export function MarketSimple({ c, items }: { c: Car; items: Car[] }) {
       </div>
       <div className="mk-facts">
         <div><span className="sm dim">{t("Обычно такие стоят")}</span><b className="tnum">{fmt(med)} $</b></div>
-        <div><span className="sm dim">{t("Эта машина")}</span><b className={`tnum ${diff <= LOW ? "acc" : ""}`}>{near ? t("в рынке") : t(diff < 0 ? "на {p} $ дешевле" : "на {p} $ дороже", { p: fmt(gap) })}</b></div>
-        <div><span className="sm dim">{t("Похожих в продаже")}</span><b className="tnum">{peers.length}</b></div>
+        <div><span className="sm dim">{t("Эта машина")}</span><b className={`tnum ${diff <= LOW ? "acc" : ""}`}>{near ? t("столько же") : t(diff < 0 ? "на {p} $ дешевле" : "на {p} $ дороже", { p: fmt(gap) })}</b></div>
+        <div><span className="sm dim">{t("Похожих в продаже")}</span><b className="tnum">{ps.length}</b></div>
       </div>
       <Link href={`/market/?id=${c.id}`} className="btn ghost mk-go">{t("Смотреть весь рынок {md}", { md: c.md })}<span aria-hidden>→</span></Link>
     </div>
@@ -207,9 +211,9 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
 
   if (!c.p) return null;
   const enough = peers.length >= 3;
-  const med = enough ? median(peers.map((y) => y.p!)) : 0;
+  // вместе с самой машиной, как в метке у цены: без фильтров числа совпадают
+  const med = enough ? usual([...peers.map((y) => y.p!), c.p].sort((a, b) => a - b)).median : 0;
   const diff = enough ? (c.p - med) / med : 0;
-  const cheaper = enough ? Math.round((peers.filter((y) => y.p! > c.p!).length / peers.length) * 100) : 0;
 
   return (
     <div className="mk-card panel">
@@ -222,13 +226,11 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
       </div>
 
       {!enough ? <p className="sm dim" style={{ margin: 0 }}>{t("Таких машин в продаже меньше трёх — сравнивать не с чем. Снимите один из фильтров.")}</p> : <>
-        <p className="mk-h">
-          {cheaper >= 50 ? <>{t("Дешевле, чем")} <span className={diff <= LOW ? "acc" : ""}>{cheaper}%</span> {t("похожих")}</> : <>{t("Дороже, чем {n}% похожих", { n: 100 - cheaper })}</>}
-        </p>
+        <Head diff={diff} />
         <div className="mk-nums">
           <div><b className={`num-m ${diff <= LOW ? "acc" : ""}`}>{fmt(c.p)} $</b><span className="sm dim">{t("эта машина")}</span></div>
           <div><b className="num-m">{fmt(med)} $</b><span className="sm dim">{t("обычная цена")}</span></div>
-          <div><b className="num-m">{diff > 0 ? "+" : diff < 0 ? "−" : ""}{Math.abs(Math.round(diff * 100))}%</b><span className="sm dim">{t("к рынку")} · {peers.length} {plural(peers.length, "машина", "машины", "машин")}</span></div>
+          <div><b className="num-m">{fmt(peers.length)}</b><span className="sm dim">{t("Похожих в продаже")}</span></div>
         </div>
         <Scatter cars={peers} me={c} med={med} hov={hov} setHov={setHov} label={t("Цена и пробег: {n} похожих машин и эта", { n: peers.length })} />
         <Rows cars={peers} me={c} hov={hov} setHov={setHov} />

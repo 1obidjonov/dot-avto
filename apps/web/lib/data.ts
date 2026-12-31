@@ -74,25 +74,31 @@ export const isRs = (c: Pick<Car, "rs" | "x">) => !!(c.rs || c.x?.rs);
 
 export type Market = { median: number; diff: number; count: number; prices: number[] } | null;
 
-/** Рынок: медиана цен той же модели ±1 год. Нужно минимум 8 машин; «другая модель» не сравнивается. */
+/** Обычная цена: середина списка без явных ошибок — цен в 2,5 раза ниже или выше. Один расчёт на весь сайт, чтобы числа везде сходились. */
+export function usual(sorted: number[]) {
+  const mid = sorted[Math.floor(sorted.length / 2)], prices = sorted.filter((p) => p > mid / 2.5 && p < mid * 2.5);
+  return { median: prices[Math.floor(prices.length / 2)], prices };
+}
+
+/** Рынок: обычная цена той же модели ±1 год (вместе с самой машиной). Нужно минимум 8 машин; «другая модель» не сравнивается. */
 export function marketIndex(items: Car[]) {
   const by = new Map<string, number[]>();
   for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL && !isRs(c)) {
     const k = `${c.mk}|${c.md}|${c.y}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c.p);
   }
-  const cache = new Map<string, number[]>();
+  const cache = new Map<string, ReturnType<typeof usual>>();
   return (c: Car): Market => {
     if (!c.p || !c.y || c.md === OTHER_MODEL || isRs(c)) return null;
     const key = `${c.mk}|${c.md}|${c.y}`;
-    let ps = cache.get(key);
-    if (!ps) {
-      ps = [-1, 0, 1].flatMap((dy) => by.get(`${c.mk}|${c.md}|${c.y! + dy}`) ?? []).sort((a, b) => a - b);
-      cache.set(key, ps);
+    let u = cache.get(key);
+    if (!u) {
+      u = usual([-1, 0, 1].flatMap((dy) => by.get(`${c.mk}|${c.md}|${c.y! + dy}`) ?? []).sort((a, b) => a - b));
+      cache.set(key, u);
     }
-    if (ps.length < 8) return null;
-    const med = ps[Math.floor(ps.length / 2)];
-    return { median: med, diff: (c.p - med) / med, count: ps.length, prices: ps };
+    const { median: med, prices } = u;
+    if (prices.length < 8) return null;
+    return { median: med, diff: (c.p - med) / med, count: prices.length, prices };
   };
 }
 

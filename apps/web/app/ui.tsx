@@ -35,13 +35,19 @@ export function NoPhoto({ big = false }: { big?: boolean }) {
   return <div className={`ph-empty ${big ? "big" : ""}`}><CarMark /><span className="lbl">{t("нет фото")}</span></div>;
 }
 
+/** Одна оценка цены на весь сайт: на карточке, у цены и в блоке рынка процент и слова одинаковые. */
+export function verdict(diff: number): { kind: "low" | "mid" | ""; text: string; big: string; n: number } {
+  const n = Math.abs(Math.round(diff * 100));
+  if (diff <= LOW) return { kind: "low", text: "ниже рынка на {n}%", big: "Ниже рынка на", n };
+  if (diff > 0 && n >= 10) return { kind: "", text: "выше рынка на {n}%", big: "Выше рынка на", n };
+  return { kind: "mid", text: "в рынке", big: "Цена в рынке", n };
+}
+
 /** Цена относительно рынка: красная точка — только у «ниже рынка». */
 export function MarketMark({ m }: { m: Market }) {
   if (!m) return null;
-  const pct = Math.round(m.diff * 100);
-  if (m.diff <= LOW) return <span className="mk low"><i />{t("ниже рынка на {n}%", { n: -pct })}</span>;
-  if (pct >= 10) return <span className="mk"><i />{t("выше рынка на {n}%", { n: pct })}</span>;
-  return <span className="mk mid"><i />{t("в рынке")}</span>;
+  const v = verdict(m.diff);
+  return <span className={`mk ${v.kind}`}><i />{t(v.text, { n: v.n })}</span>;
 }
 
 /** Цена в выбранной валюте; вторая валюта — мелкой строкой. */
@@ -121,7 +127,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
         <div className="name"><h3>{carName(c)}</h3>{c.y && <span className="y">{c.y}</span>}</div>
         <Price p={c.p} rate={rate} />
         {/* все строки карточки — по одной линии и всегда на месте: карточки в сетке одной высоты */}
-        <div className="status">{isRs(c) ? <span className="mk rs"><i />{t("рассрочка · первый взнос")}</span> : <MarketMark m={m} />}</div>
+        <div className="status">{isRs(c) ? <span className="mk rs"><i />{t("рассрочка · не вся цена")}</span> : <MarketMark m={m} />}</div>
         <div className="spec">{specLine(c).join(" · ") || "\u00a0"}</div>
         <div className="meta"><span>{isImp(c.id) ? t("под ключ в Ташкенте") : place(c, "Узбекистан")}</span><span>{ago(c.d)}</span></div>
       </div>

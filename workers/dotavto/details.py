@@ -117,6 +117,16 @@ _INSTALL = re.compile(
 _NUM = re.compile(r"\d{1,3}(?:[ .,]\d{3})+|\d{3,6}")
 
 
+# цена — не вся: покупатель ещё доплачивает по чужому кредиту. «7500$ қолган тўлови бор», «+ 23 ой × 2,095,000», «тайёр банки бор»
+_M = r"\d+\s?(?:oy|oylik|oyga|oyi)\b"
+_REST = re.compile(  # остался чужой долг — цена точно не вся
+    rf"\b[qk]ol?gan\w*\b.{{0,30}}?(?:{_M}|\btolov|\btolash|\bkredit|\bbank)|{_M}.{{0,12}}\b(?:tolovi?\s+bor|bank\w*|kredit\w*|kridit\w*)"
+    r"|\btolovi\s+bor\b|\b(?:bank\w*|kredit\w*|kridit\w*|rassrochka\w*)\s+(?:bor|tay+or|[qk]olgan)\b|\btay+or\s+(?:bank|kredit|kridit)\w*|\btolash sharti", re.S)
+_LOAN = re.compile(  # просто разговор о рассрочке: цена может быть и полной
+    rf"\b(?:kredit|kridit|avtokredit|nasiya|bank|rassroch|muddatli|lizing|vznos|tolov)\w*+(?!\s+(?:yoq|emas))|{_M}\s+\d"
+    r"|\bpuli\s+bor|\b(?:boshiga|bowiga|bowga|boshga|oldindan|boshlangich)\b|\bvariantga|\btani\s+\d")
+
+
 def _down(t: str) -> list[float]:
     """Сумма первого взноса — ближайшее число к «бошига / puli borga / взнос»: «3.000$ бошига», «boshiga 10,000$»."""
     out: set[float] = set()
@@ -128,6 +138,23 @@ def _down(t: str) -> list[float]:
             if 300 <= v <= 200_000:
                 out.add(v)
     return sorted(out)
+
+
+def partial(items: list[dict]) -> None:
+    """Помечает x.rs, где цена не вся: в тексте долг или рассрочка, а цена сильно ниже обычной для модели и года ±1."""
+    from collections import defaultdict
+    from statistics import median
+    by = defaultdict(list)
+    for it in items:
+        if it["p"] and it["y"] and not it["x"].get("rs") and it["x"].get("rest", 0) < 2:
+            by[it["mk"], it["md"], it["y"]].append(it["p"])
+    for it in items:
+        rest, x = it["x"].pop("rest", 0), it["x"]
+        if not rest or not it["p"] or x.get("rs"):
+            continue
+        ps = [p for d in (-1, 0, 1) for p in by.get((it["mk"], it["md"], (it["y"] or 0) + d), ())]
+        if len(ps) >= 5 and it["p"] < median(ps) * (0.8 if rest == 2 else 0.6):
+            x["rs"] = 1
 
 
 _DECOR = re.compile(r"^[\W_#]*$|^(#\w+\s*)+$")
@@ -296,6 +323,8 @@ def details(text: str, title: str = "") -> dict:
         out["kredit"] = 1
     if dp := _down(t):
         out["dp"] = dp  # суммы первого взноса; если цена объявления равна одной из них — это рассрочка
+    if _REST.search(t) or _LOAN.search(t):
+        out["rest"] = 2 if _REST.search(t) else 1  # решает cli.partial: вместе с ценой заметно ниже рынка — это рассрочка
     if m := re.search(r"\b(\d)\s*(?:-?\s*)?(?:chi\s*)?(?:xojayin\w*|xozyain\w*|hozyain\w*|egasi|egadan|qol\b|vladel\w*)", t):
         if 1 <= int(m.group(1)) <= 5:
             out["owners"] = int(m.group(1))

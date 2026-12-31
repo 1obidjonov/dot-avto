@@ -401,7 +401,7 @@ button.hcol { cursor: pointer; }
 .mk-md { top: 32px; color: var(--fg); }
 .mk-tick { position: absolute; top: -4px; width: 1px; height: 30px; background: var(--fg); }
 .mk-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.mk-facts div { display: grid; gap: 6px; min-width: 0; }
+.mk-facts div { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .mk-facts b { font: 400 clamp(20px, 2.4vw, 28px)/1.1 var(--font-pixel); }
 .mk-facts b.acc { color: var(--acc); }
 .mk-go { justify-self: start; }

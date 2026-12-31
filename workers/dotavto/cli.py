@@ -194,7 +194,7 @@ def cmd_export(conn, out: str):
         if not it["p"]:
             it["p"] = usd(r[8])
     items = list(by_v.values())
-    from dotavto.details import details, seller_text
+    from dotavto.details import details, partial, seller_text
     for it in items:
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
         it["x"] = details(it["tx"], it["t"] or "")
@@ -202,6 +202,7 @@ def cmd_export(conn, out: str):
         # рассрочка: цена объявления — это первый взнос (совпадает с суммой у «бошига / puli borga / взнос»)
         if it["p"] and any(abs(it["p"] - a) <= a * 0.03 for a in it["x"].pop("dp", [])):
             it["x"]["rs"] = 1
+    partial(items)
     # в ленту — только то, что нужно фильтрам и карточке
     lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") in ("чистая", "без окраса") else None,  # noqa: E731
                                         "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"), "rs": x.get("rs"),

@@ -74,13 +74,13 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               <span className="sm dim">{[c.y, fmtKm(c.km), place(c)].filter(Boolean).join(" · ")}</span>
             </div>
             <Price p={c.p} rate={rate} big />
-            {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это первый взнос, а не цена машины. Сроки и платежи — в описании продавца.")}</p>}
+            {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это не вся цена: остальное платят частями. Сроки и платежи — в описании продавца.")}</p>}
             {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url!} />} />
             <Phones k={contact} />
             {m && (
               <div className="mkt">
-                <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("медиана {p} $", { p: fmt(m.median) })}</span></div>
+                <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("обычно {p} $", { p: fmt(m.median) })}</span></div>
                 <MarketBar diff={m.diff} run />
               </div>)}
           </section>
@@ -126,7 +126,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
           {m && c.p && (
             <Reveal><section className="mk-sec">
               <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Сколько стоят такие машины")}</h2><span className="sm dim">{c.md}{c.y ? ` ${c.y - 1}–${c.y + 1}` : ""} {t("в продаже сейчас")}</span></div></div>
-              <MarketSimple c={c} items={items} />
+              <MarketSimple c={c} m={m} />
             </section></Reveal>)}
 
           <Reveal><section>

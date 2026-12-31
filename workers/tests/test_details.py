@@ -1,4 +1,4 @@
-from dotavto.details import details, seller_text
+from dotavto.details import details, partial, seller_text
 
 GENTRA = """🚘Moshina modeli: #Gentra
 🔢Pozitsiya: 4 L-Style AT Plus/Elegant Plus
@@ -73,3 +73,16 @@ def test_fuel_hybrid_vs_electric():
     assert _fuel("BYD Song Plus DM-i 2023") == "hybrid"
     assert _fuel("Ёқилғиси: Электро") == "electric"
     assert _fuel("benzin, elektr oynalar, konditsioner") == "petrol"
+
+
+def test_partial_price_is_not_compared_with_market():
+    """«7,500$, қолган тўлови бор» — остаток кредита платит покупатель: цена не вся, с рынком не сравниваем."""
+    car = lambda p, tx: {"mk": "Chevrolet", "md": "Onix", "y": 2026, "p": p, "x": details(tx)}  # noqa: E731
+    full = [car(12800.0 + i, "Onix 2026 йили") for i in range(8)]
+    owes = [car(7500.0, "бензин + пропан\n7,500$ ками бор, қолган тўлови бор"), car(5000.0, "5,000$ колгани 30 ой 3,887,000 сумдан тулови бор"),
+            car(3000.0, "Нархи- 3.000$\nтайор банки бор"), car(5500.0, "Narxi 85 mln bosh to'lov bilan nasiya savdo")]
+    fine = [car(12000.0, "12,000$\nқолган тўлови бор"), car(9500.0, "9,500$, 2,500$ puli borga nasiyaga kelishamiz"),
+            car(7000.0, "Narxi 7000$ bank yo'q"), car(9000.0, "тонировка 1 ой колган\n9,000$")]
+    partial(full + owes + fine)
+    assert [c["x"].get("rs") for c in owes] == [1] * 4 and not any(c["x"].get("rs") for c in full + fine)
+    assert not any("rest" in c["x"] for c in full + owes + fine)

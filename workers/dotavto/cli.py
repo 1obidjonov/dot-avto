@@ -92,6 +92,7 @@ def cmd_tg(conn, channels: list[str], pages: int):
 
 def cmd_tgapi(conn, groups: list[str], days: int):
     """Публичные группы через аккаунт: у групп нет веб-превью."""
+    from telethon.errors import FloodWaitError
     from dotavto.sources import tg_api
     usd_rate = fx.usd_rate(conn)
     c = tg_api.client()
@@ -101,39 +102,20 @@ def cmd_tgapi(conn, groups: list[str], days: int):
         try:
             # уже собранная группа — только последние сутки сверх виденного, иначе весь период
             d = days if last is None else min(days, max(1, (datetime.now(timezone.utc) - last).days + 1))
-            posts, _ = tg_api.messages(c, g, d)
+            saved = conn.execute("SELECT config->'peer' FROM sources WHERE id=%s", (sid,)).fetchone()[0]
+            ent, got = tg_api.peer(c, g, saved)
+            if got != saved:
+                conn.execute("UPDATE sources SET config = config || %s WHERE id=%s", (Jsonb({"peer": got}), sid))
+                conn.commit()
+            posts, _ = tg_api.messages(c, g, d, ent=ent)
+        except FloodWaitError as e:
+            print(f"  {g}: Telegram просит подождать {e.seconds} с — остальные группы в следующий раз")
+            break
         except Exception as e:  # noqa: BLE001 — группа закрылась/переименована
             print(f"  {g}: {type(e).__name__}: {e}")
             continue
         _ingest(conn, sid, g, [posts], usd_rate, strict=True)
         time.sleep(2)
-    c.disconnect()
-
-
-def cmd_tgcheck(conn, days: int = 90):
-    """Удалённые посты: активные объявления последних `days` дней, которых больше нет в канале, — в архив (продано)."""
-    from dotavto.sources import tg_api
-    c = tg_api.client()
-    rows = conn.execute("""SELECT s.id, s.title, array_agg(l.external_id::bigint) FROM listings l JOIN sources s ON s.id = l.source_id
-                           WHERE s.kind = 'telegram' AND l.status = 'active' AND l.published_at > now() - make_interval(days => %s)
-                           GROUP BY 1, 2""", (days,)).fetchall()
-    total = 0
-    for sid, name, ids in rows:
-        try:
-            alive = tg_api.existing(c, name, ids)
-        except Exception as e:  # noqa: BLE001
-            print(f"  {name}: {type(e).__name__}: {e}")
-            continue
-        gone = [i for i in ids if i not in alive]
-        if len(gone) > 0.8 * len(ids) and len(ids) > 10:
-            print(f"  {name}: пропало {len(gone)} из {len(ids)} — похоже на сбой, пропускаю")
-            continue
-        n = sum(db.mark_sold(conn, sid, str(i), "deleted") for i in gone)
-        total += n
-        conn.commit()
-        print(f"{name}: удалено {n} из {len(ids)}")
-        time.sleep(1)
-    print("удалённых (в архив):", total)
     c.disconnect()
 
 
@@ -402,7 +384,6 @@ def main():
     p = sub.add_parser("tgapi")
     p.add_argument("groups")
     p.add_argument("--days", type=int, default=90)
-    sub.add_parser("tgcheck")
     sub.add_parser("check")
     sub.add_parser("photos")
     sub.add_parser("embeds")
@@ -431,8 +412,6 @@ def main():
     elif a.cmd == "dedup":
         from dotavto import dedup
         print(dedup.assign(conn))
-    elif a.cmd == "tgcheck":
-        cmd_tgcheck(conn)
     elif a.cmd == "discover":
         cmd_discover(conn, a.dir)
     elif a.cmd == "reparse":

@@ -1,4 +1,4 @@
-"""Telegram через аккаунт (Telethon): поиск каналов и групп, сбор из групп, проверка удалённых постов.
+"""Telegram через аккаунт (Telethon): поиск каналов и групп, сбор из групп.
 
 Нужны TG_API_ID, TG_API_HASH, TG_SESSION (см. tools/tg_login.py). Отправителей сообщений не храним:
 в посте используется только текст, дальше он идёт через тот же extract() и маскировку, что и веб-сбор.
@@ -13,7 +13,7 @@ from telethon.sessions import StringSession
 from telethon.sync import TelegramClient
 from telethon.tl.functions.channels import GetChannelRecommendationsRequest, GetFullChannelRequest
 from telethon.tl.functions.contacts import SearchRequest
-from telethon.tl.types import Channel, MessageEntityStrike
+from telethon.tl.types import Channel, InputPeerChannel, MessageEntityStrike
 
 from dotavto.sources.telegram import Post, extract, mask_contacts
 
@@ -112,13 +112,24 @@ def good(s: dict) -> bool:
     return s["days_idle"] <= 14 and s["sale_share"] >= 0.3 and s["per_day"] >= 0.5
 
 
-def messages(c: TelegramClient, name: str, days: int = 90, limit: int = 1500, thumbs: int = 300):
+def peer(c: TelegramClient, name: str, saved: dict | None) -> tuple[InputPeerChannel, dict]:
+    """Адрес группы. Поиск по имени Telegram строго ограничивает (сотни в сутки — и бан на часы),
+    поэтому находим группу один раз и дальше берём сохранённый адрес."""
+    if saved and saved.get("id") and saved.get("hash"):
+        return InputPeerChannel(int(saved["id"]), int(saved["hash"])), saved
+    p = _call(c.get_input_entity, name)
+    if not isinstance(p, InputPeerChannel):
+        raise ValueError(f"{name}: не группа")
+    return p, {"id": p.channel_id, "hash": str(p.access_hash)}
+
+
+def messages(c: TelegramClient, name: str, days: int = 90, limit: int = 1500, thumbs: int = 300, ent=None):
     """Сообщения за `days` дней, от новых к старым. -> (posts, полностью_ли_покрыт_период).
     Для объявлений с фото считаем хэш миниатюры (до `thumbs` штук за проход) — для склейки дублей."""
     from dotavto.photos import dhash
     since = datetime.now(timezone.utc) - timedelta(days=days)
     complete, msgs = True, []
-    for i, m in enumerate(c.iter_messages(name, limit=limit)):
+    for i, m in enumerate(c.iter_messages(ent or name, limit=limit)):
         if m.date < since:
             break
         if i == limit - 1:
@@ -156,16 +167,6 @@ def _media(msgs: list, k: int) -> list:
         out = [x for x in near if x is not m and x.photo and x.sender_id == m.sender_id
                and abs((x.date - m.date).total_seconds()) <= 180 and len(x.message or "") < 40]
     return sorted(out, key=lambda x: x.id)
-
-
-def existing(c: TelegramClient, name: str, ids: list[int]) -> set[int]:
-    """Какие из постов ещё существуют (удалённые не возвращаются)."""
-    alive = set()
-    for i in range(0, len(ids), 100):
-        for m in _call(c.get_messages, name, ids=ids[i:i + 100]) or []:
-            if m is not None:
-                alive.add(m.id)
-    return alive
 
 
 def norm_name(s: str) -> str:

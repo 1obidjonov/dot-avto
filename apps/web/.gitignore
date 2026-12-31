@@ -3,3 +3,4 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 public/data/car/
+public/data/import/

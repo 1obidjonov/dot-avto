@@ -8,32 +8,11 @@ import { dropTokens, norm, parseQuery, restScore } from "@/lib/search";
 import { store, useStore } from "@/lib/store";
 import { DotLoader, Glyph } from "../dots";
 import { FilterPanel } from "../filters";
-import { CarCard, CardSkeleton, toast } from "../ui";
+import { CarCard, CardSkeleton, Sheet, toast } from "../ui";
 import { ModelEntry } from "../car/market";
 import { COLS, colFilter, colOf } from "@/lib/collections";
 
 const PAGE = 24;
-
-function Sheet({ title, onClose, children, foot }: { title: string; onClose: () => void; children: React.ReactNode; foot: React.ReactNode }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", k);
-    const o = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; };
-  }, [onClose]);
-  return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="grab" />
-        <div className="sh"><span className="h2">{title}</span><button className="ibtn" onClick={onClose} aria-label={t("Закрыть")}><Glyph name="x" s="sm" /></button></div>
-        <div className="sc">{children}</div>
-        <div className="sf">{foot}</div>
-      </div>
-    </>
-  );
-}
 
 export default function Catalog() {
   const feed = useFeed();

@@ -126,6 +126,27 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
   );
 }
 
+export function Sheet({ title, onClose, children, foot }: { title: string; onClose: () => void; children: React.ReactNode; foot: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", k);
+    const o = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; };
+  }, [onClose]);
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="grab" />
+        <div className="sh"><span className="h2">{title}</span><button className="ibtn" onClick={onClose} aria-label={t("Закрыть")}><Glyph name="x" s="sm" /></button></div>
+        <div className="sc">{children}</div>
+        <div className="sf">{foot}</div>
+      </div>
+    </>
+  );
+}
+
 export function CardSkeleton({ n = 6 }: { n?: number }) {
   return <>{Array.from({ length: n }, (_, i) => (
     <div key={i} className="skel glow turn" style={{ ["--k" as string]: i % 4 }} aria-hidden><div className="sph" /><div className="sb"><i style={{ width: "70%" }} /><i style={{ width: "40%", height: 22 }} /><i style={{ width: "85%" }} /></div></div>

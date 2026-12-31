@@ -1,0 +1,34 @@
+# Раздел «Из Китая»: каталог Uxin с ценой под ключ. Коммит в main запускает деплой на Vercel.
+# Включается двумя закрытыми настройками репозитория (Settings → Secrets → Actions):
+#   IMPORT_MARKUP — наценка: 15 или правила (apps/web/lib/import/markup.ts); IMPORT_KEY — любая длинная случайная строка, потом не менять.
+name: refresh-import
+on:
+  schedule: [{ cron: "41 */6 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: dotavto-import
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMPORT_MARKUP: ${{ secrets.IMPORT_MARKUP }}
+      IMPORT_KEY: ${{ secrets.IMPORT_KEY }}
+    steps:
+      - id: on
+        run: if [ -n "$IMPORT_MARKUP" ] && [ -n "$IMPORT_KEY" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "Наценка или ключ не заданы — раздел выключен"; fi
+      - if: steps.on.outputs.go
+        uses: actions/checkout@v4
+      - if: steps.on.outputs.go
+        uses: actions/setup-node@v4
+        with: { node-version: "22.18" }
+      - if: steps.on.outputs.go
+        working-directory: apps/web
+        run: node --test scripts/import.test.mjs && node scripts/import.mjs
+      - if: steps.on.outputs.go
+        run: |
+          git config user.name "dot.avto bot"
+          git config user.email "noreply@anthropic.com"
+          git add apps/web/import.json apps/web/import-photos.json
+          git diff --cached --quiet || { git commit -qm "data: машины из Китая" && for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push && break; sleep 5; done; }

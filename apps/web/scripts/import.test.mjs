@@ -1,0 +1,47 @@
+// node --test scripts/import.test.mjs
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { carPrice, parseMarkup } from "../lib/import/markup.ts";
+import { canonicalModel, cleanTrim } from "../lib/import/names.ts";
+import { evRange } from "../lib/import/ev-range.ts";
+import { canImport, turnkey } from "../lib/import/types.ts";
+
+const R = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
+const now = new Date("2026-10-26");
+
+test("контрольный расчёт из dust.uz: Chevrolet Cruze 2022, 1.0", () => {
+  const k = turnkey({ f: "petrol", y: 2022, cc: 1000, p: 3500 }, R, now);
+  assert.deepEqual([k.duty, k.vat, k.util, k.clearanceFee, k.total], [5240, 1301, 3345, 93, 15579]);
+});
+test("электромобиль без пошлины, итог равен сумме строк", () => {
+  const k = turnkey({ f: "ev", y: 2025, reg: "2025-03-01", p: 15000 }, R, now);
+  assert.equal(k.duty, 0);
+  assert.equal(k.utilBrv, 120);
+  assert.equal(k.total, k.car + k.delivery + k.duty + k.vat + k.util + k.clearanceFee);
+});
+test("старше 7 лет — только электромобили", () => {
+  assert.equal(canImport({ f: "petrol", y: 2018 }, R, now), false);
+  assert.equal(canImport({ f: "phev", y: 2018 }, R, now), false);
+  assert.equal(canImport({ f: "ev", y: 2016 }, R, now), true);
+});
+test("возраст — по дате регистрации, а более ранний модельный год его увеличивает", () => {
+  const ev = { f: "ev", y: 2023, p: 15000, reg: "2023-12-20" };
+  assert.equal(turnkey(ev, R, now).utilBrv, 120);
+  assert.equal(turnkey({ ...ev, my: 2022 }, R, now).utilBrv, 210);
+  assert.equal(canImport({ f: "petrol", y: 2020, reg: "2020-06-01" }, R, now), true);
+  assert.equal(canImport({ f: "petrol", y: 2020, reg: "2020-06-01", my: 2019 }, R, now), false);
+});
+test("наценка: процент, правила, ошибки", () => {
+  assert.equal(carPrice(10_000, { brand: "BYD", fuel: "ev" }, parseMarkup("15")), 11_500);
+  const m = parseMarkup('{"default":15,"rules":[{"fuel":"ev","pct":10},{"brand":"BYD","pct":5}]}');
+  assert.equal(carPrice(10_000, { brand: "BYD", fuel: "ev" }, m), 10_500);
+  assert.equal(carPrice(10_000, { brand: "NIO", fuel: "ev" }, m), 11_000);
+  assert.equal(carPrice(10_000, { brand: "NIO", fuel: "petrol" }, m), 11_500);
+  assert.throws(() => parseMarkup(""));
+  assert.throws(() => parseMarkup("-3"));
+});
+test("названия и запас хода", () => {
+  assert.equal(canonicalModel("Song PLUS"), "Song Plus");
+  assert.equal(cleanTrim("Model 310 Comfort", "BYD", "Dolphin"), "310 Comfort");
+  assert.equal(evRange({ brand: "BYD", model: "Seal", trim: "700 Premium", powertrain: "ev" })?.km, 700);
+});

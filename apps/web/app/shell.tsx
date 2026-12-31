@@ -16,6 +16,13 @@ const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches
   { href: "/me/", label: "Профиль", g: "user" },
 ];
 
+/** Раздел «Из Китая» живёт на своём субдомене: у него своё короткое меню. */
+const IMPORT_TABS: typeof TABS = [
+  { href: "/import/", label: "Из Китая", g: "car" },
+  { href: "/import/calc/", label: "Калькулятор", g: "percent" },
+  { href: "/cars/", label: "В Узбекистане", g: "search" },
+];
+
 /** Рус / Öz: выбор хранится на устройстве, интерфейс перерисовывается целиком. */
 function LangSwitch() {
   const l = useLang();
@@ -49,7 +56,8 @@ function Frame({ children }: { children: React.ReactNode }) {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   });
-  const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
+  const imp = path.startsWith("/import"), tabs = imp ? IMPORT_TABS : TABS;
+  const isOn = (href: string) => (href === "/import/" ? imp && !path.startsWith("/import/calc") : href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
   const count = (k?: "fav" | "searches") => (k === "fav" ? s.fav.length : k === "searches" ? s.searches.length : 0);
   const onCar = path.startsWith("/car/");
 
@@ -59,7 +67,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         <div className="wrap">
           <Link href="/" aria-label={t("dot.avto — на главную")}><Brand /></Link>
           <nav className="nav" aria-label={t("Разделы")}>
-            {TABS.slice(1, 4).map((x) => (
+            {(imp ? tabs : TABS.slice(1, 4)).map((x) => (
               <Link key={x.href} href={x.href} className={isOn(x.href) ? "on" : ""} aria-current={isOn(x.href) ? "page" : undefined}>
                 {t(x.label)}{count(x.key) > 0 && <span className="cnt">{count(x.key)}</span>}
               </Link>))}
@@ -76,7 +84,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       {path !== "/" && <Footer />}{/* главная бесконечная: подвала у неё нет */}
       <div className="pad-tabs" />
       <nav className={`tabs ${hide && !onCar ? "hide" : ""}`} aria-label={t("Меню")} style={onCar ? { display: "none" } : undefined}>
-        {TABS.map((x) => (
+        {tabs.map((x) => (
           <Link key={x.href} href={x.href} className={isOn(x.href) ? "on" : ""} aria-current={isOn(x.href) ? "page" : undefined}>
             <Glyph name={x.g} s="md" />{t(x.label)}
             {x.key === "fav" && count(x.key) > 0 && <span className="badge">{count(x.key)}</span>}

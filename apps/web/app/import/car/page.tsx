@@ -25,7 +25,7 @@ function Page() {
   useEffect(() => { if (c) document.title = `${iName(c)} ${c.y} — ${fmt(c.k.total)} $ · dot.avto`; }, [c]);
 
   if (feed === null) return <Soon />;
-  if (feed === undefined || (c && !ph)) return <CarSkeleton />;
+  if (feed === undefined || (c && !ph)) return <CarSkeleton ratio="3 / 2" />;
   if (!c || !me) return <Gone />;
 
   const { rates } = feed.data, m = me.m ?? null;
@@ -50,7 +50,7 @@ function Page() {
       <Viewed c={me} />
       <div className="crumbs"><Back href="/import/" /><span className="sm dim">{t("Номер {n}", { n: c.id })}</span></div>
       <div className="cp">
-        <div className="c-gal"><Gallery photos={ph!} alt={`${name} ${c.y}`} /></div>
+        <div className="c-gal"><Gallery photos={ph!} alt={`${name} ${c.y}`} ratio="3 / 2" /></div>
         <div className="c-side">
           <section className={`panel pc ${m && m.diff <= HOT ? "glow once lit" : ""}`} id="price-card">
             <div className="hd"><h1 className="c-name">{name}</h1><span className="sm dim">{[c.y, fmtKm(c.km), trimOf(c)].filter(Boolean).join(" · ")}</span></div>
@@ -83,4 +83,4 @@ function Page() {
     </main>);
 }
 
-export default function P() { return <Suspense fallback={<CarSkeleton />}><Page /></Suspense>; }
+export default function P() { return <Suspense fallback={<CarSkeleton ratio="3 / 2" />}><Page /></Suspense>; }

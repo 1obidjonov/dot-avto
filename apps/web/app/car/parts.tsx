@@ -25,7 +25,8 @@ export function Viewed({ c }: { c: Car }) {
   return null;
 }
 
-export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
+/** ratio — пропорции кадра: у Telegram 4:3, у фото из Китая всегда 3:2. */
+export function Gallery({ photos, alt, ratio }: { photos: string[]; alt: string; ratio?: string }) {
   const [i, setI] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -42,7 +43,7 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
   if (!photos.length) return <div className="gal-empty"><NoPhoto big /></div>;
   return (
     <div>
-      <div className="gal">
+      <div className="gal" style={ratio ? { ["--ar" as string]: ratio } : undefined}>
         <div className="track" ref={track} onScroll={onScroll}>
           {photos.map((src, k) => (
             <button key={k} type="button" className="slide" onClick={() => setOpen(k)} aria-label={t("Открыть фото {a} из {b}", { a: k + 1, b: photos.length })}>
@@ -52,7 +53,7 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
         {photos.length > 1 && <>
           <button className="ibtn nav-b l" onClick={() => go(i - 1)} disabled={i === 0} aria-label={t("Предыдущее фото")} style={{ opacity: i === 0 ? 0 : 1 }}><Glyph name="left" s="sm" /></button>
           <button className="ibtn nav-b r" onClick={() => go(i + 1)} disabled={i === photos.length - 1} aria-label={t("Следующее фото")} style={{ opacity: i === photos.length - 1 ? 0 : 1 }}><Glyph name="right" s="sm" /></button>
-          <div className="dots" aria-hidden>{photos.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
+          {photos.length <= 8 && <div className="dots" aria-hidden>{photos.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>}
           <span className="count tnum">{i + 1} / {photos.length}</span>
         </>}
       </div>
@@ -86,11 +87,11 @@ function Lightbox({ photos, start, alt, onClose }: { photos: string[]; start: nu
       <div className="stage" onTouchStart={(e) => { x0.current = e.touches[0].clientX; }}
         onTouchEnd={(e) => { if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); x0.current = null; }}>
         <Photo key={i} src={photos[i]} alt={`${alt}, ${t("фото")} ${i + 1}`} eager fit="contain" />
-        {photos.length > 1 && <>
-          <button className="ibtn lnav l" onClick={() => step(-1)} aria-label={t("Предыдущее")}><Glyph name="left" s="sm" /></button>
-          <button className="ibtn lnav r" onClick={() => step(1)} aria-label={t("Следующее")}><Glyph name="right" s="sm" /></button>
-        </>}
       </div>
+      {photos.length > 1 && <>
+        <button className="ibtn lnav l" onClick={() => step(-1)} aria-label={t("Предыдущее")}><Glyph name="left" s="sm" /></button>
+        <button className="ibtn lnav r" onClick={() => step(1)} aria-label={t("Следующее")}><Glyph name="right" s="sm" /></button>
+      </>}
       <div className="lf" aria-hidden>{photos.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
     </div>, document.body);
 }

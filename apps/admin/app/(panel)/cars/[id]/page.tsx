@@ -24,7 +24,7 @@ export default async function One({ params }: { params: Promise<{ id: string }> 
     <header className="a-hero"><h1 className="display">{name}</h1><div className="a-row">{live && <a className="btn sm soft" href={siteUrl(`/import/car/?id=${id}`, s.open)} target="_blank" rel="noopener">Как на сайте</a>}{!c.gone_at && <a className="btn sm ghost" href={`https://export.xin.com/detail/${encodeURIComponent(c.src_id)}`} target="_blank" rel="noreferrer">У поставщика</a>}</div></header>
     {(c.gone_at || c.ban || !c.photos.length) && <p className="a-warn">{c.gone_at ? `У поставщика её больше нет с ${when(c.gone_at)}. На сайте не показываем.` : c.ban ? `${BAN[c.ban]}. На сайте не показываем.` : "Фото ещё не загрузились, поэтому на сайте её нет. Появится после обновления машин."}</p>}
     <div className="a-split"><div className="a-col">
-      {c.photos.length > 0 && <div className="cd-g"><Gallery photos={c.photos.map((p) => PHOTO + p)} alt={name} /></div>}
+      {c.photos.length > 0 && <div className="cd-g"><Gallery photos={c.photos.map((p) => PHOTO + p)} alt={name} ratio="3 / 2" /></div>}
       <dl className="a-kv two">{info.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {leads.length > 0 && <section><h2 className="h2">Заявки на неё</h2><div className="a-queue">{leads.map((l) => <Link key={l.id} href={`/leads/${l.id}/`}><span className="w"><b>{l.name}</b><small>{LEAD1[l.status]}</small></span><span className="s">{since(l.created_at)}</span></Link>)}</div></section>}</div>
       <aside className="a-aside"><Desk owner={me.role === "owner"} rates={rates} mkt={c.diff != null && c.mkt_med ? [c.mkt_med, c.mkt_n ?? 0] : null}

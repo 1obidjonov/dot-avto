@@ -1,33 +1,37 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Glyph } from "@/app/dots";
+import { iName } from "@/lib/import/names.ts";
 import { need } from "../../../../lib/auth";
+import { PHOTO, cars } from "../../../../lib/catalog";
 import { sql } from "../../../../lib/db";
-import { ACT, CONTACT, LEAD, usd, when } from "../../../../lib/labels";
-import { deleteLead, saveLead } from "../../../actions";
-import { Form } from "../../../ui";
+import { FUEL, LEAD1, n, nick, usd, when } from "../../../../lib/labels";
+import { siteUrl } from "../../../../lib/pub";
+import { load } from "../../../../lib/settings";
+import { Desk } from "./desk";
 
 export default async function Lead({ params }: { params: Promise<{ id: string }> }) {
   const me = await need(), id = Number((await params).id);
-  if (!Number.isInteger(id) || id > 2e9) notFound();
-  const [[l], team, hist] = await Promise.all([sql`select * from leads where id = ${id}`, sql`select id, email from admin_users where not blocked order by id`,
-    sql`select a.*, u.email from admin_log a left join admin_users u on u.id = a.user_id where target = ${`lead:${id}`} order by at desc limit 50`]);
+  if (!Number.isInteger(id) || id < 1 || id > 2e9) notFound();
+  const [[l], team, hist, { s }] = await Promise.all([sql`select * from leads where id = ${id}`, sql`select id, email from admin_users where not blocked order by id`,
+    sql`select a.id, a.action, a.detail, a.at, u.email from admin_log a left join admin_users u on u.id = a.user_id where target = ${`lead:${id}`} order by at desc limit 50`, load()]);
   if (!l) notFound();
-  const tel = l.phone.replace(/[^+\d]/g, "");
+  const c = l.car_id ? (await cars({ id: l.car_id }))[0] : undefined, link = c && siteUrl(`/import/car/?id=${c.id}`, s.open), diff = c && l.price_usd ? c.k.total - l.price_usd : 0;
+  const mail = (x: unknown) => nick(team.find((u) => u.id === x)?.email) || "никто";
+  const text = (h: { action: string; detail: Record<string, unknown> }) => { const d = h.detail as { status?: [string, string]; who?: [number, number]; note?: string }; return h.action === "lead_new" ? "Клиент оставил заявку" : [d.status && `${LEAD1[d.status[0]]} → ${LEAD1[d.status[1]]}`, d.who && `Ответственный: ${mail(d.who[1])}`, d.note && "Изменена заметка"].filter(Boolean).join(", ") || "Изменена"; };
+  // в сообщение клиенту — только открытая ссылка: ключ закрытого просмотра наружу не отдаём
+  const hello = l.lang === "uz" ? `Assalomu alaykum, ${l.name}! dot.avto. ${l.car_title ?? "Maşina"} böyiça ariza qoldirgan edingiz.` : `Здравствуйте, ${l.name}! Это dot.avto. Вы оставляли заявку${l.car_title ? ` на ${l.car_title}` : ""}.`;
   return <>
-    <div className="a-head"><div><Link href="/leads/" className="sm dim">Заявки</Link><h1>{l.name}</h1></div></div>
-    <div className="a-two"><div className="a-main">
-      <section className="panel"><div className="a-kv">
-        <div><span className="k">Телефон</span><span className="v"><a className="link" href={`tel:${tel}`}>{l.phone}</a></span></div>
-        <div><span className="k">Как связаться</span><span className="v">{l.contact === "whatsapp" ? <a className="link" href={`https://wa.me/${tel.replace("+", "")}`} target="_blank" rel="noreferrer">WhatsApp</a> : l.contact === "telegram" ? <a className="link" href={`https://t.me/${tel}`} target="_blank" rel="noreferrer">Telegram</a> : CONTACT[l.contact]}</span></div>
-        <div><span className="k">Язык</span><span className="v">{l.lang === "uz" ? "узбекский" : "русский"}</span></div>
-        <div><span className="k">Машина</span><span className="v">{l.car_id ? <Link className="link" href={`/cars/${l.car_id}/`}>{l.car_title}</Link> : l.car_title ?? "—"}</span></div>
-        {l.price_usd && <div><span className="k">Цена на момент заявки</span><span className="v">{usd(l.price_usd)}</span></div>}
-        {l.message && <div><span className="k">Вопрос</span><span className="v">{l.message}</span></div>}
-        <div><span className="k">Пришла</span><span className="v">{when(l.created_at)}</span></div></div></section>
-      <section className="panel"><h2 className="h2" style={{ marginBottom: 8 }}>История</h2><div className="a-kv">{hist.map((h) => <div key={h.id}><span>{ACT[h.action] ?? h.action}{h.detail.status ? `: ${LEAD[h.detail.status[0]]} → ${LEAD[h.detail.status[1]]}` : ""}</span><span className="v dim sm">{h.email?.split("@")[0]} {when(h.at)}</span></div>)}</div></section></div>
-      <div className="a-main"><section className="panel"><Form action={saveLead.bind(null, id)}>
-        <label className="f"><span>Статус</span><select className="inp" name="status" key={l.status} defaultValue={l.status}>{Object.entries(LEAD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="f"><span>Ответственный</span><select className="inp" name="who" key={l.assigned_to} defaultValue={l.assigned_to ?? ""}><option value="">никто</option>{team.map((u) => <option key={u.id} value={u.id}>{u.email}</option>)}</select></label>
-        <label className="f"><span>Заметка</span><textarea className="inp" name="note" rows={4} defaultValue={l.note ?? ""} /></label></Form></section>
-        {me.role === "owner" && <Form action={deleteLead.bind(null, id)} label="Удалить заявку" cls="danger" ask="Удалить заявку вместе с именем и телефоном? Вернуть нельзя." />}</div></div></>;
+    <Link href="/leads/" className="a-back"><Glyph name="left" s="xs" />Заявки</Link>
+    <div className="a-split"><div className="a-col">
+      <Desk l={{ id, name: l.name, phone: l.phone, contact: l.contact, status: l.status, who: l.assigned_to, note: l.note ?? "", hello: s.open && c ? `${hello} ${siteUrl(`/import/car/?id=${c.id}`, true)}` : hello }} team={team.map((u) => ({ id: u.id, email: u.email }))} owner={me.role === "owner"}>
+        {l.message && <blockquote>{l.message}</blockquote>}</Desk>
+      <section><h2 className="h2">Что было</h2><ol className="a-line">{(hist.some((h) => h.action === "lead_new") ? hist : [...hist, { id: 0, action: "lead_new", detail: {}, at: l.created_at, email: null }]).map((h) => <li key={h.id}><span>{text(h as never)}</span><small>{[nick(h.email), when(h.at)].filter(Boolean).join(", ")}</small></li>)}</ol></section></div>
+      <aside className="a-aside">{c ? <section className="a-car"><Link href={`/cars/${c.id}/`} className="ph">{c.photos[0] && <img src={PHOTO + c.photos[0]} alt="" className="ok" referrerPolicy="no-referrer" />}</Link>
+        <div><h2 className="h2">{iName(c)} {c.y}</h2><p className="sm dim">{n(c.km)} км, {FUEL[c.f]}, номер {c.id}</p></div>
+        {(c.gone_at || c.hidden || c.ban) && <p className="a-warn">{c.gone_at ? "У поставщика её больше нет." : c.ban ? "Ввозить нельзя, с сайта скрыта." : "Скрыта с сайта."}</p>}
+        <dl className="a-kv"><div><dt>Под ключ сейчас</dt><dd>{usd(c.k.total)}</dd></div>{l.price_usd && diff !== 0 && <div><dt>Клиент видел</dt><dd>{usd(l.price_usd)}</dd></div>}<div><dt>Закупка</dt><dd>{usd(c.cost)}</dd></div><div><dt>Заработок</dt><dd className={c.p < c.cost ? "acc" : ""}>{usd(c.p - c.cost)}</dd></div></dl>
+        <div className="a-row"><Link className="btn sm soft" href={`/cars/${c.id}/`}>Открыть машину</Link><a className="btn sm ghost" href={link} target="_blank" rel="noopener">Как на сайте</a></div></section>
+        : <section className="a-car"><h2 className="h2">{l.car_title ?? "Без машины"}</h2>{l.price_usd && <p className="dim">Клиент видел цену {usd(l.price_usd)}</p>}</section>}
+      </aside></div></>;
 }

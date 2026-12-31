@@ -16,3 +16,5 @@ export function allow(key: string, max: number, ms: number) {
   hits.set(key, [...a, now]);
   return true;
 }
+/** Адрес на сайте. Пока раздел закрыт, добавляем ключ закрытого просмотра: сотрудник видит то же, что увидит клиент. */
+export const siteUrl = (path: string, open: boolean) => { const k = process.env.PREVIEW_KEY ?? "", u = new URL(path, SITES()[0] ?? "https://dotavto.vercel.app"); if (!open && k.length >= 16) u.searchParams.set("view", k); return u.href; };

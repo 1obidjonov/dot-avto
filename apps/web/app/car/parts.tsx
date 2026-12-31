@@ -2,6 +2,7 @@
 import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Car, fmt, fmtUzs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
@@ -78,7 +79,7 @@ function Lightbox({ photos, start, alt, onClose }: { photos: string[]; start: nu
     document.body.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; };
   }, [i, onClose, step]);
-  return (
+  return createPortal(
     <div className="lightbox" role="dialog" aria-modal="true" aria-label={t("Фото")}>
       <div className="lh"><span className="mono tnum">{i + 1} / {photos.length}</span>
         <button className="ibtn" onClick={() => onClose(i)} aria-label={t("Закрыть")}><Glyph name="x" s="sm" /></button></div>
@@ -91,8 +92,7 @@ function Lightbox({ photos, start, alt, onClose }: { photos: string[]; start: nu
         </>}
       </div>
       <div className="lf" aria-hidden>{photos.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
-    </div>
-  );
+    </div>, document.body);
 }
 
 async function share(title: string) {
@@ -116,7 +116,7 @@ export function Actions({ c, url, title, main }: { c: Car; url?: string; title: 
 }
 
 /** Нижняя панель телефона: появляется, когда карточка цены ушла с экрана. */
-export function BuyBar({ c, url, rate, onAsk }: { c: Car; url?: string; rate: number; onAsk?: () => void }) {
+export function BuyBar({ c, url, rate, onAsk, note }: { c: Car; url?: string; rate: number; onAsk?: () => void; note?: string }) {
   const [show, setShow] = useState(false);
   const { settings } = useStore();
   useEffect(() => {
@@ -129,7 +129,7 @@ export function BuyBar({ c, url, rate, onAsk }: { c: Car; url?: string; rate: nu
   const main = c.p ? (settings.cur === "uzs" && rate ? fmtUzs(c.p, rate) : `${fmt(c.p)} $`) : t("Цена не указана");
   return (
     <div className={`buybar ${show ? "show" : ""}`} aria-hidden={!show}>
-      <div className="pp"><b className="tnum">{c.p ? main.split(" ")[0] : main}</b><span className="lbl">{c.p ? main.split(" ").slice(1).join(" ") : ""}</span></div>
+      <div className="pp"><b className="tnum">{c.p ? main.split(" ")[0] : main}</b><span className="lbl">{c.p ? [main.split(" ").slice(1).join(" "), note].filter(Boolean).join(" ") : ""}</span></div>
       <FavButton c={c} className="ibtn" />
       {onAsk ? <button className="btn" onClick={onAsk} tabIndex={show ? 0 : -1}>{t("Оставить заявку")}</button>
         : <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>{t("Связаться")}<Glyph name="ext" s="sm" /></a>}

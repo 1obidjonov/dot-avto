@@ -1,13 +1,25 @@
 export const FUEL: Record<string, string> = { ev: "электро", phev: "гибрид с розеткой", erev: "электро с генератором", hybrid: "гибрид", petrol: "бензин", diesel: "дизель" };
-export const LEAD: Record<string, string> = { new: "Новая", work: "В работе", won: "Купил", lost: "Отказ" };
-export const CONTACT: Record<string, string> = { call: "звонок", telegram: "Telegram", whatsapp: "WhatsApp" };
+export const LEAD: Record<string, string> = { new: "Новые", work: "В работе", won: "Продано", lost: "Отказ" };
+export const LEAD1: Record<string, string> = { new: "Новая", work: "В работе", won: "Продано", lost: "Отказ" };
+export const CONTACT: Record<string, string> = { call: "Звонок", telegram: "Telegram", whatsapp: "WhatsApp" };
 export const ROLE: Record<string, string> = { owner: "Владелец", manager: "Менеджер" };
+export const BAN: Record<string, string> = { age: "Слишком старая для ввоза", euro: "Ниже Евро-4", cargo: "Не легковая: другая пошлина" };
 export const ACT: Record<string, string> = {
-  login: "Вошёл", login_denied: "Отказ во входе: почты нет в списке", "2fa_on": "Подключил приложение с кодами", code_fail: "Неверный код",
-  markup: "Изменил наценку", settings: "Изменил настройки", open: "Открыл раздел «Из Китая»", close: "Закрыл раздел «Из Китая»",
-  car: "Изменил машину", lead_new: "Новая заявка с сайта", lead: "Изменил заявку", lead_del: "Удалил заявку", sync: "Запустил обновление машин",
-  member_add: "Добавил сотрудника", member_block: "Заблокировал сотрудника", member_unblock: "Разблокировал сотрудника", member_reset: "Сбросил коды сотрудника",
+  login: "Вход", login_denied: "Чужой пытался войти", "2fa_on": "Подключено приложение с кодами", code_fail: "Неверный код",
+  markup: "Наценка", settings: "Настройки", open: "Раздел «Из Китая» открыт", close: "Раздел «Из Китая» закрыт",
+  car: "Машина", lead_new: "Новая заявка с сайта", lead: "Заявка", lead_del: "Заявка удалена", sync: "Обновление машин",
+  member_add: "Новый сотрудник", member_block: "Доступ закрыт", member_unblock: "Доступ возвращён", member_reset: "Коды сброшены",
 };
 export const n = (v: number) => Math.round(v).toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
 export const usd = (v: number) => `${n(v)} $`;
-export const when = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleString("ru-RU", { timeZone: "Asia/Tashkent", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+export const pct = (d: number) => `${d > 0 ? "+" : "−"}${Math.abs(Math.round(d * 100))}%`;
+const TZ = "Asia/Tashkent";
+export const when = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleString("ru-RU", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+export const day = (d: Date | string) => new Date(d).toLocaleDateString("ru-RU", { timeZone: TZ, day: "numeric", month: "long", weekday: "long" });
+export const hm = (d: Date | string) => new Date(d).toLocaleTimeString("ru-RU", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+export const pl = (v: number, a: string, b: string, c: string) => { const x = Math.abs(v) % 100, y = x % 10; return x > 10 && x < 20 ? c : y === 1 ? a : y > 1 && y < 5 ? b : c; };
+/** Сколько прошло: «5 мин», «3 ч», «2 дня». */
+export const since = (d: Date | string | number, now = Date.now()) => { const m = Math.max(0, Math.round((now - +new Date(d)) / 6e4)); return m < 1 ? "только что" : m < 60 ? `${m} мин` : m < 1440 ? `${Math.floor(m / 60)} ч` : `${Math.floor(m / 1440)} ${pl(Math.floor(m / 1440), "день", "дня", "дней")}`; };
+export const nick = (email?: string | null) => email?.split("@")[0] ?? "";
+/** Как на сайте: «ниже рынка» — от 10%. */
+export const LOW = -0.1;

@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { engineOf } from "../../web/lib/import/customs.ts";
 import { canImport } from "../../web/lib/import/types.ts";
-import { canonicalBrand, canonicalColor, canonicalModel, cleanTrim, translateTrim } from "../../web/lib/import/names.ts";
+import { bodyOf, canonicalBrand, canonicalColor, canonicalModel, cleanTrim, modelByZh, tidyName, translateTrim } from "../../web/lib/import/names.ts";
 import { sql, TEST } from "./db.ts";
 import { PHOTO } from "./catalog.ts";
 import { load, save } from "./settings.ts";
@@ -104,14 +104,14 @@ async function sync(note: (s: string) => void) {
   for (const c of new Map(all.map((c) => [String(c.id), c])).values()) {
     if (c.status !== undefined && c.status !== 1) continue;
     const s = c.specs ?? {}, cny = Number(c.car_price_cn) || (Number(c.priceWan) || 0) * 10_000;
-    const mk = canonicalBrand(c.brandEn) ?? (c.brandEn ?? "").replace(/\s+(auto|motors)$/i, "").trim();
-    const md = mk && c.seriesEn ? modelOf(c.seriesEn, c.brandEn, mk) : "", f = fuelOf(s), y = Number(c.year);
+    const mk0 = canonicalBrand(c.brandEn) ?? (c.brandEn ?? "").replace(/\s+(auto|motors)$/i, "").trim();
+    const { mk, md } = tidyName(mk0, mk0 && c.seriesEn ? modelByZh(c.seriesZh, mk0, modelOf(c.seriesEn, c.brandEn, mk0)) : ""), f = fuelOf(s), y = Number(c.year);
     if (!(cny > 3000) || !mk || !md || /[\u3400-\u9fff]/.test(mk + md) || !f || !(y > 1990)) { skipped++; continue; }
     const my = Number((c.modelZh ?? "").match(/(20\d{2})款/)?.[1]) || null;
     const r: Any = {
       src_id: String(c.id), mk, md, tr: trimOf(c, mk, md), y, my: my && my < y ? my : null, reg: /^\d{4}-\d{2}-\d{2}$/.test(s.registDate ?? "") ? s.registDate : null,
       km: Math.round(Number(c.mileageKm) || 0), f: engineOf(f),
-      b: body.get(String(c.id)) ?? (/mpv/i.test(s.structureEn ?? "") || s.seatNum >= 6 ? "minivan" : null),  // 6–7 мест и не внедорожник
+      b: bodyOf(mk, md, body.get(String(c.id)) ?? (/mpv/i.test(s.structureEn ?? "") || s.seatNum >= 6 ? "minivan" : null)) ?? null,  // 6–7 мест и не внедорожник
       cc: f !== "ev" && Number(s.displacement) > 0 ? Math.round(Number(s.displacement) * 1000) : null,
       at: s.gearboxEn === "Auto" ? "auto" : s.gearboxEn === "Manual" ? "manual" : null,
       cl: canonicalColor(c.colorEn) ?? null, st: Number(s.seatNum) || null, ct: c.cityEn || null, cost_cny: Math.round(cny), listed_at: Number(c.listedAtTs) || 0,

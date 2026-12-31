@@ -28,18 +28,18 @@ export default function Calc() {
     const [duty, vat, util, clearanceFee] = [x.duty, x.vat, x.util, x.clearanceFee].map(Math.round), payments = duty + vat + util + clearanceFee;
     return { ...x, duty, vat, util, clearanceFee, payments, total: car + delivery + payments, car, delivery, age: a, cc: Number(cc) || 0, guessed: false };
   })();
-  const inp = (l: string, v: string, on: (s: string) => void, ph = "") => <label className="fg"><span className="lbl">{l}</span><input className="inp tnum" inputMode="numeric" value={v} placeholder={ph} onChange={(e) => on(e.target.value.replace(/\D/g, "").slice(0, 7))} /></label>;
+  const inp = (l: string, v: string, on: (s: string) => void, ph = "") => <label className="fld"><span>{l}</span><input className="tnum" inputMode="numeric" value={v} placeholder={ph} onChange={(e) => on(e.target.value.replace(/\D/g, "").slice(0, 7))} /></label>;
   return (
     <main className="wrap">
       <div className="crumbs"><Link href="/import/" className="link"><Glyph name="left" s="sm" /> {t("Машины из Китая")}</Link></div>
       <section className="cat-head" style={{ paddingTop: 0 }}><div className="sec-t"><h1 className="display">{t("Калькулятор растаможки")}</h1><p className="dim imp-lead">{t("Сколько стоит ввезти машину из Китая в Узбекистан: пошлина, НДС и сборы.")}</p></div></section>
       <div className="icalc">
-        <section className="panel fl">
-          {inp(t("цена машины, $"), p, setP)}
-          {inp(t("доставка до Ташкента, $"), dl, setDl, rates ? String(rates.delivery) : "")}
-          <div className="fg"><span className="lbl">{t("двигатель")}</span><div className="chips">{FUELS.map((x) => <button key={x} aria-pressed={f === x} className={`chip ${f === x ? "on" : ""}`} onClick={() => setF(x)}>{FUEL_L[x]}</button>)}</div></div>
-          {f !== "ev" && inp(t("объём двигателя, см³"), cc, setCc)}
-          <div className="fg"><span className="lbl">{t("возраст на день прибытия")}</span><div className="chips">{(["new", "1to3", "3to7"] as const).map((x) => <button key={x} aria-pressed={a === x} className={`chip ${a === x ? "on" : ""}`} onClick={() => setA(x)}>{AGE_L[x]}</button>)}</div></div>
+        <section className="panel cf">
+          {inp(t("Цена машины, $"), p, setP)}
+          {inp(t("Доставка до Ташкента, $"), dl, setDl, rates ? String(rates.delivery) : "")}
+          <div className="cg"><span className="sm">{t("Двигатель")}</span><div className="chips">{FUELS.map((x) => <button key={x} aria-pressed={f === x} className={`chip ${f === x ? "on" : ""}`} onClick={() => setF(x)}>{FUEL_L[x]}</button>)}</div></div>
+          {f !== "ev" && inp(t("Объём двигателя, см³"), cc, setCc)}
+          <div className="cg"><span className="sm">{t("Возраст на день прибытия")}</span><div className="chips">{(["new", "1to3", "3to7"] as const).map((x) => <button key={x} aria-pressed={a === x} className={`chip ${a === x ? "on" : ""}`} onClick={() => setA(x)}>{AGE_L[x]}</button>)}</div></div>
         </section>
         <section>{k && rates ? <><div className="panel"><Breakdown k={k} rates={rates} /></div><p className="sm dim">{t("Курс ЦБ: 1 $ = {n} сум", { n: fmt(rates.usdUzs) })} · {t("БРВ {n} сум", { n: fmt(rates.brvUzs) })}</p></> : <DotLoader />}</section>
       </div>

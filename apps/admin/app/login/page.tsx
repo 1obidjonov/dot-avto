@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { startLogin, takeLogin } from "@/lib/account";
 import { login } from "../actions";
-import { Brand } from "../brand";
+import { Gate } from "../gate";
 
 const ERR: Record<string, string> = {
-  state: "Ссылка входа устарела. Начните ещё раз.", code: "Код входа истёк. Начните ещё раз.", verify: "Почта в dot ID не подтверждена.",
-  dot: "dot ID не отвечает. Попробуйте через минуту.", denied: "У этого аккаунта нет доступа к админке. Доступ выдаёт владелец.",
+  state: "Ссылка входа устарела. Начните ещё раз.", code: "Вход не завершился вовремя. Начните ещё раз.", verify: "Почта в dot ID не подтверждена. Подтвердите её и вернитесь.",
+  dot: "dot ID не отвечает. Попробуйте через минуту.", denied: "У этого аккаунта нет доступа. Попросите владельца добавить вашу почту.",
 };
 export default function Login() {
-  const [st, setSt] = useState("");
+  const [st, setSt] = useState(""), [hot, setHot] = useState(false);
   const once = useRef(false);
   useEffect(() => {
     if (once.current) return;
@@ -22,9 +22,12 @@ export default function Login() {
     setSt("busy");
     login(code, p.verifier).then((r) => (r === "ok" ? location.replace("/code/") : setSt(r)), () => setSt("dot"));
   }, []);
+  const busy = st === "busy";
   return (
-    <main className="a-in"><Brand /><h1 className="h">Админка</h1>
-      {ERR[st] && <p className="a-msg err" role="alert" style={{ margin: 0 }}>{ERR[st]}</p>}
-      <button className="btn" disabled={st === "busy"} onClick={() => { setSt("busy"); startLogin("/"); }}>{st === "busy" ? "Входим" : "Войти через dot ID"}</button>
-      <p className="sm dim" style={{ margin: 0 }}>После входа понадобится код из приложения-аутентификатора.</p></main>);
+    <Gate mode={busy || hot ? "lit" : "idle"}>
+      <h1 className="display">{ERR[st] ? "Не вышло войти" : "С возвращением"}</h1>
+      <p className={ERR[st] ? "err" : ""} role={ERR[st] ? "alert" : undefined}>{ERR[st] ?? "Сначала dot ID, потом код из приложения."}</p>
+      <button className="btn" disabled={busy} onPointerEnter={() => setHot(true)} onPointerLeave={() => setHot(false)} onFocus={() => setHot(true)} onBlur={() => setHot(false)}
+        onClick={() => { setSt("busy"); startLogin("/"); }}>{busy ? "Входим" : "Войти через dot ID"}</button>
+    </Gate>);
 }

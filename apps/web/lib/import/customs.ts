@@ -15,8 +15,9 @@
  *  - Clearance fee by customs value: CMR №55 of 31.01.2025 (table: gazeta.uz/ru/2025/02/03/customs-duties; the act itself is not readable on lex.uz).
  *  - Origin not confirmed: extra duty of 5–20% (Customs Code art. 300¹, from 28.02.2026). Not included: we assume a certificate of origin.
  *  - BRV = 440 000 UZS (lex.uz/docs/8283680).
- * NOT confirmed by an act: the 7-year limit for cars with an engine. Only importers mention it; we keep it as a cautious filter
- * of the catalogue and do not state it on the site.
+ * NOT confirmed by an act: the 7-year limit for cars with an engine. Only importers mention it (EVs are exempt, they say); the owner
+ * decided to hide such cars, so it is a filter of the catalogue (years are set in the admin) and is not stated on the site.
+ * Euro-4 is the minimum (news of PKM 597, 19.09.2025: spot.uz/ru/2025/09/22/eco-auto): cars with an engine built before 2012 are hidden.
  */
 
 export type Engine = "petrol" | "diesel" | "hybrid" | "phev" | "erev" | "ev";
@@ -155,13 +156,13 @@ function registrationDate(v: string | null | undefined, now: Date) {
  * Age bracket for customs. A car is as old as the earlier of its model year and its first registration:
  * a 2018 car first registered in 2020 is still 8 years old for the 7-year import limit.
  */
-export function ageGroupOf(year: number | null, firstRegistration?: string | null, now = new Date()): AgeGroup | "tooOld" {
+export function ageGroupOf(year: number | null, firstRegistration?: string | null, now = new Date(), max = MAX_AGE_YEARS): AgeGroup | "tooOld" {
   const dates = [registrationDate(firstRegistration, new Date()), year ? new Date(year, 0, 1) : null].filter((d): d is Date => d != null);
   const made = dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : now;
   const years = (now.getTime() - made.getTime()) / (365.25 * 86400_000);
   if (years <= 1) return "new";
   if (years <= 3) return "1to3";
-  if (years <= MAX_AGE_YEARS) return "3to7";
+  if (years <= max) return "3to7";
   return "tooOld";
 }
 
@@ -173,10 +174,11 @@ export function isImportable(
   car: { powertrain?: string | null; year?: number | null; specs?: Record<string, string> },
   arrival: Date,
   erevAsEv = false,
+  max = MAX_AGE_YEARS,
 ) {
   if (isDutyFree(engineOf(car.powertrain ?? null), erevAsEv)) return true;
   if (!car.year && !car.specs?.firstRegistration) return true; // unknown age — let a manager decide
-  return ageGroupOf(car.year ?? null, car.specs?.firstRegistration, arrival) !== "tooOld";
+  return ageGroupOf(car.year ?? null, car.specs?.firstRegistration, arrival, max) !== "tooOld";
 }
 
 export function engineOf(powertrain: string | null): Engine {

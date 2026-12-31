@@ -5,13 +5,13 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { TRANS, fmt, fmtKm, plural } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { type IRow, loadPhotos, toCar, useImport } from "@/lib/import/feed";
-import { BODY_L, COLOR_L, FUEL_L, FUEL_WHY, iName, rangeOf } from "@/lib/import/labels";
+import { BODY_L, COLOR_L, FUEL_L, FUEL_WHY, cityOf, iName, rangeOf, trimOf } from "@/lib/import/labels";
 import { Glyph, type GlyphName, MarketBar } from "../../dots";
 import { Reveal } from "../../field";
 import { CarCard, HOT, MarketMark, Price } from "../../ui";
 import { Actions, Back, BuyBar, Gallery, Viewed } from "../../car/parts";
 import { CarSkeleton } from "../../car/skeleton";
-import { Ask, Breakdown, Soon, range } from "../parts";
+import { Ask, Breakdown, Gone, Soon, arrives, range } from "../parts";
 
 type Tile = [GlyphName, string, React.ReactNode, boolean?, string?];
 
@@ -26,22 +26,20 @@ function Page() {
 
   if (feed === null) return <Soon />;
   if (feed === undefined || (c && !ph)) return <CarSkeleton />;
-  if (!c || !me) return (
-    <main className="wrap" style={{ maxWidth: 560 }}><section className="blank" style={{ marginTop: 32 }}><Glyph name="car" s="xl" />
-      <p className="title" style={{ margin: 0 }}>{t("Эту машину уже продали")}</p><Link href="/import/" className="btn">{t("Машины из Китая")}</Link></section></main>);
+  if (!c || !me) return <Gone />;
 
   const { rates } = feed.data, m = me.m ?? null;
   const name = iName(c), r = rangeOf(c), rs = range(c);
   const tiles = ([
-    ["cal", "год", c.y, true, c.reg ? t("регистрация {d}", { d: c.reg.split("-").reverse().slice(1).join(".") }) : undefined],
+    ["cal", "год", c.y, true, [c.my && c.my < c.y && t("модельный год {y}", { y: c.my }), c.reg && t("регистрация {d}", { d: c.reg.split("-").reverse().slice(1).join(".") })].filter(Boolean).join(", ") || undefined],
     ["gauge", "пробег", fmt(c.km), true, t("км")],
-    ["fuel", "двигатель", FUEL_L[c.f], false, c.cc ? `${(c.cc / 1000).toFixed(1)} ${t("л")}` : undefined],
+    ["fuel", "двигатель", FUEL_L[c.f], false, c.cc ? `${(c.cc / 1000).toFixed(1).replace(".", ",")} ${t("л")}` : undefined],
     r && ["drive", "запас хода", rs, false, t("на деле около {n} км", { n: fmt(r.real.max) })],
     c.at && ["gear", "коробка", TRANS[c.at === "auto" ? "automatic" : "manual"]],
     c.b && ["car", "кузов", BODY_L[c.b]],
     c.cl && ["color", "цвет", COLOR_L[c.cl]],
     c.st && ["user", "мест", c.st, true],
-    c.ct && ["pin", "сейчас в городе", c.ct, false, t("Китай")],
+    c.ct && ["pin", "сейчас в городе", cityOf(c.ct), false, t("Китай")],
   ] as (Tile | undefined)[]).filter(Boolean) as Tile[];
   const same = feed.items.filter((x) => x.id !== c.id && x.f === c.f);
   const near = (x: IRow) => (x.mk === c.mk && x.md === c.md ? 0 : x.b === c.b ? 1 : 2) + Math.abs(x.k.total - c.k.total) / c.k.total;
@@ -55,11 +53,11 @@ function Page() {
         <div className="c-gal"><Gallery photos={ph!} alt={`${name} ${c.y}`} /></div>
         <div className="c-side">
           <section className={`panel pc ${m && m.diff <= HOT ? "glow once lit" : ""}`} id="price-card">
-            <div className="hd"><h1 className="c-name">{name}</h1><span className="sm dim">{[c.y, fmtKm(c.km), c.tr].filter(Boolean).join(" · ")}</span></div>
+            <div className="hd"><h1 className="c-name">{name}</h1><span className="sm dim">{[c.y, fmtKm(c.km), trimOf(c)].filter(Boolean).join(" · ")}</span></div>
             <Price p={c.k.total} rate={rates.usdUzs} big />
-            <span className="sm dim">{t("Под ключ в Ташкенте. Предварительный расчёт.")}</span>
+            <ul className="pts"><li><Glyph name="check" s="xs" />{t("Под ключ: доставка и растаможка уже в цене")}</li><li><Glyph name="cal" s="xs" />{t("Приедет {d}", { d: arrives(rates.days) })}</li></ul>
             <Actions c={me} title={`${name} ${c.y}`} main={<button className="btn" onClick={() => setAsk(true)}>{t("Оставить заявку")}</button>} />
-            <Ask c={c} tg={feed.data.tg} phone={feed.data.phone} open={ask} setOpen={setAsk} />
+            <Ask c={c} photos={feed.data.photos} days={rates.days} tg={feed.data.tg} phone={feed.data.phone} open={ask} setOpen={setAsk} />
             {m && (
               <div className="mkt">
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("медиана {p} $", { p: fmt(m.median) })}</span></div>
@@ -70,7 +68,7 @@ function Page() {
           <section className="panel ibox" aria-label={t("Как сложилась цена")}>
             <h2 className="title">{t("Как сложилась цена")}</h2>
             <Breakdown k={c.k} rates={rates} />
-            <p className="xs dim">{c.k.guessed && `${t("Объём двигателя не указан, посчитали как для 2,0 л.")} `}{t("Точную сумму определит таможня.")} <Link className="link" href={`/import/calc/?p=${c.k.car}&f=${c.f}&cc=${c.k.cc}&a=${c.k.age}`}>{t("Калькулятор")}</Link></p>
+            <p className="xs dim">{c.k.guessed && `${t("Объём двигателя не указан, посчитали как для 2,0 л.")} `}{t("Расчёт предварительный, точную сумму определит таможня.")} <Link className="link" href={`/import/calc/?p=${c.k.car}&f=${c.f}&cc=${c.k.cc}&a=${c.k.age}`}>{t("Калькулятор")}</Link></p>
           </section>
         </div>
         <div className="c-body">
@@ -81,7 +79,7 @@ function Page() {
         </div>
       </div>
       {similar.length > 0 && <section aria-label={t("Похожие машины")}><div className="sec-h"><h2 className="h2">{t("Похожие машины")}</h2></div><div className="hscroll">{similar.map((x, i) => { const y = toCar(x, feed.data.photos); return <CarCard key={x.id} c={y} m={y.m ?? null} rate={rates.usdUzs} i={i} />; })}</div></section>}
-      <BuyBar c={me} rate={rates.usdUzs} onAsk={() => setAsk(true)} />
+      <BuyBar c={me} rate={rates.usdUzs} onAsk={() => setAsk(true)} note={t("под ключ")} />
     </main>);
 }
 

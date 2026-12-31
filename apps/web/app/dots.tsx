@@ -1,3 +1,4 @@
+"use client";
 import { t } from "@/lib/i18n";
 // Точечная графика dot: вся графика — матрица точек.
 import type { ReactElement } from "react";
@@ -35,6 +36,13 @@ export const G = {
   moon: "..###..  .##....  ##.....  ##.....  ##.....  .##...#  ..####.",
   list: "o.#####  .......  #.#####  .......  #.#####  .......  #.###..",
   tray: "...#...  ...#...  .#.#.#.  ..###..  ...#...  #.....#  #######",
+  eye: ".......  ..###..  .#...#.  #..o..#  .#...#.  ..###..  .......",
+  eyeoff: "#......  .####..  .##..#.  #..#..#  .#..##.  ..####.  ......#",
+  phone: "###....  ###....  ##.....  .##....  ..##.##  ...####  ....##.",
+  chat: ".#####.  #.....#  #.#.#.#  #.....#  .#####.  ..#....  .#.....",
+  copy: "#####..  #...#..  #.#####  #.#...#  ###...#  ..#...#  ..#####",
+  team: ".##....  .##.##.  .....##  ####...  ####.##  ####.##  .......",
+  sync: ".####.o  #....##  #...###  .......  ###...#  ##....#  o.####.",
   // 5×5 — меню, мелкие кнопки
   feed: "#.#.#  .....  #.#.#  .....  #.#.#",
   grid5: "##.##  ##.##  .....  ##.##  ##.##",
@@ -42,6 +50,7 @@ export const G = {
   x: "#...#  .#.#.  ..#..  .#.#.  #...#",
   left: "..#..  .#...  #....  .#...  ..#..",
   right: "..#..  ...#.  ....#  ...#.  ..#..",
+  up: ".....  ..#..  .#.#.  #...#  .....",
   down: ".....  #...#  .#.#.  ..#..  .....",
   plus: "..#..  ..#..  #####  ..#..  ..#..",
 } as const;
@@ -72,7 +81,7 @@ export function Glyph({ name, s = "sm", className, title }: { name: GlyphName; s
 }
 
 // Машина сбоку: из шума объявлений собирается одна машина, красная точка — фара.
-const CAR = [
+export const CAR = [
   "...........##########...........",
   ".........##....#.....##.........",
   "........#......#.......#........",
@@ -147,3 +156,17 @@ export function DotLoader({ label = "Загружаю" }: { label?: string }) {
   return <span className="dload" role="status" aria-label={t(label)}><i /><i /><i /></span>;
 }
 
+
+/** Доли из точек: каждая точка — одна часть целого. Остаток раздаём самым большим дробям, чтобы точек было ровно n. */
+export function shareDots(vals: number[], n: number) {
+  const sum = vals.reduce((a, b) => a + b, 0) || 1, raw = vals.map((v) => (v / sum) * n), out = raw.map((v, i) => (vals[i] > 0 ? Math.max(1, Math.floor(v)) : 0));
+  for (let left = n - out.reduce((a, b) => a + b, 0); left !== 0; left -= Math.sign(left)) {
+    const k = left > 0 ? raw.map((v, i) => [vals[i] > 0 ? v - out[i] : -9, i]).sort((a, b) => b[0] - a[0])[0][1] : out.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0])[0][1];
+    out[k] += Math.sign(left);
+  }
+  return out;
+}
+export type Tone = "a" | "b" | "c" | "d" | "e" | "r";
+export function DotShare({ parts, n = 60, on }: { parts: { v: number; tone: Tone }[]; n?: number; on?: number | null }) {
+  return <div className="dshare" aria-hidden>{shareDots(parts.map((p) => p.v), n).flatMap((k, i) => Array.from({ length: k }, (_, j) => <i key={`${i}.${j}`} className={`t-${parts[i].tone} ${on != null && on !== i ? "off" : ""}`} />))}</div>;
+}

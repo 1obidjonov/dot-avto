@@ -273,3 +273,66 @@ export function canonicalModel(model: string) {
   const hit = MODEL_ALIASES.find(([alias]) => lower === alias || (/[\u3400-\u9fff]/.test(alias) && lower.startsWith(alias)));
   return hit ? hit[1] : m;
 }
+
+// ── порядок в названиях поставщика ──
+/** Марки, которые поставщик пишет по-своему. */
+const MK: Record<string, string> = { Avita: "Avatr", LeDao: "Onvo", "Fangcheng Bao": "Fangchengbao", "Skywell Automotive": "Skywell" };
+/** Машинный перевод названия модели → как её зовут на рынке. */
+const MD: Record<string, string> = {
+  "BYD|Summer": "Xia", "BYD|Song Pro DM / Song Pro EV": "Song Pro", "BYD|Song L EV": "Song L", "BYD|Yuan Plus EV": "Yuan Plus", "BYD|Yuan PRO": "Yuan Pro", "BYD|Song MAX": "Song Max",
+  "Haval|Great Wall Haval H6L": "H6L", "Haval|Second-generation Dachong": "Dargo", "Haval|Big Dog Plus": "Dargo Plus", "iCAR|Chery iCAR 03": "03", "iCAR|Chery iCAR 03T": "03T", "iCAR|Super V23": "V23",
+  "Fangchengbao|Ti-7": "Tai 7", "Voyah|Lantu FREE": "Free", "Voyah|Lantu Zhiyin": "Zhiyin", "Volkswagen|T-Roc TAYRON": "T-Roc", "212|BAIC 212 T01": "T01", "BAIC|Off-Road BJ40": "BJ40", "BAIC|Off-Road BJ90": "BJ90",
+  "Bestune|Besturn B70": "B70", "Roewe|Clever Koleiwei": "Clever", "Audi|A5 L": "A5L", "Audi|A6 L": "A6L", "Volvo|S90 Recharge Plug-in Hybrid": "S90 Recharge", "Volvo|XC60 Plug-in Hybrid": "XC60",
+  "Porsche|Cayenne Plug-in Hybrid": "Cayenne", "Geely|Xingyue L Smart Hybrid": "Monjaro", "Geely|Bo Yue L": "Boyue L", "Changan|UNI-V Smart Electric iDD": "UNI-V iDD", "Toyota|YARIS L Vios": "Yaris L Vios",
+  "Honda|LIFE": "Life", "BMW|4 Series": "4 Series", "Changan|Ruilang PLUS": "Ruilang Plus", "Changan|CS55 PLUS": "CS55 Plus", "Changan|CS75 PLUS": "CS75 Plus", "Changan|X7 PLUS": "X7 Plus",
+};
+export function tidyName(mk: string, md: string): { mk: string; md: string } {
+  const b = MK[mk] ?? mk;
+  return { mk: b, md: MD[`${b}|${md}`] ?? md };
+}
+
+const HATCH = /^(BYD (Dolphin|Seagull|E2)|Ora .*|Honda (Fit|Life)|Volkswagen (Golf.*|Polo|ID\.3)|Wuling (Bingo.*|Hongguang MINI ?EV)|Baojun (KiWi EV|Yun Duo)|Bestune Pony|Changan (Benben.*|Lumin)|Chery (QQ.*|eQ1)|Firefly.*|Geely Galaxy (Panda|Star Wish)|JAC Yiwei 3|Leapmotor (T03|Lafa 5)|Leding Mango|MINI.*|Mercedes-Benz (A|B)-Class|Nissan Tiida|Roewe Clever|Sehol Flower Fairy|BMW 1 Series|Arcfox (T1|Kaola)|Dongfeng Nano BOX|Audi A3|Toyota Yaris|smart fortwo)$/i;
+const WAGON = /Shooting Brake|Touring|Travel Edition Wagon|Citroen C5 X/i;
+const SEDAN = /^(Kia Pegas|BMW 4 Series|Bestune B70|Changan (A06|Qiyuan A07|UNI-V.*)|Deepal L07|Mazda EZ-6|Toyota Yaris L Vios|Volkswagen (CC|ID\.7 VIZZION|Lamando)|XPeng (MONA M03|P7\+)|BYD Seal 07.*)$/i;
+/** Кузов: у поставщика «седан» — всё, что не внедорожник, поэтому хэтчбеки и универсалы узнаём по модели. */
+export function bodyOf(mk: string, md: string, b?: string | null) {
+  const n = `${mk} ${md}`;
+  return HATCH.test(n) ? "hatch" : WAGON.test(n) ? "wagon" : SEDAN.test(n) ? "sedan" : /Buick GL8|Wuling Hongguang$/i.test(n) ? "minivan" : b ?? undefined;
+}
+
+/** Комплектация без того, что и так стоит в характеристиках: двигатель, коробка, запас хода, места, слова «Edition» и «Version». */
+export function shortTrim(tr: string | null | undefined): string | undefined {
+  if (!tr) return undefined;
+  let t = tr.includes("|") ? tr.split("|").filter((x) => /[a-z]/i.test(x) && !/kwh|kw|km|seat|electric|lithium|nmc|lfp|updated|model/i.test(x)).join(" ") : tr;
+  t = t.replace(/^.*\bBJ\d0 20\d\d Model\b/, "").replace(/\b20\d\d Model\b/, "").replace(/^BYD Song Plus\b/, "");
+  for (const re of [
+    /\((?:facelift|bev|phev|erev|china vi|2\.0t automatic|no air conditioning)[^)]*\)/gi, /[–-]?\s*facelift(?:ed)?(?: model)?/gi,
+    /\b(?:battery electric vehicle|pure electric|all[- ]electric|fully electric|plug-in hybrid(?: electric vehicle)?|extended[- ]range(?: electric vehicle)?|electric vehicle|bev|phev|erev|gasoline|diesel|petrol)\b/gi,
+    /\bwith\b/gi, /\b\d\.\d\s?(?:TD|T|L)\b/gi, /\b(?:automatic|manual)(?: transmission)?(?: DCT| CVT)?\b/gi, /\b(?:DCT|CVT)\b/g, /\b\d{2,4}\s?km(?: range)?\b/gi, /\b\d+(?:\.\d+)?\s?k(?:wh?|WH?)\b/gi, /\b\d{2,3}\s?(?:hp|ps)\b/gi,
+    /\b\d(?:[\/–-]\d)?[- ]?seat(?:er|s)?\b/gi, /\bchina (?:vi|v)b?(?: emission standard)?\b/gi, /\bengine code:?\s*\w+/gi, /\bGW4\w+\b/g, /\b(?:edition|version|trim|model|range|styling|package)\b/gi, /\b(?:front|rear)[- ]wheel drive\b/gi, /\b(?:FWD|RWD|2WD)\b/g, /\(\s*\)/g,
+  ]) t = t.replace(re, " ");
+  t = t.replace(/\b(?:four|all)[- ]wheel drive\b/gi, "AWD").replace(/\s+([,)])/g, "$1").replace(/([,(])\s*(?=[,)])/g, "").replace(/\(\s*\)/g, " ").replace(/^EV\b|\bEV$|\bBattery\b/g, "").replace(/[\s,;:–|-]+$/g, "").replace(/^[\s,;:–|)-]+/, "").replace(/\s*,\s*/g, ", ").replace(/\s+/g, " ").trim();
+  const words = t.split(" ");
+  return t.length < 2 ? undefined : words.length > 6 ? words.slice(0, 6).join(" ").replace(/[,(]+$/, "") : t;
+}
+
+/** Грузовые, пикапы и микроавтобусы: у них другая группа ТН ВЭД и другие ставки, наш расчёт для них неверен. */
+export const isCargo = (mk: string, md: string, tr?: string | null) =>
+  /^(Great Wall (Cannon|Wingle.*)|Isuzu .*|Iveco .*|Foton (Tuyano|Xiangling.*)|Jinbei .*|Jinhu .*|Maxus (V80|V90)|Jiangling .*|Farizon .*|Dayun Farizon.*|Changan (KuaYue.*|Ruixing.*)|Watsonville .*|Ford (Transit|New Generation Transit|Ranger.*|F-150.*)|Tesla Cybertruck|JAC (Star Rui|Shuailing.*))$/i.test(`${mk} ${md}`)
+  || /\b(?:pickup|panel van|cargo|chassis|(?:long|short) bed|double cab|(?:single|dual) rear wheels|bus)\b/i.test(tr ?? "");
+
+/** «MINI MINI», «Mazda Mazda3»: если модель уже начинается с марки, марку не повторяем. */
+export const iName = (c: { mk: string; md: string }) => (c.md.toLowerCase().startsWith(c.mk.toLowerCase()) ? c.md : `${c.mk} ${c.md}`);
+
+/** Города складов по-русски. */
+export const CITY: Record<string, string> = { "Xi'an": "Сиань", Zhengzhou: "Чжэнчжоу", Wuhan: "Ухань", Hefei: "Хэфэй", Tianjin: "Тяньцзинь", Jinan: "Цзинань", Beijing: "Пекин", Shanghai: "Шанхай", Guangzhou: "Гуанчжоу", Chengdu: "Чэнду", Chongqing: "Чунцин", Hangzhou: "Ханчжоу", Nanjing: "Нанкин", Shenzhen: "Шэньчжэнь", Suzhou: "Сучжоу", Changsha: "Чанша" };
+
+/** Перевод поставщика иногда склеивает разные модели (海狮 «морской лев» стал Seal). Китайское название точнее, верим ему. */
+const BY_ZH: [zh: string, mk: string, md: string][] = [["科沃兹", "Chevrolet", "Cavalier"], ["科鲁泽", "Chevrolet", "Monza"], ["英朗", "Buick", "Excelle GT"], ["昊锐", "Skoda", "Superb"], ["昕动", "Skoda", "Rapid Spaceback"],
+  ["领裕", "Ford", "Equator Sport"], ["凯绅", "Kia", "K4 Cachet"], ["凌尚", "Toyota", "Levin GT"]];
+export function modelByZh(zh: string | undefined, mk: string, md: string) {
+  if (!zh) return md;
+  if (zh.includes("海狮")) return md.replace(/^Seal\b/, "Sealion");
+  if (mk === "BYD" && zh.trim() === "元") return "Yuan";
+  return BY_ZH.find(([z, b]) => b === mk && zh.includes(z))?.[2] ?? md;
+}

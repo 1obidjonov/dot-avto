@@ -6,12 +6,13 @@ import { after } from "next/server";
 import { need, signIn, signOut } from "../lib/auth";
 import { log, sql, TEST } from "../lib/db";
 import { parseMarkup } from "../lib/markup";
+import { iName, tidyName } from "@/lib/import/names.ts";
+import { PHOTO } from "../lib/catalog";
+import { FUEL, LEAD1, n } from "../lib/labels";
 import { type ImportSettings, load, save } from "../lib/settings";
 import { runSync } from "../lib/sync";
-import type { Res } from "./ui";
+export type Res = { ok?: string; error?: string };
 
-const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").trim().slice(0, max);
-const num = (f: FormData, k: string) => { const s = str(f, k).replace(/\s/g, "").replace(",", "."); return s === "" ? 0 : Number(s); };
 const done = (ok = "Сохранено"): Res => { revalidatePath("/", "layout"); return { ok }; };
 
 export async function login(code: string, verifier: string) { return signIn(String(code).slice(0, 200), String(verifier).slice(0, 200)); }
@@ -31,26 +32,30 @@ export async function saveMarkup(json: string): Promise<Res> {
   return done("Сохранено. Цены на сайте обновятся в течение минуты");
 }
 
-export async function saveSettings(_: Res, f: FormData): Promise<Res> {
+export type SettingsIn = Omit<ImportSettings, "open">;
+export async function saveSettings(x: SettingsIn): Promise<Res & { field?: string }> {
   const me = await need("owner");
   const { s: old } = await load();
-  const v: ImportSettings = { ...old, delivery: num(f, "delivery"), days: [num(f, "d1"), num(f, "d2")], brv: num(f, "brv"), utilFree: num(f, "utilFree"), erevAsEv: f.get("erevAsEv") === "on",
-    usdUzs: num(f, "usdUzs"), usdCny: num(f, "usdCny"), tg: str(f, "tg", 40).replace(/^(https?:\/\/)?(t\.me\/)?@?/, ""), phone: str(f, "phone", 24), chat: str(f, "chat", 40) };
-  const bad = (x: number, a: number, b: number) => !Number.isFinite(x) || x < a || x > b;
-  if (bad(v.delivery, 0, 50_000)) return { error: "Доставка: число от 0 до 50 000" };
-  if (bad(v.days[0], 1, 365) || bad(v.days[1], v.days[0], 365)) return { error: "Срок: от меньшего к большему, до 365 дней" };
-  if (bad(v.brv, 100_000, 5_000_000)) return { error: "БРВ: число от 100 000 до 5 000 000 сум" };
-  if (bad(v.utilFree, 0, 500_000)) return { error: "Освобождение от утильсбора: цена от 0 до 500 000 $" };
-  if (v.usdUzs && bad(v.usdUzs, 5000, 100_000)) return { error: "Курс доллара: от 5 000 до 100 000 сум" };
-  if (v.usdCny && bad(v.usdCny, 3, 20)) return { error: "Курс юаня: от 3 до 20 за доллар" };
-  if (v.tg && !/^\w{4,32}$/.test(v.tg)) return { error: "Telegram: только имя, например dotavto" };
-  if (v.phone && !/^\+[\d\s()-]{9,}$/.test(v.phone)) return { error: "Телефон: с плюсом и кодом страны" };
-  if (v.chat && !/^-?\d+$/.test(v.chat)) return { error: "Чат уведомлений: номер чата, например -1001234567890" };
+  const num = (v: unknown) => (typeof v === "number" ? v : NaN), text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+  const v: ImportSettings = { open: old.open, delivery: num(x.delivery), days: [num(x.days?.[0]), num(x.days?.[1])], brv: num(x.brv), utilFree: num(x.utilFree), erevAsEv: x.erevAsEv === true, maxAge: num(x.maxAge),
+    usdUzs: num(x.usdUzs), usdCny: num(x.usdCny), tg: text(x.tg, 60).replace(/^(https?:\/\/)?(t\.me\/)?@?/, ""), phone: text(x.phone, 24), chat: text(x.chat, 40) };
+  if (v.phone === "+998") v.phone = "";
+  const bad = (n: number, a: number, b: number) => !Number.isFinite(n) || n < a || n > b, no = (field: string, error: string) => ({ field, error });
+  if (bad(v.delivery, 0, 50_000)) return no("delivery", "Доставка: от 0 до 50 000 $");
+  if (bad(v.days[0], 1, 365) || bad(v.days[1], v.days[0], 365)) return no("days", "Срок: от меньшего к большему, до 365 дней");
+  if (bad(v.brv, 100_000, 5_000_000)) return no("brv", "БРВ: от 100 000 до 5 000 000 сум");
+  if (bad(v.utilFree, 0, 500_000)) return no("utilFree", "Предел цены: от 0 до 500 000 $");
+  if (bad(v.maxAge, 1, 50)) return no("maxAge", "Возраст: от 1 до 50 лет");
+  if (v.usdUzs && bad(v.usdUzs, 5000, 100_000)) return no("usdUzs", "Доллар: от 5 000 до 100 000 сум");
+  if (v.usdCny && bad(v.usdCny, 3, 20)) return no("usdCny", "Юань: от 3 до 20 за доллар");
+  if (v.tg && !/^\w{4,32}$/.test(v.tg)) return no("tg", "Telegram: только имя, например dotavto");
+  if (v.phone && !/^\+[\d\s()-]{9,}$/.test(v.phone)) return no("phone", "Телефон: с плюсом и кодом страны");
+  if (v.chat && !/^-?\d+$/.test(v.chat)) return no("chat", "Чат: только номер, например -1001234567890");
   const keys = Object.keys(v) as (keyof ImportSettings)[], diff = keys.filter((k) => JSON.stringify(v[k]) !== JSON.stringify(old[k]));
   if (!diff.length) return { ok: "Ничего не изменилось" };
   await save("import", v);
   await log(me.id, "settings", null, Object.fromEntries(diff.map((k) => [k, [old[k], v[k]]])));
-  return done();
+  return done("Настройки сохранены");
 }
 
 export async function toggleOpen(): Promise<Res> {
@@ -62,7 +67,7 @@ export async function toggleOpen(): Promise<Res> {
   }
   await save("import", { ...s, open: !s.open });
   await log(me.id, s.open ? "close" : "open");
-  return done(s.open ? "Раздел закрыт" : "Раздел открыт");
+  return done(s.open ? "Раздел закрыт, посетители видят «скоро»" : "Раздел открыт для всех");
 }
 
 export async function syncNow(): Promise<Res> {
@@ -72,55 +77,78 @@ export async function syncNow(): Promise<Res> {
   await log(me.id, "sync");
   after(() => runSync().catch((e) => console.error("sync", e.message))); // в фоне после ответа; итог — в import_runs
   await new Promise((r) => setTimeout(r, 300));
-  return done("Запущено, займёт пару минут");
+  return done("Обновляем машины, это займёт пару минут");
 }
 
-export async function saveCar(id: number, _: Res, f: FormData): Promise<Res> {
+export async function patchCar(id: number, x: { hidden?: boolean; pinned?: boolean; price?: number | null; note?: string }): Promise<Res> {
   const me = await need();
   const [old] = await sql`select hidden, pinned, price_usd, note from import_cars where id = ${Number(id)}`;
   if (!old) return { error: "Машина не найдена" };
-  const own = num(f, "price");
-  if (!Number.isFinite(own) || own < 0 || own > 1_000_000) return { error: "Цена: число до 1 000 000 $" };
-  // цену меняет только владелец
-  const v = { hidden: f.get("hidden") === "on", pinned: f.get("pinned") === "on", price_usd: me.role === "owner" ? Math.round(own) || null : old.price_usd, note: str(f, "note", 1000) || null };
+  const v: Record<string, unknown> = {};
+  if (typeof x.hidden === "boolean") v.hidden = x.hidden;
+  if (typeof x.pinned === "boolean") v.pinned = x.pinned;
+  if (typeof x.note === "string") v.note = x.note.trim().slice(0, 1000) || null;
+  if (x.price !== undefined) {
+    if (me.role !== "owner") return { error: "Цену меняет только владелец" };
+    if (x.price !== null && (typeof x.price !== "number" || !(x.price > 0) || x.price > 1_000_000)) return { error: "Цена: число до 1 000 000 $" };
+    v.price_usd = x.price === null ? null : Math.round(x.price);
+  }
+  const diff = Object.fromEntries(Object.entries(v).filter(([k, y]) => y !== old[k]).map(([k, y]) => [k, k === "note" ? "изменена" : [old[k], y]]));
+  if (!Object.keys(diff).length) return { ok: "Сохранено" };
   await sql`update import_cars set ${sql(v)} where id = ${Number(id)}`;
-  const diff = Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== old[k]).map(([k, x]) => [k, k === "note" ? "изменена" : [old[k], x]]));
-  if (!Object.keys(diff).length) return { ok: "Ничего не изменилось" };
   await log(me.id, "car", `car:${Number(id)}`, diff);
-  return done();
+  return done("hidden" in diff ? (v.hidden ? "Скрыта с сайта" : "Снова на сайте") : "pinned" in diff ? (v.pinned ? "Закреплена наверху каталога" : "Откреплена") : "price_usd" in diff ? "Цена сохранена" : "Сохранено");
 }
 
-export async function saveLead(id: number, _: Res, f: FormData): Promise<Res> {
+export async function patchLead(id: number, x: { status?: string; who?: number | null; note?: string }): Promise<Res> {
   const me = await need();
   const [old] = await sql`select status, assigned_to, note from leads where id = ${Number(id)}`;
   if (!old) return { error: "Заявка не найдена" };
-  const status = str(f, "status");
-  if (!["new", "work", "won", "lost"].includes(status)) return { error: "Выберите статус" };
-  let who: number | null = Number(str(f, "who")) || null;
-  if (status !== "new" && !who) who = me.id; // взял в работу — значит, его
-  if (who && !(await sql`select 1 from admin_users where id = ${who} and not blocked`).length) return { error: "Такого сотрудника нет" };
-  const note = str(f, "note", 3000) || null;
-  await sql`update leads set status = ${status}, assigned_to = ${who}, note = ${note}, updated_at = now() where id = ${Number(id)}`;
+  const v = { status: old.status as string, assigned_to: old.assigned_to as number | null, note: old.note as string | null };
+  if (x.status !== undefined) { if (!["new", "work", "won", "lost"].includes(x.status)) return { error: "Такого статуса нет" }; v.status = x.status; }
+  if (x.who !== undefined) {
+    v.assigned_to = x.who === null ? null : Number(x.who);
+    if (v.assigned_to && !(await sql`select 1 from admin_users where id = ${v.assigned_to} and not blocked`).length) return { error: "Такого сотрудника нет" };
+  }
+  if (typeof x.note === "string") v.note = x.note.trim().slice(0, 3000) || null;
+  if (x.status && v.status !== "new" && !v.assigned_to) v.assigned_to = me.id; // взял в работу — значит, его
   // в журнал — без текста заметки: в ней могут быть данные клиента
-  await log(me.id, "lead", `lead:${Number(id)}`, { ...(status !== old.status ? { status: [old.status, status] } : {}), ...(who !== old.assigned_to ? { who: [old.assigned_to, who] } : {}), ...(note !== old.note ? { note: "изменена" } : {}) });
-  return done();
+  const diff = { ...(v.status !== old.status ? { status: [old.status, v.status] } : {}), ...(v.assigned_to !== old.assigned_to ? { who: [old.assigned_to, v.assigned_to] } : {}), ...(v.note !== old.note ? { note: "изменена" } : {}) };
+  if (!Object.keys(diff).length) return { ok: "Сохранено" };
+  await sql`update leads set ${sql(v)}, updated_at = now() where id = ${Number(id)}`;
+  await log(me.id, "lead", `lead:${Number(id)}`, diff);
+  return done("status" in diff ? `Заявка: ${LEAD1[v.status].toLowerCase()}` : "Сохранено");
 }
+
+export type Hit = { href: string; title: string; sub: string; ph?: string };
+/** Быстрый поиск по машинам и заявкам. */
+export async function find(q: string): Promise<{ cars: Hit[]; leads: Hit[] }> {
+  await need();
+  const w = String(q).toLowerCase().slice(0, 60).split(/\s+/).filter(Boolean).slice(0, 5).map((x) => `%${x.replace(/[%_\\]/g, "\\$&")}%`), tel = String(q).replace(/\D/g, "");
+  if (!w.length) return { cars: [], leads: [] };
+  const [cs, ls] = await Promise.all([
+    sql`select id, mk, md, y, km, f, photos[1] as ph, gone_at from import_cars where ${w.reduce((a, x) => sql`${a} and concat_ws(' ', id, mk, md, tr, y) ilike ${x}`, sql`true`)} order by gone_at is not null, not (concat_ws(' ', mk, md) ilike ${w[0]}), photos = '{}', pinned desc, listed_at desc limit 7`,
+    sql`select id, name, car_title, status, created_at from leads where (${w.reduce((a, x) => sql`${a} and concat_ws(' ', name, car_title) ilike ${x}`, sql`true`)}) ${tel.length > 3 ? sql`or regexp_replace(phone, '\\D', '', 'g') like ${`%${tel}%`}` : sql``} order by created_at desc limit 5`,
+  ]);
+  return { cars: cs.map((c) => { const t = tidyName(c.mk, c.md); return { href: `/cars/${c.id}/`, title: `${iName(t)} ${c.y}`, sub: c.gone_at ? "уже продана" : `${n(c.km)} км, ${FUEL[c.f]}`, ph: c.ph ? PHOTO + c.ph : undefined }; }),
+    leads: ls.map((l) => ({ href: `/leads/${l.id}/`, title: l.name, sub: `${l.car_title ?? "без машины"}, ${LEAD1[l.status].toLowerCase()}` })) };
+}
+
 export async function deleteLead(id: number): Promise<Res> {
   const me = await need("owner");
   await sql`delete from leads where id = ${Number(id)}`;
   await log(me.id, "lead_del", `lead:${Number(id)}`);
-  revalidatePath("/", "layout");
-  redirect("/leads/");
+  return { ok: "Заявка удалена" }; // страницу не обновляем: её уже нет, уводит кнопка
 }
 
-export async function addMember(_: Res, f: FormData): Promise<Res> {
+export async function addMember(mail: string): Promise<Res> {
   const me = await need("owner");
-  const email = str(f, "email", 120).toLowerCase();
+  const email = String(mail).trim().slice(0, 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Проверьте почту" };
   const [u] = await sql`insert into admin_users (email) values (${email}) on conflict do nothing returning id`;
   if (!u) return { error: "Эта почта уже в списке" };
   await log(me.id, "member_add", `user:${u.id}`);
-  return done("Добавлен. Пусть войдёт через dot ID с этой почтой");
+  return done("Готово. Пусть войдёт через dot ID с этой почтой");
 }
 export async function memberAct(id: number, act: "block" | "unblock" | "reset"): Promise<Res> {
   const me = await need("owner");
@@ -132,5 +160,5 @@ export async function memberAct(id: number, act: "block" | "unblock" | "reset"):
   else await sql`update admin_users set blocked = ${act === "block"} where id = ${uid}`;
   if (act !== "unblock") await sql`delete from admin_sessions where user_id = ${uid}`;
   await log(me.id, `member_${act}`, `user:${uid}`);
-  return done();
+  return done(act === "block" ? "Доступ закрыт" : act === "unblock" ? "Доступ возвращён" : "Коды сброшены");
 }

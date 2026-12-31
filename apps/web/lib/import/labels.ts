@@ -1,5 +1,6 @@
-import { translated } from "../i18n";
+import { getLang, translated } from "../i18n";
 import { evRange } from "./ev-range.ts";
+import { CITY, shortTrim } from "./names.ts";
 import type { ICar } from "./types.ts";
 
 export const FUELS = ["ev", "phev", "erev", "hybrid", "petrol", "diesel"] as const;
@@ -12,7 +13,7 @@ export const FUEL_WHY = translated({
   petrol: "Обычный бензиновый двигатель. Чем старше машина и больше объём, тем дороже растаможка.",
   diesel: "Дизельный двигатель. Чем старше машина и больше объём, тем дороже растаможка.",
 });
-const BODY = { suv: "внедорожник", sedan: "седан", minivan: "минивэн" } as Record<string, string>;
+const BODY = { suv: "внедорожник", sedan: "седан", minivan: "минивэн", hatch: "хэтчбек", wagon: "универсал" } as Record<string, string>;
 export const BODY_L = translated(BODY);
 const COLOR = { black: "чёрный", white: "белый", silver: "серебристый", grey: "серый", blue: "синий", green: "зелёный", red: "красный", orange: "оранжевый", gold: "золотистый", purple: "фиолетовый", brown: "коричневый", beige: "бежевый" } as Record<string, string>;
 export const COLOR_L = translated(COLOR);
@@ -20,6 +21,10 @@ export const COLOR_L = translated(COLOR);
 export const colorRu = (k?: string) => (k ? COLOR[k] : undefined), bodyRu = (k?: string) => (k ? BODY[k] : undefined);
 export const AGE_L = translated({ new: "до 1 года", "1to3": "1–3 года", "3to7": "старше 3 лет" });
 
-export const iName = (c: Pick<ICar, "mk" | "md">) => `${c.mk} ${c.md}`;
+export { iName } from "./names.ts";
+/** Города складов поставщика. */
+export const cityOf = (c?: string) => (c ? (getLang() === "uz" ? c : CITY[c] ?? c) : undefined);
 export const rangeOf = (c: ICar) => evRange({ brand: c.mk, model: c.md, trim: c.tr, powertrain: c.f });
 
+/** Комплектация для показа; сырая строка остаётся в tr: по ней узнаём запас хода. */
+export const trimOf = (c: Pick<ICar, "tr">) => shortTrim(c.tr);

@@ -1,10 +1,10 @@
 // npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carPrice, parseMarkup } from "../lib/markup.ts";
-import { canonicalModel, cleanTrim } from "../../web/lib/import/names.ts";
+import { carPrice, parseMarkup, ruleFor } from "../lib/markup.ts";
+import { bodyOf, canonicalModel, cleanTrim, iName, modelByZh, shortTrim, tidyName } from "../../web/lib/import/names.ts";
 import { evRange } from "../../web/lib/import/ev-range.ts";
-import { type Rates, canImport, turnkey } from "../../web/lib/import/types.ts";
+import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/types.ts";
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
@@ -77,4 +77,25 @@ test("коды приложения: образец из RFC 6238, повтор 
   assert.equal(totpStep(k, "287082", 0, 300_000), null);
   assert.equal(unseal(seal(k)), k);
   assert.match(newSecret(), /^[A-Z2-7]{32}$/);
+});
+test("что скрываем: возраст, Евро-4, не легковые", () => {
+  assert.equal(banOf({ f: "petrol", y: 2018 }, R, now), "age");
+  assert.equal(banOf({ f: "petrol", y: 2018 }, { ...R, maxAge: 10 }, now), null);
+  assert.equal(banOf({ f: "petrol", y: 2010 }, { ...R, maxAge: 30 }, now), "euro");
+  assert.equal(banOf({ f: "ev", y: 2010 }, R, now), null);
+  assert.equal(banOf({ f: "petrol", y: 2025, mk: "Great Wall", md: "Wingle 7" }, R, now), "cargo");
+});
+test("названия: без повторов и чужих имён, кузов по модели", () => {
+  assert.deepEqual(tidyName("Avita", "11"), { mk: "Avatr", md: "11" });
+  assert.equal(iName({ mk: "MINI", md: "MINI" }), "MINI");
+  assert.equal(modelByZh("海狮07", "BYD", "Seal 07 DM-i"), "Sealion 07 DM-i");
+  assert.equal(modelByZh("海豹07", "BYD", "Seal 07 DM-i"), "Seal 07 DM-i");
+  assert.equal(modelByZh("科沃兹", "Chevrolet", "Cruze"), "Cavalier");
+  assert.equal(bodyOf("BYD", "Dolphin", "sedan"), "hatch");
+  assert.equal(shortTrim("Off-Road Beijing Off-Road BAIC Off-Road BJ40 2023 Model Champion")?.includes("BJ40"), false);
+});
+test("для машины работает самое точное правило", () => {
+  const m = parseMarkup('{"default":15,"rules":[{"brand":"BYD","pct":5},{"fuel":"ev","pct":10}]}');
+  assert.equal(ruleFor(1, { brand: "BYD", fuel: "ev" }, m)?.pct, 5);
+  assert.equal(ruleFor(1, { brand: "NIO", fuel: "petrol" }, m), undefined);
 });

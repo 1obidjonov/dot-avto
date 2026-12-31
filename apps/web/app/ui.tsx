@@ -2,7 +2,8 @@
 import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Car, type Market, LOW, place, TRANS, ago, ageDays, carHref, carName, isImp, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
@@ -126,25 +127,36 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
   );
 }
 
-export function Sheet({ title, onClose, children, foot }: { title: string; onClose: () => void; children: React.ReactNode; foot: React.ReactNode }) {
+/** Окно поверх страницы. Живёт в body: внутри липких и анимированных блоков его перекрывали бы соседи. */
+export function Sheet({ title, onClose, children, foot, cls = "" }: { title: string; onClose: () => void; children: React.ReactNode; foot?: React.ReactNode; cls?: string }) {
+  const box = useRef<HTMLDivElement>(null), close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const el = box.current!, back = document.activeElement as HTMLElement | null;
+    if (!el.contains(back)) el.focus({ preventScroll: true });
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab") return;
+      const f = [...el.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not([tabindex='-1']), select, textarea")];
+      if (!f.length) return;
+      const [a, z] = [f[0], f[f.length - 1]], now = document.activeElement;
+      if (e.shiftKey ? now === a || now === el : now === z) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
+    };
     document.addEventListener("keydown", k);
     const o = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; };
-  }, [onClose]);
-  return (
+    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = o; back?.focus?.({ preventScroll: true }); };
+  }, []);
+  return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`sheet ${cls}`} role="dialog" aria-modal="true" aria-label={title} ref={box} tabIndex={-1}>
         <div className="grab" />
         <div className="sh"><span className="h2">{title}</span><button className="ibtn" onClick={onClose} aria-label={t("Закрыть")}><Glyph name="x" s="sm" /></button></div>
         <div className="sc">{children}</div>
-        <div className="sf">{foot}</div>
+        {foot && <div className="sf">{foot}</div>}
       </div>
-    </>
-  );
+    </>, document.body);
 }
 
 export function CardSkeleton({ n = 6 }: { n?: number }) {
@@ -159,18 +171,20 @@ export function Brand() {
 }
 
 // ── уведомления ─────────────────────────────────────
-let push: ((s: string) => void) | null = null;
-export const toast = (s: string) => push?.(t(s));
+type Act = { label: string; run: () => void };
+let push: ((s: string, act?: Act) => void) | null = null;
+/** Сообщение внизу экрана; act — кнопка рядом, например «Вернуть». */
+export const toast = (s: string, act?: Act) => push?.(t(s), act);
 export function Toaster() {
-  const [msg, setMsg] = useState<{ s: string; k: number } | null>(null);
+  const [msg, setMsg] = useState<{ s: string; k: number; act?: Act } | null>(null);
   useEffect(() => {
-    push = (s) => setMsg({ s, k: Date.now() });
+    push = (s, act) => setMsg({ s, k: Date.now(), act });
     return () => { push = null; };
   }, []);
   useEffect(() => {
     if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 3200);
+    const t = setTimeout(() => setMsg(null), msg.act ? 6000 : 3200);
     return () => clearTimeout(t);
   }, [msg]);
-  return msg ? <div key={msg.k} className="toast" role="status"><i />{msg.s}</div> : null;
+  return msg ? <div key={msg.k} className="toast" role="status"><i />{msg.s}{msg.act && <button onClick={() => { msg.act!.run(); setMsg(null); }}>{t(msg.act.label)}</button>}</div> : null;
 }

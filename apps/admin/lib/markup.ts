@@ -14,7 +14,8 @@ export function parseMarkup(raw: string | undefined): Markup {
   return m;
 }
 
-export function carPrice(cost: number, c: { brand: string; fuel: string }, m: Markup, step = 100) {
+/** Правило, по которому считается цена машины; undefined — общая наценка. */
+export function ruleFor(cost: number, c: { brand: string; fuel: string }, m: Markup) {
   const weight = (r: Rule) => (r.brand ? 4 : 0) + (r.fuel ? 2 : 0) + (r.min != null || r.max != null ? 1 : 0);
   let best: Rule | undefined;
   for (const r of m.rules) {
@@ -24,6 +25,9 @@ export function carPrice(cost: number, c: { brand: string; fuel: string }, m: Ma
     if (r.max != null && cost >= r.max) continue;
     if (!best || weight(r) >= weight(best)) best = r;
   }
-  const raw = cost * (1 + (best?.pct ?? m.default) / 100) + (best?.fixed ?? 0);
+  return best;
+}
+export function carPrice(cost: number, c: { brand: string; fuel: string }, m: Markup, step = 100) {
+  const best = ruleFor(cost, c, m), raw = cost * (1 + (best?.pct ?? m.default) / 100) + (best?.fixed ?? 0);
   return Math.ceil(Math.round(raw * 100) / 100 / step) * step;
 }

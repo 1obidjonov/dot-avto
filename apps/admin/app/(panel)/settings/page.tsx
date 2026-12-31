@@ -15,7 +15,7 @@ export default async function Settings() {
         <div className="a-days">{f("d1", "Дней от", s.days[0])}{f("d2", "до", s.days[1])}<span className="hint">По этому сроку считаем возраст машины на таможне.</span></div></section>
       <section className="panel a-f"><h2 className="h2">Таможня</h2>{f("brv", "БРВ, сум", s.brv)}
         {f("utilFree", "Без утильсбора: электромобили и гибриды до, $", s.utilFree, "Пусто, пока отмена не вступила в силу. В декабре 2026 объявили предел 20 000 $.")}
-        <label className="a-ck"><input type="checkbox" name="erevAsEv" defaultChecked={s.erevAsEv} /><span>Считать электро с генератором электромобилем<br /><span className="hint">Без пошлины и предела в 7 лет. Включайте, только если брокер подтвердил.</span></span></label></section>
+        <label className="a-ck"><input type="checkbox" name="erevAsEv" defaultChecked={s.erevAsEv} /><span>Считать электро с генератором электромобилем<br /><span className="hint">Пошлина 0% вместо 15–30%. По тексту закона это гибрид, включайте, только если таможня подтвердила.</span></span></label></section>
       <section className="panel a-f"><h2 className="h2">Курс</h2>
         {f("usdUzs", "Сум за доллар", s.usdUzs, `Пусто: курс ЦБ${fx ? `, сейчас ${n(fx.usdUzs)}` : ""}.`)}{f("usdCny", "Юаней за доллар", s.usdCny, `Пусто: по ЦБ${fx ? `, сейчас ${fx.usdCny.toFixed(2).replace(".", ",")}` : ""}.`)}</section>
       <section className="panel a-f"><h2 className="h2">Связь</h2>

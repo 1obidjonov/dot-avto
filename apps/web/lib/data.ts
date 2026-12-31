@@ -17,7 +17,12 @@ export type Car = {
   x?: Details;
   // короткие поля ленты для фильтров
   cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1; tg?: 1; ob?: 1; kr?: 1; dr?: string;
+  // машины из Китая (id отрицательный, чтобы не совпасть с местными; цена — под ключ)
+  b?: string; pl?: 1; top?: boolean; m?: Market;
 };
+/** Страница машины: у машин из Китая — своя. */
+export const isImp = (id: number) => id < 0;
+export const carHref = (id: number) => (isImp(id) ? `/import/car/?id=${-id}` : `/car/?id=${id}`);
 export type Data = { updated: string; sold7?: number; items: Car[] };
 
 /** «1 канал», «3 канала», «5 каналов». */

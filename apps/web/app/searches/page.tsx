@@ -4,26 +4,28 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { fmt, plural } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
-import { EMPTY, type FKey, fromQuery, matcher } from "@/lib/filters";
+import { useImport } from "@/lib/import/feed";
+import { EMPTY, type FKey, fromQuery, isImpQ, matcher } from "@/lib/filters";
 import { parseQuery } from "@/lib/search";
 import { store, useStore } from "@/lib/store";
 import { DotLoader, Glyph } from "../dots";
 
 export default function Searches() {
   const me = useStore();
-  const feed = useFeed();
+  const local = useFeed(), china = useImport(me.searches.some((s) => isImpQ(s.q)));
   // для каждого поиска: сколько машин сейчас и сколько новых с последнего просмотра
   const stats = useMemo(() => {
-    if (!feed) return new Map<string, { all: number; fresh: number }>();
-    return new Map(me.searches.map((s) => {
+    return new Map<string, { all: number; fresh: number }>(me.searches.flatMap((s) => {
+      const feed = isImpQ(s.q) ? china?.cat : local;
+      if (!feed) return [];
       const f = fromQuery(s.q);
       const parsed = parseQuery(f.q, feed.dict);
       const eff = { ...f } as Record<string, string | boolean>;
       for (const [k, v] of Object.entries(parsed.filters)) if (eff[k] === EMPTY[k as FKey]) eff[k] = v as string | boolean;
       const xs = feed.data.items.filter(matcher(eff as typeof f, feed.market));
-      return [s.id, { all: xs.length, fresh: xs.filter((c) => c.d && new Date(c.d).getTime() > s.seen).length }];
+      return [[s.id, { all: xs.length, fresh: xs.filter((c) => c.d && new Date(c.d).getTime() > s.seen).length }] as [string, { all: number; fresh: number }]];
     }));
-  }, [feed, me.searches]);
+  }, [local, china, me.searches]);
   return (
     <main className="wrap">
       <div className="page-h">
@@ -49,7 +51,7 @@ export default function Searches() {
                 </div>
                 <div className="tp">
                   {st ? <span className="newn">{st.fresh > 0 && <i />}{st.fresh > 0 ? `${fmt(st.fresh)} ${plural(st.fresh, "новая", "новые", "новых")} · ` : ""}{fmt(st.all)} {plural(st.all, "машина", "машины", "машин")}</span> : <DotLoader />}
-                  <Link className="btn sm" href={`/cars/?${s.q}`} onClick={() => store.seenSearch(s.id)}>{t("Смотреть")}</Link>
+                  <Link className="btn sm" href={`${isImpQ(s.q) ? "/import/" : "/cars/"}?${s.q}`} onClick={() => store.seenSearch(s.id)}>{t("Смотреть")}</Link>
                 </div>
               </div>);
           })}

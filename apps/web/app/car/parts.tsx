@@ -8,11 +8,11 @@ import { Glyph } from "../dots";
 import { FavButton, NoPhoto, Photo, toast } from "../ui";
 
 /** «← К поиску»: если пришли из ленты — назад с сохранённым местом, иначе на главную. */
-export function Back() {
+export function Back({ href = "/cars/" }: { href?: string }) {
   const [fromFeed, setFromFeed] = useState(false);
   useEffect(() => { setFromFeed(!!document.referrer && new URL(document.referrer).origin === location.origin || history.length > 1); }, []);
   return (
-    <Link href="/cars/" className="link" onClick={(e) => { if (fromFeed && history.length > 1) { e.preventDefault(); history.back(); } }}>
+    <Link href={href} className="link" onClick={(e) => { if (fromFeed && history.length > 1) { e.preventDefault(); history.back(); } }}>
       <Glyph name="left" s="sm" /> {t("К поиску")}
     </Link>
   );
@@ -105,10 +105,10 @@ async function share(title: string) {
 }
 
 /** Главные действия: открыть объявление (там контакты), в избранное, поделиться. */
-export function Actions({ c, url, title }: { c: Car; url: string; title: string }) {
+export function Actions({ c, url, title, main }: { c: Car; url?: string; title: string; main?: React.ReactNode }) {
   return (
     <div className="actions">
-      <a className="btn" href={url} target="_blank" rel="noopener"><span>{t("Связаться")}<span className="long"> {t("с продавцом")}</span></span><Glyph name="ext" s="sm" /></a>
+      {main ?? <a className="btn" href={url} target="_blank" rel="noopener"><span>{t("Связаться")}<span className="long"> {t("с продавцом")}</span></span><Glyph name="ext" s="sm" /></a>}
       <FavButton c={c} className="ibtn" />
       <button className="ibtn" onClick={() => share(title)} aria-label={t("Поделиться")} title={t("Поделиться")}><Glyph name="share" s="sm" /></button>
     </div>
@@ -116,7 +116,7 @@ export function Actions({ c, url, title }: { c: Car; url: string; title: string 
 }
 
 /** Нижняя панель телефона: появляется, когда карточка цены ушла с экрана. */
-export function BuyBar({ c, url, rate }: { c: Car; url: string; rate: number }) {
+export function BuyBar({ c, url, rate, onAsk }: { c: Car; url?: string; rate: number; onAsk?: () => void }) {
   const [show, setShow] = useState(false);
   const { settings } = useStore();
   useEffect(() => {
@@ -131,7 +131,8 @@ export function BuyBar({ c, url, rate }: { c: Car; url: string; rate: number }) 
     <div className={`buybar ${show ? "show" : ""}`} aria-hidden={!show}>
       <div className="pp"><b className="tnum">{c.p ? main.split(" ")[0] : main}</b><span className="lbl">{c.p ? main.split(" ").slice(1).join(" ") : ""}</span></div>
       <FavButton c={c} className="ibtn" />
-      <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>{t("Связаться")}<Glyph name="ext" s="sm" /></a>
+      {onAsk ? <button className="btn" onClick={onAsk} tabIndex={show ? 0 : -1}>{t("Оставить заявку")}</button>
+        : <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={show ? 0 : -1}>{t("Связаться")}<Glyph name="ext" s="sm" /></a>}
     </div>
   );
 }

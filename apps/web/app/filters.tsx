@@ -78,7 +78,7 @@ function Switch({ on, label, count, onToggle, glyph }: { on: boolean; label: str
 }
 
 /** Марки: подборки одним нажатием, затем любую марку можно включить (показывать только её и другие отмеченные) или скрыть. */
-function Brands({ f, set, makes, items }: { f: F; set: Set; makes: [string, number][]; items: Car[] }) {
+function Brands({ f, set, makes, items, imp }: { f: F; set: Set; makes: [string, number][]; items: Car[]; imp: boolean }) {
   const [all, setAll] = useState(false);
   const [q, setQ] = useState("");
   const inc = brands(f.mk), exc = brands(f.xmk);
@@ -98,7 +98,7 @@ function Brands({ f, set, makes, items }: { f: F; set: Set; makes: [string, numb
     <div className="brands">
       <div className="chips">
         <button className={`chip ${!inc.length && !exc.length ? "on" : ""}`} onClick={() => put([], [])}>{t("Все марки")}</button>
-        {COLS.map((c) => <button key={c.key} className={`chip ${col?.key === c.key ? "on" : ""}`} title={t(c.sub)}
+        {COLS.filter((c) => !imp || (c.key !== "ino" && colFilter(c, items).mk)).map((c) => <button key={c.key} className={`chip ${col?.key === c.key ? "on" : ""}`} title={t(c.sub)}
           onClick={() => { const v = colFilter(c, items); set(col?.key === c.key ? { mk: "", xmk: "", md: "" } : v); }}>{t(c.title)}</button>)}
       </div>
       {exc.length > 0 && <p className="sm dim br-hid">{t("Скрыто:")} {exc.length <= 3 ? exc.join(", ") : t("{a} и ещё {n}", { a: exc.slice(0, 3).join(", "), n: exc.length - 3 })}
@@ -123,7 +123,7 @@ function Brands({ f, set, makes, items }: { f: F; set: Set; makes: [string, numb
 
 const BINS = 28;
 
-export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: Car[]; market: Mk }) {
+export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set: Set; items: Car[]; market: Mk; imp?: boolean }) {
   // счётчики вариантов: для каждого фильтра — по выборке без него самого
   const facet = (skip: FKey | FKey[]) => items.filter(matcher(f, market, skip));
   const makes = useMemo(() => [...countBy(facet(["mk", "xmk", "md"]), (c) => c.mk)].sort((a, b) => b[1] - a[1]), [items, f, market]);
@@ -133,10 +133,11 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
   const fuels = useMemo(() => countBy(facet("f"), (c) => (c.f === "gas_petrol" || c.f === "methane_petrol" ? "gas" : c.f)), [items, f, market]);
   const poss = useMemo(() => countBy(facet("ps"), (c) => (c.ps ? String(c.ps) : null)), [items, f, market]);
   const colors = useMemo(() => [...countBy(facet("cl"), (c) => c.cl)].sort((a, b) => b[1] - a[1]).slice(0, 10), [items, f, market]);
+  const bodies = useMemo(() => [...countBy(facet("b"), (c) => c.b)].sort((a, b) => b[1] - a[1]), [items, f, market]);
   const priced = useMemo(() => facet(["pFrom", "pTo"]).filter((c) => c.p), [items, f, market]);
   const flags = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo"] as FKey[]) {
+    for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "pl"] as FKey[]) {
       const xs = facet(k);
       out[k] = xs.filter((c) => k === "low" ? (market(c)?.diff ?? 0) <= LOW : k === "photo" ? c.ph.length > 0 : k === "rs" ? isRs(c) : !!c[k as "pz"]).length;
     }
@@ -171,12 +172,12 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
     <div className="fl">
       <div className="fg">
         <span className="lbl">{t("Марки")}</span>
-        <Brands f={f} set={set} makes={makes} items={items} />
+        <Brands f={f} set={set} makes={makes} items={items} imp={imp} />
         {one && models.length > 0 && <div style={{ marginTop: 10 }}><Combo label={`${t("Модель")} ${one}`} value={f.md} placeholder={t("Любая модель")} options={models} onPick={(v) => set({ md: v })} /></div>}
       </div>
 
       <div className="fg">
-        <div className="hd"><span className="lbl">{t("Цена, $")}</span>{(f.pFrom || f.pTo) && <button className="link" onClick={() => set({ pFrom: "", pTo: "" })}>{t("сбросить")}</button>}</div>
+        <div className="hd"><span className="lbl">{imp ? t("Цена под ключ, $") : t("Цена, $")}</span>{(f.pFrom || f.pTo) && <button className="link" onClick={() => set({ pFrom: "", pTo: "" })}>{t("сбросить")}</button>}</div>
         <DotHisto bins={bins} rows={8} sel={sel} onPick={pick} />
         <div className="mono dim" style={{ display: "flex", justifyContent: "space-between", margin: "0 0 10px", fontSize: 11 }}><span>0</span><span>{fmt(PRICE_MAX / 2)}</span><span>{fmt(PRICE_MAX)}+</span></div>
         <div className="pair">
@@ -186,7 +187,7 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
             onChange={(e) => set({ pTo: e.target.value.replace(/\D/g, "") })} /></label>
         </div>
         <div className="chips" style={{ marginTop: 12 }}>
-          {[5000, 8000, 12000, 20000].map((v) => (
+          {(imp ? [15000, 20000, 30000, 50000] : [5000, 8000, 12000, 20000]).map((v) => (
             <button key={v} className={`chip ${f.pTo === String(v) && !f.pFrom ? "on" : ""}`} onClick={() => set({ pFrom: "", pTo: f.pTo === String(v) && !f.pFrom ? "" : String(v) })}>{t("до {v}", { v: fmt(v) })}</button>))}
         </div>
       </div>
@@ -200,7 +201,7 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
             onChange={(e) => set({ yTo: e.target.value.replace(/\D/g, "") })} /></label>
         </div>
         <div className="chips" style={{ marginTop: 12 }}>
-          {[yearNow - 1, 2020, 2015, 2010].map((y) => (
+          {(imp ? [yearNow - 1, yearNow - 2, yearNow - 3, yearNow - 5] : [yearNow - 1, 2020, 2015, 2010]).map((y) => (
             <button key={y} className={`chip ${f.yFrom === String(y) && !f.yTo ? "on" : ""}`} onClick={() => set({ yTo: "", yFrom: f.yFrom === String(y) && !f.yTo ? "" : String(y) })}>{t("от {v}", { v: y })}</button>))}
         </div>
       </div>
@@ -224,17 +225,25 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
       <div className="fg">
         <span className="lbl">{t("Топливо")}</span>
         <div className="chips">
-          {FUEL_GROUPS.map(([k, l]) => {
+          {FUEL_GROUPS.filter(([k]) => !imp || k !== "gas").map(([k, l]) => {
             const n = fuels.get(k) ?? 0;
             return <button key={k} className={`chip ${f.f === k ? "on" : ""} ${!n && f.f !== k ? "zero" : ""}`} onClick={() => set({ f: f.f === k ? "" : k })}>{t(l)}<span className="c">{fmt(n)}</span></button>;
           })}
         </div>
       </div>
 
-      <div className="fg">
+      {bodies.length > 0 && (
+        <div className="fg">
+          <span className="lbl">{t("Кузов")}</span>
+          <div className="chips">
+            {bodies.map(([k, n]) => <button key={k} className={`chip ${f.b === k ? "on" : ""}`} onClick={() => set({ b: f.b === k ? "" : k })}>{t(k)}<span className="c">{fmt(n)}</span></button>)}
+          </div>
+        </div>)}
+
+      {!imp && <div className="fg">
         <span className="lbl">{t("Регион")}</span>
         <Combo label={t("Регион")} value={f.rg} placeholder={t("Весь Узбекистан")} options={regions} onPick={(v) => set({ rg: v })} />
-      </div>
+      </div>}
 
       {poss.size > 0 && (
         <div className="fg">
@@ -256,15 +265,17 @@ export function FilterPanel({ f, set, items, market }: { f: F; set: Set; items: 
         </div>)}
 
       <div className="fg">
-        <span className="lbl">{t("Состояние и сделка")}</span>
+        <span className="lbl">{imp ? t("Дополнительно") : t("Состояние и сделка")}</span>
         <Switch on={f.low} label={t("Ниже рынка")} count={flags.low} onToggle={() => tog("low")} glyph="percent" />
-        <Switch on={f.pz} label={t("Чистая краска")} count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
-        <Switch on={f.tg} label={t("Торг уместен")} count={flags.tg} onToggle={() => tog("tg")} />
-        <Switch on={f.kr} label={t("Возможен кредит")} count={flags.kr} onToggle={() => tog("kr")} />
-        <Switch on={f.rs} label={t("Только рассрочка")} count={flags.rs} onToggle={() => tog("rs")} />
-        <Switch on={f.ob} label={t("Обмен")} count={flags.ob} onToggle={() => tog("ob")} />
-        <Switch on={f.dr} label={t("Полный привод")} count={flags.dr} onToggle={() => tog("dr")} />
-        <Switch on={f.photo} label={t("Только с фото")} count={flags.photo} onToggle={() => tog("photo")} glyph="camera" />
+        {imp ? <Switch on={f.pl} label={t("Зарядка от розетки")} count={flags.pl} onToggle={() => tog("pl")} /> : <>
+          <Switch on={f.pz} label={t("Чистая краска")} count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
+          <Switch on={f.tg} label={t("Торг уместен")} count={flags.tg} onToggle={() => tog("tg")} />
+          <Switch on={f.kr} label={t("Возможен кредит")} count={flags.kr} onToggle={() => tog("kr")} />
+          <Switch on={f.rs} label={t("Только рассрочка")} count={flags.rs} onToggle={() => tog("rs")} />
+          <Switch on={f.ob} label={t("Обмен")} count={flags.ob} onToggle={() => tog("ob")} />
+          <Switch on={f.dr} label={t("Полный привод")} count={flags.dr} onToggle={() => tog("dr")} />
+          <Switch on={f.photo} label={t("Только с фото")} count={flags.photo} onToggle={() => tog("photo")} glyph="camera" />
+        </>}
       </div>
 
       <div className="fg">

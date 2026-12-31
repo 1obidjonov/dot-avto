@@ -16,11 +16,12 @@ const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches
   { href: "/me/", label: "Профиль", g: "user" },
 ];
 
-/** Раздел «Из Китая» живёт на своём субдомене: у него своё короткое меню. */
+/** В разделе «Из Китая» меню то же, только первым стоит сам раздел. */
 const IMPORT_TABS: typeof TABS = [
   { href: "/import/", label: "Из Китая", g: "car" },
-  { href: "/import/calc/", label: "Калькулятор", g: "percent" },
   { href: "/cars/", label: "В Узбекистане", g: "search" },
+  { href: "/saved/", label: "Избранное", g: "heart", key: "fav" },
+  { href: "/searches/", label: "Поиски", g: "bell", key: "searches" },
 ];
 
 /** Рус / Öz: выбор хранится на устройстве, интерфейс перерисовывается целиком. */
@@ -57,9 +58,9 @@ function Frame({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("scroll", on);
   });
   const imp = path.startsWith("/import"), tabs = imp ? IMPORT_TABS : TABS;
-  const isOn = (href: string) => (href === "/import/" ? imp && !path.startsWith("/import/calc") : href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
+  const isOn = (href: string) => (href === "/import/" ? imp : href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
   const count = (k?: "fav" | "searches") => (k === "fav" ? s.fav.length : k === "searches" ? s.searches.length : 0);
-  const onCar = path.startsWith("/car/");
+  const onCar = path.startsWith("/car/") || path.startsWith("/import/car/");
 
   return (
     <>

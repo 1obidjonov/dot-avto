@@ -41,12 +41,15 @@ export default function Calc() {
           {f !== "ev" && inp(t("объём двигателя, см³"), cc, setCc)}
           <div className="fg"><span className="lbl">{t("возраст на день прибытия")}</span><div className="chips">{(["new", "1to3", "3to7"] as const).map((x) => <button key={x} aria-pressed={a === x} className={`chip ${a === x ? "on" : ""}`} onClick={() => setA(x)}>{AGE_L[x]}</button>)}</div></div>
         </section>
-        <section>{k && rates ? <><Breakdown k={k} rates={rates} /><p className="sm dim">{t("Курс ЦБ: 1 $ = {n} сум", { n: fmt(rates.usdUzs) })} · {t("БРВ {n} сум", { n: fmt(rates.brvUzs) })}</p></> : <DotLoader />}</section>
+        <section>{k && rates ? <><div className="panel"><Breakdown k={k} rates={rates} /></div><p className="sm dim">{t("Курс ЦБ: 1 $ = {n} сум", { n: fmt(rates.usdUzs) })} · {t("БРВ {n} сум", { n: fmt(rates.brvUzs) })}</p></> : <DotLoader />}</section>
       </div>
       <section className="panel safe" style={{ marginTop: 24 }}><Glyph name="doc" s="sm" /><div className="sm dim" style={{ display: "grid", gap: 8 }}>
-        <span>{t("Машины с бензиновым или дизельным двигателем, включая все гибриды, можно ввезти не старше 7 лет. Для электромобилей ограничения нет.")}</span>
-        <span>{t("Без пошлины ввозятся только электромобили. Гибриды до года платят 15%, старше — как бензиновые.")}</span>
+        <b style={{ fontWeight: 500, color: "var(--fg)" }}>{t("Откуда ставки")}</b>
+        <span>{t("Пошлина. Электромобиль: 0%. Гибрид: 15% до года, 30% старше. Бензин и дизель: процент от стоимости и доплата за объём, больше с возрастом.")} <a className="link" href="https://lex.uz/ru/docs/3802366" target="_blank" rel="noopener">{t("Постановление ПП-3818")}</a></span>
+        <span>{t("Утилизационный сбор. Зависит от объёма двигателя и от того, прошло ли три года с выпуска.")} <a className="link" href="https://lex.uz/ru/docs/4848953" target="_blank" rel="noopener">{t("Размеры сбора")}</a></span>
+        <span>{t("НДС 12% берётся со стоимости машины вместе с доставкой и пошлиной.")} <a className="link" href="https://lex.uz/ru/docs/4674893" target="_blank" rel="noopener">{t("Налоговый кодекс, статья 254")}</a></span>
+        <span>{t("Расчёт верен, если происхождение машины подтверждено. Без этого таможня добавит от 5 до 20% стоимости.")} <a className="link" href="https://lex.uz/ru/docs/2876352" target="_blank" rel="noopener">{t("Таможенный кодекс, статья 300¹")}</a></span>
         <span>{t("В декабре 2026 объявили об отмене утилизационного сбора на электромобили и гибриды до 20 000 $. Когда она заработает, обновим расчёт.")}</span>
-        <span>{t("Ставки на октябрь 2026. Расчёт предварительный.")}</span></div></section>
+        <span>{t("Ставки на декабрь 2026. Точную сумму определит таможня.")}</span></div></section>
     </main>);
 }

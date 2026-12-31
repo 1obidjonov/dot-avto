@@ -6,14 +6,15 @@ import { canonicalModel, cleanTrim } from "../../web/lib/import/names.ts";
 import { evRange } from "../../web/lib/import/ev-range.ts";
 import { type Rates, canImport, turnkey } from "../../web/lib/import/types.ts";
 
+import { clearanceBrv } from "../../web/lib/import/customs.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
 
 const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
 const now = new Date("2026-10-26");
 
-test("контрольный расчёт из dust.uz: Chevrolet Cruze 2022, 1.0", () => {
+test("контрольный расчёт: Chevrolet Cruze 2022, 1.0; таможенный сбор 1 БРВ до 10 000 $", () => {
   const k = turnkey({ f: "petrol", y: 2022, cc: 1000, p: 3500 }, R, now);
-  assert.deepEqual([k.duty, k.vat, k.util, k.clearanceFee, k.total], [5240, 1301, 3345, 93, 15579]);
+  assert.deepEqual([k.duty, k.vat, k.util, k.clearanceFee, k.total], [5240, 1301, 3345, 37, 15523]);
 });
 test("электромобиль без пошлины, итог равен сумме строк", () => {
   const k = turnkey({ f: "ev", y: 2025, reg: "2025-03-01", p: 15000 }, R, now);
@@ -21,7 +22,21 @@ test("электромобиль без пошлины, итог равен су
   assert.equal(k.utilBrv, 120);
   assert.equal(k.total, k.car + k.delivery + k.duty + k.vat + k.util + k.clearanceFee);
 });
-test("старше 7 лет — только электромобили", () => {
+test("ставки по ПП-3818: гибриды, большие моторы, дизель", () => {
+  const d = (f: "petrol" | "diesel" | "phev" | "erev", cc: number, reg: string, r = R) => { const k = turnkey({ f, cc, y: 0, reg, p: 17900 }, r, now); return [k.dutyRow?.pct, k.dutyRow?.usdPerCc, k.duty]; };
+  assert.deepEqual(d("phev", 1500, "2026-06-01"), [15, 0, 3000]);
+  assert.deepEqual(d("phev", 1500, "2024-10-01"), [30, 0, 6000]);
+  assert.deepEqual(d("erev", 1500, "2021-06-01"), [30, 0, 6000]);
+  assert.deepEqual(d("erev", 1500, "2021-06-01", { ...R, erevAsEv: true }), [undefined, undefined, 0]);
+  assert.deepEqual(d("petrol", 3500, "2026-06-01"), [15, 1.25, 7375]);
+  assert.deepEqual(d("petrol", 2000, "2026-06-01"), [15, 1, 5000]);
+  assert.deepEqual(d("diesel", 2000, "2026-06-01"), [15, 0.8, 4600]);
+  assert.deepEqual(d("diesel", 3000, "2024-10-01"), [30, 3, 15000]);
+});
+test("таможенный сбор растёт со стоимостью", () => {
+  assert.deepEqual([9_999, 10_000, 25_000, 40_000, 99_999, 2_000_000].map(clearanceBrv), [1, 1.5, 2.5, 4, 7, 25]);
+});
+test("старше 7 лет предлагаем только электромобили", () => {
   assert.equal(canImport({ f: "petrol", y: 2018 }, R, now), false);
   assert.equal(canImport({ f: "phev", y: 2018 }, R, now), false);
   assert.equal(canImport({ f: "ev", y: 2016 }, R, now), true);

@@ -7,12 +7,13 @@ export type F = {
   q: string; mk: string; xmk: string; md: string; yFrom: string; yTo: string; pFrom: string; pTo: string; kmTo: string;
   rg: string; f: string; tr: string; age: string; ps: string; cl: string;
   low: boolean; rs: boolean; pz: boolean; tg: boolean; ob: boolean; kr: boolean; dr: boolean; photo: boolean; sort: string;
+  b: string; pl: boolean;  // кузов и зарядка от розетки — у машин из Китая
 };
 export const EMPTY: F = {
   q: "", mk: "", xmk: "", md: "", yFrom: "", yTo: "", pFrom: "", pTo: "", kmTo: "", rg: "", f: "", tr: "", age: "", ps: "", cl: "",
-  low: false, rs: false, pz: false, tg: false, ob: false, kr: false, dr: false, photo: false, sort: "new",
+  low: false, rs: false, pz: false, tg: false, ob: false, kr: false, dr: false, photo: false, sort: "new", b: "", pl: false,
 };
-const BOOL = new Set(["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo"]);
+const BOOL = new Set(["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "pl"]);
 export type FKey = keyof F;
 /** Марки в фильтре: mk — какие показать (через запятую), xmk — какие скрыть. */
 export const brands = (s: string) => (s ? s.split(",").filter(Boolean) : []);
@@ -57,7 +58,8 @@ export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKe
     // рассрочка — отдельно: по умолчанию скрыта (цена в ней — первый взнос), переключателем — только она
     (sk.has("rs") || (f.rs ? isRs(c) : !isRs(c))) &&
     (!on("low") || (market(c)?.diff ?? 0) <= LOW) && (!on("pz") || !!c.pz) && (!on("tg") || !!c.tg) &&
-    (!on("ob") || !!c.ob) && (!on("kr") || !!c.kr) && (!on("dr") || !!c.dr) && (!on("photo") || c.ph.length > 0);
+    (!on("ob") || !!c.ob) && (!on("kr") || !!c.kr) && (!on("dr") || !!c.dr) && (!on("photo") || c.ph.length > 0) &&
+    (!on("b") || c.b === f.b) && (!on("pl") || !!c.pl);
 }
 
 export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
@@ -89,14 +91,19 @@ export function activeLabels(f: F, col?: string): { label: string; keys: FKey[] 
   if (f.kmTo) out.push({ label: t("до {v}", { v: `${fmt(+f.kmTo)} ${t("км")}` }), keys: ["kmTo"] });
   if (f.tr) out.push({ label: TRANS[f.tr] ?? f.tr, keys: ["tr"] });
   if (f.f) out.push({ label: t(FUEL_GROUPS.find(([k]) => k === f.f)?.[1] ?? f.f).toLowerCase(), keys: ["f"] });
+  if (f.b) out.push({ label: t(f.b), keys: ["b"] });
   if (f.rg) out.push({ label: t(f.rg), keys: ["rg"] });
   if (f.ps) out.push({ label: t("{n} позиция", { n: f.ps }), keys: ["ps"] });
   if (f.cl) out.push({ label: t(f.cl), keys: ["cl"] });
   if (f.age) out.push({ label: t("за {p}", { p: t(AGES.find(([k]) => k === f.age)?.[1] ?? f.age).toLowerCase() }), keys: ["age"] });
-  const flags: [FKey, string][] = [["rs", "рассрочка"], ["low", "ниже рынка"], ["pz", "чистая краска"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"]];
+  const flags: [FKey, string][] = [["rs", "рассрочка"], ["low", "ниже рынка"], ["pz", "чистая краска"], ["tg", "торг"], ["ob", "обмен"], ["kr", "кредит"], ["dr", "полный привод"], ["photo", "с фото"], ["pl", "зарядка от розетки"]];
   for (const [k, l] of flags) if (f[k]) out.push({ label: t(l), keys: [k] });
   return out;
 }
+
+/** Сохранённый поиск по машинам из Китая помечен в самой строке запроса. */
+export const IMP_Q = "imp=1";
+export const isImpQ = (q: string) => new URLSearchParams(q).get("imp") === "1";
 
 /** Имя сохранённого поиска: «Chevrolet Cobalt · 2020 г. · до 12 000 $». */
 export const describe = (f: F, col?: string) => {

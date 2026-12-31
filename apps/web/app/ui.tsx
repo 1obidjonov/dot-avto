@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { type Car, type Market, LOW, place, TRANS, ago, ageDays, carName, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
+import { type Car, type Market, LOW, place, TRANS, ago, ageDays, carHref, carName, isImp, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
 
@@ -103,10 +103,10 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
   const fresh = ageDays(c.d) < 1;
   const pc = c.pc ?? c.ph.length;
   const router = useRouter();
-  const warm = () => router.prefetch(`/car/?id=${c.id}`);  // подгружаем страницу при наведении или касании — открытие мгновенное
+  const warm = () => router.prefetch(carHref(c.id));  // подгружаем страницу при наведении или касании — открытие мгновенное
   const hot = !isRs(c) && (m?.diff ?? 0) <= HOT;
   return (
-    <Link ref={hot ? lightOnce : undefined} href={`/car/?id=${c.id}`} prefetch={false} onPointerEnter={warm} onTouchStart={warm}
+    <Link ref={hot ? lightOnce : undefined} href={carHref(c.id)} prefetch={false} onPointerEnter={warm} onTouchStart={warm}
       className={`card ${seen ? "seen" : ""} ${hot ? "glow once" : ""}`} style={{ ["--i" as string]: i % 12 }}>
       <div className="ph">
         <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} onFail={onNoPhoto} />
@@ -120,7 +120,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
         {/* все строки карточки — по одной линии и всегда на месте: карточки в сетке одной высоты */}
         <div className="status">{isRs(c) ? <span className="mk rs"><i />{t("рассрочка · первый взнос")}</span> : <MarketMark m={m} />}</div>
         <div className="spec">{specLine(c).join(" · ") || "\u00a0"}</div>
-        <div className="meta"><span>{place(c, "Узбекистан")}</span><span>{ago(c.d)}</span></div>
+        <div className="meta"><span>{isImp(c.id) ? t("под ключ в Ташкенте") : place(c, "Узбекистан")}</span><span>{ago(c.d)}</span></div>
       </div>
     </Link>
   );

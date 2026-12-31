@@ -2,8 +2,9 @@
 import { t, tv } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
-import { fmt, fmtKm } from "@/lib/data";
+import { carHref, fmt, fmtKm, isImp } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
+import { useImport } from "@/lib/import/feed";
 import { type Snap, store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
 import { Photo } from "../ui";
@@ -18,13 +19,13 @@ function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number |
         <b>{s.t}</b>
         <span className="mono">{live?.p ? `${fmt(live.p)} $` : s.p ? `${fmt(s.p)} $` : t("цена не указана")}
           {delta !== 0 && <span className={`delta ${delta < 0 ? "down" : ""}`}> {delta < 0 ? "−" : "+"}{fmt(Math.abs(delta))} $</span>}</span>
-        <span className="xs dim">{gone ? t("Продана или снята с продажи") : [fmtKm(s.km), tv(s.rg)].filter(Boolean).join(" · ")}</span>
+        <span className="xs dim">{gone ? t("Продана или снята с продажи") : [fmtKm(s.km), isImp(s.id) ? t("под ключ в Ташкенте") : tv(s.rg)].filter(Boolean).join(" · ")}</span>
       </div>
     </>
   );
   return (
     <div className={`saved-row ${gone ? "gone" : ""}`} style={{ ["--i" as string]: i }}>
-      {gone ? body : <Link href={`/car/?id=${s.id}`} style={{ display: "contents" }}>{body}</Link>}
+      {gone ? body : <Link href={carHref(s.id)} style={{ display: "contents" }}>{body}</Link>}
       {onRemove && <button className="ibtn" onClick={onRemove} aria-label={t("Убрать")}><Glyph name="x" s="sm" /></button>}
     </div>
   );
@@ -34,9 +35,12 @@ export default function Saved() {
   const me = useStore();
   const feed = useFeed();
   const [tab, setTab] = useState<"fav" | "recent">("fav");
-  const live = (id: number) => (!feed ? { p: null } : feed.byId.get(id) ?? null);
+  const china = useImport([...me.fav, ...me.recent].some((s) => isImp(s.id)));
+  // лента ещё грузится или раздел закрыт — показываем сохранённую цену, а не «продана»
+  const now = (id: number) => (isImp(id) ? china?.cat : feed)?.byId.get(id);
+  const live = (id: number) => ((isImp(id) ? china : feed) ? now(id) ?? null : { p: null });
   const list = tab === "fav" ? me.fav : me.recent;
-  const cheaper = me.fav.filter((s) => { const l = feed?.byId.get(s.id); return l?.p && s.p && l.p < s.p; }).length;
+  const cheaper = me.fav.filter((s) => { const l = now(s.id); return l?.p && s.p && l.p < s.p; }).length;
   return (
     <main className="wrap">
       <div className="page-h">

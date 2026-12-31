@@ -550,6 +550,7 @@ button.hcol { cursor: pointer; }
   .cp { grid-template-columns: minmax(0, 1fr) 400px; column-gap: 32px; align-items: start; }
   .c-gal { grid-column: 1; grid-row: 1; }
   .c-body { grid-column: 1; grid-row: 2; }
+  .c-side { grid-column: 2; grid-row: 1 / span 2; }
   .c-price, .c-price.glow { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: calc(var(--top) + 8px); }
   .buybar { display: none; }
   .hscroll { grid-auto-columns: calc((100% - 3 * var(--space-stack)) / 4); margin: 0; padding: 0; }
@@ -789,15 +790,17 @@ html[data-l="uz"]:not(.l-ok) body { visibility: hidden; }
 
 /* ── из Китая ─────────────────────────────────────── */
 .imp-lead { margin: 6px 0 0; max-width: 620px; font-size: 17px; line-height: 1.45; }
-.ibd .t2 { display: grid; gap: 4px; }
-.ibd .mono { font-size: 15px; white-space: nowrap; }
-.ibd .tot { padding-top: 20px; align-items: baseline; }
+.c-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.ibox { display: grid; gap: 8px; }
+.ibox h2, .ibox p { margin: 0; }
+.ibd .t2 { display: grid; gap: 2px; }
+.ibd .row { padding: 10px 0; font-size: 15px; }
+.ibd .mono { font-size: 14px; white-space: nowrap; }
+.ibd .tot { align-items: baseline; }
 .ibd .tot b { font-weight: 500; }
-.ibd .tot .num-s { font: 400 28px/1 var(--font-pixel); white-space: nowrap; }
+.ibd .tot .num-s { font: 400 24px/1 var(--font-pixel); white-space: nowrap; }
 .icalc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 24px; }
 .icalc label.fg { display: block; }
-select.inp { cursor: pointer; }
-select.inp option { background: var(--bg); color: var(--fg); }
 @media (min-width: 900px) { .icalc { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .thumbs { overflow-x: auto; scrollbar-width: none; }
 .thumbs::-webkit-scrollbar { display: none; }

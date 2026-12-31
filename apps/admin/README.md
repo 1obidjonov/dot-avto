@@ -16,4 +16,7 @@
 4. Раз в 6 часов по таймеру: `pnpm sync` (в окружении нужны `DATABASE_URL` и `MARKET_JSON`). Кнопка «Обновить машины» делает то же.
 5. В dot (`lib/connect.ts`, приложение `avto`) разрешить возврат на `https://<адрес админки>/login/`.
 
+**Тестовая версия на Vercel** (проект `dot-avto-admin`, папка `apps/admin`, база Neon). Таблицы создаёт сборка (`scripts/migrate.ts`). Машины обновляются только кнопкой.
+Имена и телефоны клиентов там не сохраняются (`TEST` в `lib/db.ts`): сервер не в Узбекистане.
+
 Разработка без dot: `node ../web/scripts/mock-api.mjs`, `NEXT_PUBLIC_DOT_ID=http://localhost:8787/dot`. Проверки: `pnpm test`, `npx tsc --noEmit`.

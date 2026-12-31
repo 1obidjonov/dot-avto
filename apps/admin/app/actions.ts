@@ -2,8 +2,9 @@
 // Все изменения админки. Каждое действие само проверяет вход и роль и пишет в журнал.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { need, signIn, signOut } from "../lib/auth";
-import { log, sql } from "../lib/db";
+import { log, sql, TEST } from "../lib/db";
 import { parseMarkup } from "../lib/markup";
 import { type ImportSettings, load, save } from "../lib/settings";
 import { runSync } from "../lib/sync";
@@ -66,10 +67,10 @@ export async function toggleOpen(): Promise<Res> {
 
 export async function syncNow(): Promise<Res> {
   const me = await need();
-  const [r] = await sql`select 1 from import_runs where finished_at is null and started_at > now() - interval '30 minutes'`;
+  const [r] = await sql`select 1 from import_runs where finished_at is null and started_at > now() - ${TEST ? "6 minutes" : "30 minutes"}::interval`;
   if (r) return { error: "Обновление уже идёт" };
   await log(me.id, "sync");
-  void runSync().catch((e) => console.error("sync", e.message)); // сервер живёт постоянно: загрузка идёт в фоне, итог — в import_runs
+  after(() => runSync().catch((e) => console.error("sync", e.message))); // в фоне после ответа; итог — в import_runs
   await new Promise((r) => setTimeout(r, 300));
   return done("Запущено, займёт пару минут");
 }

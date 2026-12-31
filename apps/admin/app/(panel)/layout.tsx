@@ -1,11 +1,12 @@
 import { need } from "../../lib/auth";
-import { sql } from "../../lib/db";
+import { sql, TEST } from "../../lib/db";
 import { ROLE } from "../../lib/labels";
 import { leave } from "../actions";
 import { Brand } from "../brand";
 import { Nav } from "../ui";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // «Обновить машины» работает в фоне после ответа
 export default async function Panel({ children }: { children: React.ReactNode }) {
   const me = await need();
   const [{ n }] = await sql`select count(*)::int as n from leads where status = 'new'`;
@@ -14,5 +15,5 @@ export default async function Panel({ children }: { children: React.ReactNode })
   return (
     <div className="adm"><header className="a-top"><Brand />
       <form action={leave} className="a-row"><span className="sm dim">{ROLE[me.role]}</span><button className="btn ghost sm">Выйти</button></form></header>
-      <Nav items={items} /><main className="a-main">{children}</main></div>);
+      <Nav items={items} /><main className="a-main">{TEST && <p className="sm dim">Тестовая версия. Имена и телефоны клиентов здесь не сохраняются.</p>}{children}</main></div>);
 }

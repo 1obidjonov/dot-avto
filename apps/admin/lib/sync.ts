@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { engineOf } from "../../web/lib/import/customs.ts";
 import { canImport } from "../../web/lib/import/types.ts";
 import { canonicalBrand, canonicalColor, canonicalModel, cleanTrim, translateTrim } from "../../web/lib/import/names.ts";
-import { sql } from "./db.ts";
+import { sql, TEST } from "./db.ts";
 import { PHOTO } from "./catalog.ts";
 import { load, save } from "./settings.ts";
 
@@ -80,7 +80,7 @@ async function market() {
 /** null — уже идёт другая загрузка. */
 export async function runSync(note: (s: string) => void = () => {}) {
   // зависшую (перезапуск сервера) считаем упавшей через полчаса
-  await sql`update import_runs set finished_at = now(), ok = false, detail = '{"error":"прервана"}' where finished_at is null and started_at < now() - interval '30 minutes'`;
+  await sql`update import_runs set finished_at = now(), ok = false, detail = '{"error":"прервана"}' where finished_at is null and started_at < now() - ${TEST ? '6 minutes' : '30 minutes'}::interval`;
   const [run] = await sql`insert into import_runs (detail) select '{}' where not exists (select 1 from import_runs where finished_at is null) returning id`;
   if (!run) return null;
   try {
@@ -94,6 +94,7 @@ export async function runSync(note: (s: string) => void = () => {}) {
 }
 
 async function sync(note: (s: string) => void) {
+  const until = Date.now() + (TEST ? 240_000 : 3600_000); // функция Vercel живёт 5 минут: остальные фото — следующим запуском
   let warn: string | undefined;
   await syncFx().catch((e) => { warn = `курс не обновился: ${e.message}`; });
   const near = await market().catch((e) => { warn = `нет цен Узбекистана: ${e.message}`; return null; });
@@ -126,13 +127,14 @@ async function sync(note: (s: string) => void) {
   const ids = new Set([...known.values()].map((r) => r.id));
   const freeId = () => { let n; do n = randomInt(100_000, 1_000_000); while (ids.has(n)); ids.add(n); return n; };
   let added = 0;
-  for (const r of rows) {
+  const put = async (r: Any) => {
     const [mkt_med, mkt_n] = near ? near(r) : [undefined, undefined];
     if (near) Object.assign(r, { mkt_med, mkt_n });
     const old = known.get(r.src_id);
     if (!old) { added++; await sql`insert into import_cars ${sql({ ...r, id: freeId() })}`; }
     else await sql`update import_cars set ${sql(r)}, gone_at = null where src_id = ${r.src_id}`;
-  }
+  };
+  for (let i = 0; i < rows.length; i += 50) await Promise.all(rows.slice(i, i + 50).map(put));
   const seen = rows.map((r) => r.src_id);
   const gone = await sql`update import_cars set gone_at = now() where gone_at is null and not (src_id = any(${seen}))`;
   note(`машин ${rows.length}, новых ${added}`);
@@ -143,7 +145,7 @@ async function sync(note: (s: string) => void) {
   const queue = rows.filter((r) => !known.get(r.src_id)?.n && canImport(r, rates)).map((r) => r.src_id as string);
   let done = 0, failed = 0;
   await Promise.all(Array.from({ length: 5 }, async () => {
-    for (let s; (s = queue.pop());) {
+    for (let s; Date.now() < until && (s = queue.pop());) {
       let ph: string[] = [];
       try { const r = await get(`${API}/${s}`); ph = ((r.data ?? r).images ?? []).map(cut).filter(Boolean).slice(0, MAX_PHOTOS); }
       catch { failed++; }
@@ -151,5 +153,5 @@ async function sync(note: (s: string) => void) {
       if (++done % 300 === 0) note(`фото: ${done}`);
     }
   }));
-  return { found: rows.length, added, gone: gone.count, skipped, photos: done, photoFails: failed, ...(warn ? { warn } : {}) };
+  return { found: rows.length, added, gone: gone.count, skipped, photos: done, photoFails: failed, ...(queue.length ? { photosLeft: queue.length } : {}), ...(warn ? { warn } : {}) };
 }

@@ -1,5 +1,6 @@
+import { after } from "next/server";
 import { cars } from "../../../../lib/catalog";
-import { log, sql } from "../../../../lib/db";
+import { log, sql, TEST } from "../../../../lib/db";
 import { allow, cors, siteOk } from "../../../../lib/pub";
 import { load } from "../../../../lib/settings";
 
@@ -32,8 +33,10 @@ export async function POST(req: Request) {
   const car = Number.isInteger(id) && id > 0 && id < 2e9 ? (await cars({ id }))[0] : undefined;
   if (!car) return no(400, "bad");
   const title = `${car.mk} ${car.md} ${car.y}`;
-  const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${car.k.total}, ${name}, ${phone}, ${contact}, ${s("message", 500) || null}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
+  // вне Узбекистана персональные данные не храним: заявка приходит обезличенной
+  const who = TEST ? { name: "Клиент (скрыто)", phone: "+998 ** *** ** **", message: null } : { name, phone, message: s("message", 500) || null };
+  const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${car.k.total}, ${who.name}, ${who.phone}, ${contact}, ${who.message}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
   await log(null, "lead_new", `lead:${l.id}`);
-  void notify(l.id, title, set.chat);
+  after(() => notify(l.id, title, set.chat));
   return Response.json({}, { headers: cors(req) });
 }

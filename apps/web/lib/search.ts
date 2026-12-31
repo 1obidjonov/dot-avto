@@ -263,3 +263,29 @@ export const restScore = (hay: string, rest: string[]) => {
   const h = norm(hay);
   return rest.reduce((s, w) => s + (h.includes(w) ? 1 : 0), 0);
 };
+
+type Model = { mk: string; md: string; n: number };
+/** Подсказки по последнему слову: только с начала слова и по всем известным написаниям («ко» -> Cobalt, «сон» -> Song Plus, но не Tucson).
+ *  Сначала модели, названные так, потом модели марки; внутри по числу машин. Не та раскладка тоже понимается. */
+export function suggest(word: string, models: Model[], dict: Dict | null, max = 6): Model[] {
+  const keys = [...new Set([norm(word), norm(/[а-яё]/i.test(word) ? ruToEn(word) : enToRu(word))])].filter((k) => k.length >= 2);
+  if (!keys.length) return [];
+  const names = new Map<string, string[]>(), makes = new Map<string, string[]>();
+  const put = (m: Map<string, string[]>, k: string, v: string) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+  dict?.models.forEach(([a, mk, md]) => put(names, `${mk}|${md}`, a));
+  dict?.makes.forEach(([a, mk]) => put(makes, mk, a));
+  const rank = (m: Model, k: string) => {
+    // «мерседес s» среди написаний модели — это совпадение с маркой, а не с моделью
+    const own = [norm(m.mk), ...(makes.get(m.mk) ?? [])];
+    const md = [norm(m.md), ...(names.get(`${m.mk}|${m.md}`) ?? []).filter((a) => !own.some((x) => a.startsWith(x + " ")))];
+    if (md.some((a) => a.startsWith(k))) return 0;
+    if (norm(m.md).split(" ").some((w) => w.startsWith(k))) return 1;
+    return own.some((a) => a.startsWith(k)) ? 2 : 9;
+  };
+  // раскладку пробуем, только если как набрано ничего не нашлось
+  for (const k of keys) {
+    const hit = models.map((m) => [rank(m, k), m] as const).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0] || b[1].n - a[1].n);
+    if (hit.length) return hit.slice(0, max).map(([, m]) => m);
+  }
+  return [];
+}

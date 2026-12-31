@@ -6,7 +6,7 @@ import { CarScene } from "@/app/scene";
 import { toast } from "@/app/ui";
 import { CONTACT, LEAD, n, nick, since, usd } from "../../../lib/labels";
 import { patchLead } from "../../actions";
-import { Face, safe } from "../../ui";
+import { Face, safe, Wait } from "../../ui";
 
 export type L = { id: number; name: string; car: string | null; price: number | null; contact: string; msg: string | null; status: string; at: number; up: number; who: string | null; noted: boolean; ph: string | null };
 const NEXT: Record<string, [string, string][]> = { new: [["work", "Взять в работу"]], work: [["won", "Продано"], ["lost", "Отказ"]], won: [], lost: [["work", "Вернуть в работу"]] };
@@ -25,7 +25,7 @@ export function Board({ items, site }: { items: L[]; site: string }) {
         onDragOver={(e) => { e.preventDefault(); if (over !== k) setOver(k); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(""); }} onDrop={(e) => { e.preventDefault(); setOver(""); if (drag != null) to(drag, k); setDrag(null); }}>
         <header><h2>{label}</h2><span className="num-s">{n(col.length)}</span>{sum > 0 && k !== "lost" && <small>на {usd(sum)}</small>}</header>
         {col.map((l) => <article key={l.id} draggable className={`bd-l ${drag === l.id ? "drag" : ""}`} onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(l.id)); setDrag(l.id); }} onDragEnd={() => { setDrag(null); setOver(""); }}>
-          <Link href={`/leads/${l.id}/`} draggable={false}>
+          <Link href={`/leads/${l.id}/`} draggable={false}><Wait />
             <span className="ph">{l.ph ? <img src={l.ph} alt="" className="ok" referrerPolicy="no-referrer" draggable={false} /> : <Glyph name="car" s="md" />}</span>
             <span className="w"><b>{l.name}</b><small>{l.car ?? "Без машины"}</small></span>
             {l.msg && <q>{l.msg}</q>}

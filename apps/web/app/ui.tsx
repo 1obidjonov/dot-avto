@@ -85,7 +85,9 @@ export function carTags(c: Car): string[] {
 }
 
 export function specLine(c: Car): string[] {
-  return [fmtKm(c.km), c.tr ? TRANS[c.tr] : null, fuelLabel(c.f, c.gs)].filter(Boolean) as string[];
+  // «бензин + метан» в строку карточки не помещался: говорим, как продавцы, — «метан»
+  const gas = c.f === "gas_petrol" ? c.gs ?? "газ" : c.f === "methane_petrol" ? c.gs ?? "метан" : null;
+  return [fmtKm(c.km), c.tr ? TRANS[c.tr] : null, gas ? t(gas) : fuelLabel(c.f)].filter(Boolean) as string[];
 }
 
 // Свет по рамке карточки выгодной машины: пробегает один раз, когда карточка видна на экране почти целиком.

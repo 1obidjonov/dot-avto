@@ -109,7 +109,8 @@
   ],
   "traverse": [
    "Traverse",
-   "траверс"
+   "траверс",
+   "trevers"
   ],
   "tahoe": [
    "Tahoe",
@@ -378,7 +379,6 @@
   "buhanka": [
    "Буханка",
    "буханка",
-   "буханка",
    "uaz 452"
   ]
  },
@@ -410,7 +410,16 @@
    "сонг плюс",
    "song+",
    "songs plus",
-   "song plyus"
+   "song plyus",
+   "song plus champion",
+   "byd chempion",
+   "byd champion",
+   "byd chepion",
+   "byd chemp",
+   "somg plus",
+   "song pluschempion",
+   "byd smart 605",
+   "byd чемпион"
   ],
   "song-pro": [
    "Song Pro",
@@ -429,7 +438,8 @@
   ],
   "han": [
    "Han",
-   "byd han"
+   "byd han",
+   "byd xan"
   ],
   "seal": [
    "Seal",
@@ -443,18 +453,26 @@
    "Qin Plus",
    "qin plus",
    "qin ev",
-   "qin"
+   "qin",
+   "byd chin"
   ],
   "yuan-up": [
    "Yuan Up",
-   "yuan up"
+   "yuan up",
+   "yuanup",
+   "yan up",
+   "uan up",
+   "yuan ap"
   ],
   "yuan-plus": [
    "Yuan Plus",
    "yuan plus",
    "atto 3",
    "yuan plyus",
-   "yuan pro"
+   "yuan pro",
+   "yan plus",
+   "yuan+",
+   "byd atto"
   ],
   "tang": [
    "Tang",
@@ -470,11 +488,23 @@
   ],
   "sealion": [
    "Sealion",
-   "sealion"
+   "sealion",
+   "sea lion",
+   "selion",
+   "seallon"
   ],
   "leopard": [
    "Leopard",
    "leopard"
+  ],
+  "seagull": [
+   "Seagull",
+   "seagull",
+   "segull"
+  ],
+  "song-ultra": [
+   "Song Ultra",
+   "song ultra"
   ]
  },
  "chery": {
@@ -520,7 +550,8 @@
    "arrizo 6",
    "arizo 6",
    "arrizo 6 pro",
-   "arizo 6 pro"
+   "arizo 6 pro",
+   "arizzo 6"
   ],
   "arrizo-8": [
    "Arrizo 8",
@@ -530,6 +561,12 @@
   "eq": [
    "eQ",
    "chery eq"
+  ],
+  "arrizo": [
+   "Arrizo",
+   "arizzo",
+   "аризо",
+   "арризо"
   ]
  },
  "exeed": {
@@ -1149,7 +1186,10 @@
   ],
   "sorento": [
    "Sorento",
-   "соренто"
+   "соренто",
+   "sorrento",
+   "sarento",
+   "sotento"
   ],
   "carnival": [
    "Carnival",
@@ -1167,7 +1207,9 @@
   "sonet": [
    "Sonet",
    "сонет",
-   "sonet"
+   "sonet",
+   "sanet",
+   "sonnet"
   ],
   "morning": [
    "Morning",
@@ -1179,7 +1221,8 @@
   "carens": [
    "Carens",
    "carens",
-   "каренс"
+   "каренс",
+   "carinis"
   ],
   "forte": [
    "Forte",
@@ -1187,10 +1230,8 @@
    "форте",
    "cerato",
    "серато",
-   "cerato",
    "seratto",
-   "cerado",
-   "серато"
+   "cerado"
   ],
   "optima": [
    "Optima",
@@ -1227,7 +1268,8 @@
   ],
   "sonata": [
    "Sonata",
-   "соната"
+   "соната",
+   "sanata"
   ],
   "elantra": [
    "Elantra",
@@ -1237,7 +1279,8 @@
    "Tucson",
    "туксон",
    "тусан",
-   "tusan"
+   "tusan",
+   "tucon"
   ],
   "santa-fe": [
    "Santa Fe",
@@ -1266,13 +1309,15 @@
    "старекс",
    "h1",
    "staria",
-   "стария"
+   "стария",
+   "starix"
   ],
   "grandeur": [
    "Grandeur",
    "grandeur",
    "грандер",
-   "azera"
+   "azera",
+   "granduer"
   ],
   "ioniq-5": [
    "Ioniq 5",
@@ -1294,8 +1339,12 @@
    "портер"
   ],
   "i30": [
-   "i30",
    "i30"
+  ],
+  "equus": [
+   "Equus",
+   "equus",
+   "ekus"
   ]
  },
  "toyota": {
@@ -1314,7 +1363,8 @@
   "corolla": [
    "Corolla",
    "королла",
-   "carolla"
+   "carolla",
+   "carola"
   ],
   "land-cruiser": [
    "Land Cruiser",
@@ -1324,7 +1374,9 @@
    "lc300",
    "lc 200",
    "lc 300",
-   "крузак"
+   "крузак",
+   "land cruise",
+   "lend cruiser"
   ],
   "rav4": [
    "RAV4",
@@ -1368,7 +1420,8 @@
   "avalon": [
    "Avalon",
    "avalon",
-   "авалон"
+   "авалон",
+   "avon limited"
   ]
  },
  "lexus": {
@@ -1435,7 +1488,8 @@
   "teana": [
    "Teana",
    "teana",
-   "теана"
+   "теана",
+   "teano"
   ],
   "patrol": [
    "Patrol",
@@ -1485,7 +1539,8 @@
   "crider": [
    "Crider",
    "crider",
-   "кридер"
+   "кридер",
+   "kredir"
   ],
   "accord": [
    "Accord",
@@ -1914,7 +1969,8 @@
   "caddy": [
    "Caddy",
    "caddy",
-   "кадди"
+   "кадди",
+   "volkswagen caddi"
   ],
   "lavida": [
    "Lavida",
@@ -1937,7 +1993,11 @@
   ],
   "kodiaq": [
    "Kodiaq",
-   "kodiaq"
+   "kodiaq",
+   "kodiak",
+   "qadeak",
+   "kadiak",
+   "кодиак"
   ],
   "octavia": [
    "Octavia",

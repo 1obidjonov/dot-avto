@@ -71,7 +71,6 @@
 .a-none { display: grid; justify-items: start; gap: 16px; padding-top: 8px; }
 .a-none .scene { height: clamp(220px, 42vh, 420px); }
 .a-none p { max-width: 46ch; margin: 0 0 8px; }
-.a-load { display: grid; place-items: center; min-height: 60vh; }
 .a-tabs { margin-bottom: -12px; }
 .a-bar { position: fixed; left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 44; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 20px; border-radius: 30px; background: var(--fg); color: var(--bg); font-size: 15px; line-height: 1.25; transform: translateY(260px); visibility: hidden; transition: transform 0.4s var(--ease), visibility 0s 0.4s; }
 .a-bar.show { transform: none; visibility: visible; transition-delay: 0s; }
@@ -256,7 +255,7 @@
 /* ── настройки, команда, журнал ───────────────────── */
 .cfg section { display: grid; gap: 18px; padding: 28px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
 .cfg section > div:last-child { display: grid; gap: 10px; align-content: start; }
-.cfg section > div:last-child.pair, .cfg .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cfg section > div:last-child.pair, .cfg .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cfg p { margin: 8px 0 0; max-width: 46ch; font-size: 15px; color: var(--dim-strong); }
 .cfg section:target h2 { text-decoration: underline; text-decoration-color: var(--acc); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .cfg-n b { margin-right: 6px; color: var(--fg); font-weight: 400; }
@@ -316,10 +315,11 @@
 .gate.wide > .scene { height: 30dvh; }
 
 @media (min-width: 640px) {
-  .a-queue .m { display: block; }
+  .a-queue .m { display: block; flex: none; }
+  .a-queue .s { width: 120px; text-align: right; }
   .pm-g { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bd { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; }
-  .a-kv.two { grid-template-columns: 1fr 1fr; column-gap: 40px; }
+  .a-kv.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
   .g-set { grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
 }
 @media (min-width: 960px) {
@@ -330,7 +330,7 @@
   .a-main { gap: 40px; padding: 16px 48px 100px 36px; }
   .a-bar { left: auto; right: 48px; bottom: 28px; min-width: 460px; }
   .adm .toast { bottom: 32px; }
-  .a-pal.sheet { left: 50%; right: auto; top: 12vh; bottom: auto; width: 640px; max-height: 70vh; margin-left: -320px; border-radius: 34px; animation: fade 0.15s both; transform: none; }
+  .a-pal.sheet { left: 50%; right: auto; top: 12vh; bottom: auto; width: 640px; max-height: 70vh; margin-left: -320px; border-radius: 34px; animation: fade 0.15s backwards; transform: none; }
   .a-pal .grab { display: none; }
   .a-pal .sc { min-height: 320px; }
   .cl-f { flex-wrap: nowrap; }
@@ -366,3 +366,8 @@
 }
 @media (hover: none) { .cl-r .do { opacity: 1 !important; } }
 @media (prefers-reduced-motion: reduce) { .g-cells.shake, .g-cells .f b { animation: none; } .a-bar { transition: none; } }
+
+/* переход между страницами: точки бегут вверху, пока грузится следующая */
+.a-wait { position: fixed; z-index: 70; top: 10px; left: 50%; display: flex; gap: 6px; padding: 8px 12px; margin: 0 0 0 -34px; border-radius: 14px; background: var(--fg); animation: fade 0.2s 0.15s backwards; }
+.a-wait i { width: 6px; height: 6px; margin: 0; border-radius: 50%; background: var(--bg); animation: blink 1s infinite; }
+.a-wait i:nth-child(2) { animation-delay: 0.1s; } .a-wait i:nth-child(3) { background: var(--acc); animation-delay: 0.2s; } .a-wait i:nth-child(4) { animation-delay: 0.3s; } .a-wait i:nth-child(5) { animation-delay: 0.4s; }

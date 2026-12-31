@@ -5,7 +5,7 @@ import { Glyph } from "@/app/dots";
 import { toast } from "@/app/ui";
 import { BAN, FUEL, LOW, n, pct, usd } from "../../../lib/labels";
 import { patchCar } from "../../actions";
-import { Pick, safe } from "../../ui";
+import { Pick, safe, Wait } from "../../ui";
 
 export type Row = { id: number; mk: string; t: string; tr: string; y: number; km: number; f: string; cost: number; e: number; p: number; d: number | null; ph: string; seen: number; src: string; hid: boolean; pin: boolean; own: boolean; ban: string | null; gone: boolean };
 type St = { v: string; s: string; q: string; f: string; mk: string };
@@ -48,7 +48,7 @@ export function List({ rows, photo, start }: { rows: Row[]; photo: string; start
       <div className="cl-h"><span />{["Машина"].map((x) => <span key={x}>{x}</span>)}{COL.map(([k, l]) => <button key={k} aria-pressed={col === k} className={col === k ? "on" : ""} onClick={() => sort(k)}>{l}{col === k && <Glyph name={dir === "desc" ? "down" : "up"} s="xs" />}</button>)}<span /></div>
       {found.slice(0, max).map((c) => <div key={c.id} className={`cl-r ${c.hid || c.gone ? "off" : ""}`}>
         <Link href={`/cars/${c.id}/`} className="ph" tabIndex={-1} aria-hidden>{c.ph ? <img src={photo + c.ph} alt="" className="ok" loading="lazy" referrerPolicy="no-referrer" /> : <Glyph name="camera" s="sm" />}</Link>
-        <Link href={`/cars/${c.id}/`} className="nm"><b>{c.t} {c.y}</b><small>{n(c.km)} км, {FUEL[c.f]}{c.own && ", своя цена"}{c.ban && st.v !== "ban" && ", ввозить нельзя"}{st.v === "ban" && c.ban && `. ${BAN[c.ban]}`}</small></Link>
+        <Link href={`/cars/${c.id}/`} className="nm"><Wait /><b>{c.t} {c.y}</b><small>{n(c.km)} км, {FUEL[c.f]}{c.own && ", своя цена"}{c.ban && st.v !== "ban" && ", ввозить нельзя"}{st.v === "ban" && c.ban && `. ${BAN[c.ban]}`}</small></Link>
         <span className="v c1">{usd(c.cost)}</span><span className={`v c2 ${c.e < 0 ? "acc" : ""}`}>{usd(c.e)}</span><span className="v c3">{usd(c.p)}</span><span className={`v c4 ${c.d != null && c.d <= LOW ? "good" : ""}`}>{c.d == null ? "" : pct(c.d)}</span>
         <span className="do">{!c.gone && !c.ban && <><button className={`ibtn ${c.pin ? "on" : ""}`} aria-pressed={c.pin} title={c.pin ? "Открепить" : "Закрепить наверху"} aria-label={c.pin ? "Открепить" : "Закрепить наверху каталога"} onClick={() => act(c, { pin: !c.pin })}><Glyph name="pin" s="sm" /></button><button className={`ibtn ${c.hid ? "on" : ""}`} aria-pressed={c.hid} title={c.hid ? "Вернуть на сайт" : "Скрыть с сайта"} aria-label={c.hid ? "Вернуть на сайт" : "Скрыть с сайта"} onClick={() => act(c, { hid: !c.hid })}><Glyph name={c.hid ? "eyeoff" : "eye"} s="sm" /></button></>}</span></div>)}
       {max < found.length && <div ref={end} className="cl-end" />}</div>

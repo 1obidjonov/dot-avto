@@ -6,7 +6,7 @@ import { Glyph, type GlyphName } from "@/app/dots";
 import { Brand, Sheet, Toaster } from "@/app/ui";
 import { ROLE, nick } from "../lib/labels";
 import { type Hit, find, leave } from "./actions";
-import { Face } from "./ui";
+import { Face, Wait } from "./ui";
 
 type Item = { href: string; label: string; g: GlyphName; n?: number };
 const isOn = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -26,7 +26,7 @@ export function Shell({ me, fresh, open, site, children }: { me: { email: string
     addEventListener("keydown", f);
     return () => removeEventListener("keydown", f);
   }, []);
-  const link = (x: Item) => <Link key={x.href} href={x.href} className={isOn(path, x.href) ? "on" : ""} aria-current={isOn(path, x.href) ? "page" : undefined}><Glyph name={x.g} s="md" />{x.label}{!!x.n && <span className="n">{x.n}</span>}</Link>;
+  const link = (x: Item) => <Link key={x.href} href={x.href} className={isOn(path, x.href) ? "on" : ""} aria-current={isOn(path, x.href) ? "page" : undefined}><Glyph name={x.g} s="md" />{x.label}{!!x.n && <span className="n">{x.n}</span>}<Wait /></Link>;
   const state = <a className="a-site" href={site} target="_blank" rel="noopener"><i className={open ? "live" : "off"} /><span>{open ? "Раздел открыт" : "Раздел закрыт"}<small>Смотреть как клиент</small></span><Glyph name="ext" s="xs" /></a>;
   const who = <div className="a-who"><Face of={me.email} /><span>{nick(me.email)}<small>{ROLE[me.role]}</small></span><form action={leave}><button className="link">Выйти</button></form></div>;
   return (
@@ -39,7 +39,7 @@ export function Shell({ me, fresh, open, site, children }: { me: { email: string
       </aside>
       <header className="a-mob"><Link href="/" aria-label="Обзор"><Brand /></Link><button className="ibtn" aria-label="Найти" onClick={() => setFind(true)}><Glyph name="search" s="md" /></button></header>
       <main className="a-main">{children}</main>
-      <nav className="tabs" aria-label="Меню">{main.map((x) => <Link key={x.href} href={x.href} className={isOn(path, x.href) ? "on" : ""}><Glyph name={x.g} s="md" />{x.label}{!!x.n && <span className="badge">{x.n}</span>}</Link>)}
+      <nav className="tabs" aria-label="Меню">{main.map((x) => <Link key={x.href} href={x.href} className={isOn(path, x.href) ? "on" : ""}><Glyph name={x.g} s="md" />{x.label}{!!x.n && <span className="badge">{x.n}</span>}<Wait /></Link>)}
         <a href="#more" role="button" className={rest.some((x) => isOn(path, x.href)) ? "on" : ""} onClick={(e) => { e.preventDefault(); setMore(true); }}><Glyph name="grid5" s="md" />Ещё</a></nav>
       {more && <Sheet title="Ещё" onClose={() => setMore(false)}><div className="a-more"><nav>{rest.map(link)}</nav>{state}{who}</div></Sheet>}
       {find && <Palette pages={all} onClose={() => setFind(false)} />}

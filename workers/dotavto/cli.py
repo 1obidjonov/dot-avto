@@ -176,6 +176,7 @@ def cmd_export(conn, out: str):
     import json
     from pathlib import Path
     from dotavto import dedup
+    from dotavto.catalog import clean_model
     print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
         SELECT l.vehicle_id, s.code, l.url, l.title, mk.name, md.name, l.year, l.mileage_km, l.price_usd, l.price_note,
@@ -190,6 +191,10 @@ def cmd_export(conn, out: str):
     src = lambda code: code.removeprefix("tg:")  # noqa: E731
     by_v: dict = {}
     for r in rows:
+        r = list(r)
+        md = clean_model(r[4], r[5])
+        if md != r[5]:  # имя модели в базе — как написал продавец; на витрину идёт исправленное
+            r[3], r[5] = (r[3] or "").replace(f" {r[5]}", "" if md == "другая модель" else f" {md}"), md
         it = by_v.get(r[0])
         if it is None:  # самое свежее объявление машины — основное
             by_v[r[0]] = {"id": r[0], "src": src(r[1]), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[6],
@@ -252,7 +257,8 @@ def _search_dict(conn, path):
     for mk, md in conn.execute("""SELECT mk.name, md.name FROM catalog_models md JOIN catalog_makes mk ON mk.id = md.make_id
                                   JOIN listings l ON l.model_id = md.id AND l.status = 'active'
                                   WHERE md.slug <> 'other' GROUP BY 1, 2 HAVING count(*) >= 2"""):
-        if (mk, md) not in known and not junk.match(norm(md)):  # модели из запасного разбора («Farizon», «Velite 6»)
+        md = catalog.clean_model(mk, md)
+        if md != "другая модель" and (mk, md) not in known and not junk.match(norm(md)):  # модели из запасного разбора («Farizon», «Velite 6»)
             models.append([norm(md), mk, md])
     regions = []
     rj = json.loads((Path(catalog.__file__).parent / "regions.json").read_text())

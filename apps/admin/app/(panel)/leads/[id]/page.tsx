@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wait } from "../../../ui";
 import { notFound } from "next/navigation";
 import { Glyph } from "@/app/dots";
 import { iName } from "@/lib/import/names.ts";
@@ -22,7 +23,7 @@ export default async function Lead({ params }: { params: Promise<{ id: string }>
   // в сообщение клиенту — только открытая ссылка: ключ закрытого просмотра наружу не отдаём
   const hello = l.lang === "uz" ? `Assalomu alaykum, ${l.name}! dot.avto. ${l.car_title ?? "Maşina"} böyiça ariza qoldirgan edingiz.` : `Здравствуйте, ${l.name}! Это dot.avto. Вы оставляли заявку${l.car_title ? ` на ${l.car_title}` : ""}.`;
   return <>
-    <Link href="/leads/" className="a-back"><Glyph name="left" s="xs" />Заявки</Link>
+    <Link href="/leads/" className="a-back"><Wait /><Glyph name="left" s="xs" />Заявки</Link>
     <div className="a-split"><div className="a-col">
       <Desk l={{ id, name: l.name, phone: l.phone, contact: l.contact, status: l.status, who: l.assigned_to, note: l.note ?? "", hello: s.open && c ? `${hello} ${siteUrl(`/import/car/?id=${c.id}`, true)}` : hello }} team={team.map((u) => ({ id: u.id, email: u.email }))} owner={me.role === "owner"}>
         {l.message && <blockquote>{l.message}</blockquote>}</Desk>

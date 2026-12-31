@@ -27,4 +27,6 @@ export const cityOf = (c?: string) => (c ? (getLang() === "uz" ? c : CITY[c] ?? 
 export const rangeOf = (c: ICar) => evRange({ brand: c.mk, model: c.md, trim: c.tr, powertrain: c.f });
 
 /** Комплектация для показа; сырая строка остаётся в tr: по ней узнаём запас хода. */
-export const trimOf = (c: Pick<ICar, "tr">) => shortTrim(c.tr);
+/** Переводчик поставщика иногда подставляет чужую марку («Honda YIN SU» у Trumpchi): такую комплектацию не показываем. */
+const ALIEN = /\b(BMW|Honda|Toyota|Audi|Mercedes|Nissan|Ford|Tesla|Volkswagen)\b/i;
+export const trimOf = (c: Pick<ICar, "tr" | "mk">) => { const x = c.tr?.match(ALIEN)?.[1]; return x && !c.mk.toLowerCase().includes(x.toLowerCase()) ? undefined : shortTrim(c.tr); };

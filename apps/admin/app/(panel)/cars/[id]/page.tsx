@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wait } from "../../../ui";
 import { notFound } from "next/navigation";
 import { Gallery } from "@/app/car/parts";
 import { Glyph } from "@/app/dots";
@@ -19,7 +20,7 @@ export default async function One({ params }: { params: Promise<{ id: string }> 
   const name = `${iName(c)} ${c.y}`, live = !c.gone_at && !c.hidden && !c.ban && c.photos.length > 0, reg = c.reg && new Date(c.reg).toLocaleDateString("ru-RU", { month: "long", year: "numeric", timeZone: "UTC" });
   const info: [string, React.ReactNode][] = [["Пробег", `${n(c.km)} км`], ["Двигатель", FUEL[c.f] + (c.cc ? `, ${(c.cc / 1000).toFixed(1).replace(".", ",")} л` : "")], ["Комплектация", shortTrim(c.tr)], ["Регистрация", reg], ["Модельный год", c.my], ["Город", c.ct && (CITY[c.ct] ?? c.ct)], ["Появилась", when(c.first_seen)], ["Номер на сайте", c.id]];
   return <>
-    <Link href="/cars/" className="a-back"><Glyph name="left" s="xs" />Машины</Link>
+    <Link href="/cars/" className="a-back"><Wait /><Glyph name="left" s="xs" />Машины</Link>
     <header className="a-hero"><h1 className="display">{name}</h1><div className="a-row">{live && <a className="btn sm soft" href={siteUrl(`/import/car/?id=${id}`, s.open)} target="_blank" rel="noopener">Как на сайте</a>}{!c.gone_at && <a className="btn sm ghost" href={`https://export.xin.com/detail/${encodeURIComponent(c.src_id)}`} target="_blank" rel="noreferrer">У поставщика</a>}</div></header>
     {(c.gone_at || c.ban || !c.photos.length) && <p className="a-warn">{c.gone_at ? `У поставщика её больше нет с ${when(c.gone_at)}. На сайте не показываем.` : c.ban ? `${BAN[c.ban]}. На сайте не показываем.` : "Фото ещё не загрузились, поэтому на сайте её нет. Появится после обновления машин."}</p>}
     <div className="a-split"><div className="a-col">

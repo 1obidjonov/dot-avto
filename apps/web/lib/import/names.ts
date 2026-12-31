@@ -322,7 +322,7 @@ export const isCargo = (mk: string, md: string, tr?: string | null) =>
   || /\b(?:pickup|panel van|cargo|chassis|(?:long|short) bed|double cab|(?:single|dual) rear wheels|bus)\b/i.test(tr ?? "");
 
 /** «MINI MINI», «Mazda Mazda3»: если модель уже начинается с марки, марку не повторяем. */
-export const iName = (c: { mk: string; md: string }) => (c.md.toLowerCase().startsWith(c.mk.toLowerCase()) ? c.md : `${c.mk} ${c.md}`);
+export const iName = (c: { mk: string; md: string }) => (c.md.startsWith("Range Rover") || c.md.toLowerCase().startsWith(c.mk.toLowerCase()) ? c.md : `${c.mk} ${c.md}`);
 
 /** Города складов по-русски. */
 export const CITY: Record<string, string> = { "Xi'an": "Сиань", Zhengzhou: "Чжэнчжоу", Wuhan: "Ухань", Hefei: "Хэфэй", Tianjin: "Тяньцзинь", Jinan: "Цзинань", Beijing: "Пекин", Shanghai: "Шанхай", Guangzhou: "Гуанчжоу", Chengdu: "Чэнду", Chongqing: "Чунцин", Hangzhou: "Ханчжоу", Nanjing: "Нанкин", Shenzhen: "Шэньчжэнь", Suzhou: "Сучжоу", Changsha: "Чанша" };

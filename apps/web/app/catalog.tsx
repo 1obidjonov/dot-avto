@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type Car, LOW, OTHER_MODEL, fmt, plural } from "@/lib/data";
 import { type Feed } from "@/lib/feed";
 import { EMPTY, type F, type FKey, IMP_Q, SORTS, activeCount, activeLabels, describe, fromQuery, matcher, sorter, toQuery } from "@/lib/filters";
-import { dropTokens, norm, parseQuery, restScore } from "@/lib/search";
+import { dropTokens, parseQuery, restScore, suggest } from "@/lib/search";
 import { store, useStore } from "@/lib/store";
 import { DotLoader, Glyph } from "./dots";
 import { FilterPanel } from "./filters";
@@ -24,7 +24,14 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
   const [f, setF] = useState<F>(EMPTY);
   const [limit, setLimit] = useState(PAGE);
   const [sheet, setSheet] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState<false | "pop" | "sheet">(false);  // на телефоне выпадающий список попадал под нижнюю панель
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (sortOpen !== "pop") return;
+    const off = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !menu.current?.contains(e.target as Node)) setSortOpen(false); };
+    document.addEventListener("mousedown", off); document.addEventListener("keydown", off);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", off); };
+  }, [sortOpen]);
   const [view, setView] = useState<"grid" | "rows">("grid");
   const [focus, setFocus] = useState(false);
   const [hi, setHi] = useState(-1);
@@ -88,11 +95,9 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
 
   // подсказки под строкой поиска: модели по последнему слову
   const suggestions = useMemo(() => {
-    const words = f.q.trim().split(/\s+/);
-    const last = norm(words[words.length - 1] ?? "");
-    if (!focus || last.length < 2 || parsed.filters.md) return [];
-    return popular.filter((p) => norm(p.md).startsWith(last) || norm(`${p.mk} ${p.md}`).includes(last) || norm(p.mk).startsWith(last)).slice(0, 6);
-  }, [f.q, focus, popular, parsed]);
+    const last = f.q.split(/\s+/).pop() ?? "";
+    return !focus || parsed.filters.md ? [] : suggest(last, popular, feed?.dict ?? null);
+  }, [f.q, focus, popular, parsed, feed]);
   const applySuggestion = (p: { mk: string; md: string }) => {
     const words = f.q.trim().split(/\s+/);
     words[words.length - 1] = p.md;
@@ -136,6 +141,8 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
   };
   const setView2 = (v: "grid" | "rows") => { setView(v); try { localStorage.setItem("dotavto.view", v); } catch { /* */ } };
   const sortLabel = t(SORTS.find(([k]) => k === f.sort)?.[1] ?? "");
+
+  const sorts = SORTS.map(([k, l]) => <button key={k} role="menuitemradio" aria-checked={f.sort === k} className={f.sort === k ? "on" : ""} onClick={() => { set({ sort: k }); setSortOpen(false); }}>{t(l)}</button>);
 
   return (
     <main className="wrap">
@@ -195,14 +202,10 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
           <div className="res-top" ref={resultsTop}>
             <div className="found"><b className="tnum">{feed ? fmt(list.length) : "···"}</b><span className="unit">{plural(list.length, "машина", "машины", "машин")}</span></div>
             <button className="btn soft sm only-m" onClick={() => setSheet(true)}><Glyph name="sliders" s="sm" />{t("Фильтры")}{nActive > 0 && <span className="n">{nActive}</span>}</button>
-            <div className="menu">
-              <button className="btn soft sm" onClick={() => setSortOpen(!sortOpen)} aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`${t("Сортировка")}: ${sortLabel}`}>
+            <div className="menu" ref={menu}>
+              <button className="btn soft sm" onClick={() => setSortOpen(sortOpen ? false : matchMedia("(min-width: 900px)").matches ? "pop" : "sheet")} aria-haspopup="menu" aria-expanded={!!sortOpen} aria-label={`${t("Сортировка")}: ${sortLabel}`}>
                 <Glyph name="sort" s="sm" /><span className="sort-l">{sortLabel}</span></button>
-              {sortOpen && (<>
-                <div style={{ position: "fixed", inset: 0, zIndex: 34 }} onClick={() => setSortOpen(false)} />
-                <div className="pop" role="menu">
-                  {SORTS.map(([k, l]) => <button key={k} role="menuitemradio" aria-checked={f.sort === k} className={f.sort === k ? "on" : ""} onClick={() => { set({ sort: k }); setSortOpen(false); }}>{t(l)}</button>)}
-                </div></>)}
+              {sortOpen === "pop" && <div className="pop" role="menu">{sorts}</div>}
             </div>
             <div className="seg" style={{ padding: 3 }} role="radiogroup" aria-label={t("Вид")}>
               <button role="radio" aria-checked={view === "grid"} aria-label={t("Плиткой")} className={view === "grid" ? "on" : ""} onClick={() => setView2("grid")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="grid5" s="sm" /></button>
@@ -242,6 +245,7 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
         </section>
       </div>
 
+      {sortOpen === "sheet" && <Sheet title={t("Сортировка")} onClose={() => setSortOpen(false)}><div className="pop flat" role="menu">{sorts}</div></Sheet>}
       {sheet && feed && (
         <Sheet title={t("Фильтры")} onClose={() => setSheet(false)} foot={<>
           <button className="btn ghost" onClick={() => set({ ...EMPTY, q: f.q, sort: f.sort })}>{t("Сбросить")}</button>

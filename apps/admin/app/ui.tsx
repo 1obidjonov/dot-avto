@@ -1,4 +1,5 @@
 "use client";
+import { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Glyph, type GlyphName } from "@/app/dots";
@@ -53,6 +54,9 @@ export function SaveBar({ show, text, busy, bad, onSave, onReset }: { show: bool
   useEffect(() => { if (!show) return; const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener("beforeunload", f); return () => removeEventListener("beforeunload", f); }, [show]);
   return <div className={`a-bar ${show ? "show" : ""}`} aria-hidden={!show} inert={!show}><span>{text}</span><button type="button" className="btn sm ghost" onClick={onReset}>Вернуть</button><button type="button" className="btn sm" disabled={busy || bad} onClick={onSave}>{busy ? "Сохраняем" : "Сохранить"}</button></div>;
 }
+
+/** Кладётся внутрь Link: пока следующая страница загружается, вверху бегут точки. */
+export function Wait() { return useLinkStatus().pending ? <span className="a-wait" role="status" aria-label="Загружаю"><i /><i /><i /><i /><i /></span> : null; }
 
 /** Страница сама подтягивает новое: пока идёт загрузка машин — часто, иначе раз в полминуты. */
 export function Live({ fast = false }: { fast?: boolean }) {

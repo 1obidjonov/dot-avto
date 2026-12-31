@@ -6,7 +6,7 @@ import { CONTACT, LEAD1, LOW, day, n, pl, since, usd, when } from "../../lib/lab
 import { load } from "../../lib/settings";
 import { iName } from "@/lib/import/names.ts";
 import { Glyph } from "@/app/dots";
-import { Live } from "../ui";
+import { Live, Wait } from "../ui";
 import { OpenToggle, SyncButton } from "./home";
 import { type Dot, Stock } from "./stock";
 
@@ -34,7 +34,7 @@ export default async function Home() {
     <header className="a-hero"><div><p className="dim">{day(new Date()).replace(/^./, (x) => x.toUpperCase())}</p><h1 className="display">{h}</h1></div>
       {c.fresh > 0 ? <Link className="btn" href="/leads/">Ответить<span className="wait">ждёт {since(c.oldest)}</span></Link> : c.work > 0 ? <Link className="btn soft" href="/leads/">В работе {n(c.work)}</Link> : null}</header>
 
-    {leads.length > 0 && <section className="a-queue">{leads.map((l) => <Link key={l.id} href={`/leads/${l.id}/`}>
+    {leads.length > 0 && <section className="a-queue">{leads.map((l) => <Link key={l.id} href={`/leads/${l.id}/`}><Wait />
       <span className="ph">{l.ph ? <img src={PHOTO + l.ph} alt="" referrerPolicy="no-referrer" className="ok" /> : <Glyph name="car" s="md" />}</span>
       <span className="w"><b>{l.name}</b><small>{l.car_title ?? "Без машины"}</small></span>
       <span className="m">{CONTACT[l.contact]}</span><span className="m tnum">{l.price_usd ? usd(l.price_usd) : ""}</span>

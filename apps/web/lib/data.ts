@@ -65,7 +65,7 @@ export function ago(iso: string | null | undefined): string {
 
 export const OTHER_MODEL = "другая модель";
 /** «Chevrolet Cobalt» — без года (год показываем отдельно). Для «другой модели» — только марка. */
-export const carName = (c: Pick<Car, "mk" | "md" | "t">) => (c.mk ? (c.md && c.md !== OTHER_MODEL ? `${c.mk} ${c.md}` : c.mk) : c.t);
+export const carName = (c: Pick<Car, "mk" | "md" | "t">) => (c.mk ? (c.md && c.md !== OTHER_MODEL ? (c.md.startsWith("Range Rover") || c.md.startsWith(c.mk) ? c.md : `${c.mk} ${c.md}`) : c.mk) : c.t);
 /** Регион или город объявления на языке интерфейса. */
 export const place = (c: Pick<Car, "ct" | "rg">, fallback = "") => tv(c.ct ?? c.rg ?? (fallback || null)) ?? "";
 

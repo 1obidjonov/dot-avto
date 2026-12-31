@@ -26,6 +26,7 @@ function Combo({ value, placeholder, options, onPick, label }: {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    box.current?.querySelector(".list")?.scrollIntoView({ block: "nearest" });  // внизу окна список уходил за край
     const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", off);
     return () => document.removeEventListener("mousedown", off);

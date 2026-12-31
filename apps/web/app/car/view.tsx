@@ -58,7 +58,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
     .slice(0, 8).map(lite);
   const full = original(c.tx ?? "");
   const me = lite(c);
-  const note = c.pn ? clean(c.pn).replace(/\$|сум|so.?m/gi, "").trim() : "";
+  // длиннее — это уже не пометка к цене, а всё объявление одной строкой: оно есть в описании
+  const note = c.pn && c.pn.length <= 80 ? clean(c.pn).replace(/\$|сум|so.?m|(?<!\p{L})(?:nar[xh]i?|нархи?|цена|narxlari)(?!\p{L})[\s:–-]*/giu, "").trim() : "";
 
   return (
     <main className="wrap">

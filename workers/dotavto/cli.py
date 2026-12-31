@@ -265,14 +265,16 @@ def cmd_photos(conn, days: int = 120):
     print(f"фото: {len(jobs)} объявлений, с хэшами {sum(bool(h) for h in res.values())}")
 
 
-def cmd_check(conn, limit: int = 15000):
-    """Каждое активное объявление ещё висит и ещё продаётся? Удалённые, проданные и из закрытых групп — в архив."""
+def cmd_check(conn, new: bool = False, limit: int = 60000):
+    """Каждое активное объявление ещё висит и ещё продаётся? Удалённые, проданные и из закрытых групп — в архив.
+    new — только те, что в этот запуск ещё не смотрели (после сбора новых)."""
     from dotavto import check
     rows = conn.execute("""SELECT l.id, l.source_id, s.title, l.external_id, l.phone_hash IS NOT NULL,
                                   COALESCE(l.extra, '{}'::jsonb) ? 'chk' OR l.published_at > now() - interval '3 days'
                            FROM listings l JOIN sources s ON s.id = l.source_id
                            WHERE s.kind = 'telegram' AND s.enabled AND l.status = 'active' AND l.published_at > now() - interval '90 days'
-                           ORDER BY l.published_at DESC LIMIT %s""", (limit,)).fetchall()
+                             AND (NOT %s OR COALESCE((l.extra->>'chk')::bigint, 0) < extract(epoch FROM now()) - 5400)
+                           ORDER BY l.published_at DESC LIMIT %s""", (new, limit)).fetchall()
     res = check.fetch([(r[0], r[2], r[3]) for r in rows])
     c, bad = Counter(v for v, _ in res.values()), {}
     if c["ok"] < 0.5 * len(rows):
@@ -294,7 +296,7 @@ def cmd_check(conn, limit: int = 15000):
         why = {"gone": "deleted", "sold": "text", "nophone": "phone_removed", "closed": "channel_gone", "note": "sold_note"}[v]
         off[why] += db.mark_sold(conn, sid, ext, why, "sold" if sold else "removed")
     done = [i for i, (v, _) in res.items() if v == "ok"]
-    conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || '{\"chk\": 1}' WHERE id = ANY(%s)", (done,))
+    conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('chk', extract(epoch FROM now())::bigint) WHERE id = ANY(%s)", (done,))
     conn.commit()
     print(f"проверено {len(rows)}: {dict(c)}; снято с витрины: {dict(off)}")
 
@@ -384,7 +386,8 @@ def main():
     p = sub.add_parser("tgapi")
     p.add_argument("groups")
     p.add_argument("--days", type=int, default=90)
-    sub.add_parser("check")
+    p = sub.add_parser("check")
+    p.add_argument("--new", action="store_true")
     sub.add_parser("photos")
     sub.add_parser("embeds")
     sub.add_parser("frames")
@@ -402,7 +405,7 @@ def main():
     elif a.cmd == "tgapi":
         cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
     elif a.cmd == "check":
-        cmd_check(conn)
+        cmd_check(conn, a.new)
     elif a.cmd == "photos":
         cmd_photos(conn)
     elif a.cmd == "embeds":

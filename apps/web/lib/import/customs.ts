@@ -96,7 +96,7 @@ export type CustomsResult = {
   dutyRow: DutyRow | null;
 };
 
-export function calcCustoms(i: CustomsInput, rates: { usdUzs: number; brvUzs: number; erevAsEv?: boolean }): CustomsResult {
+export function calcCustoms(i: CustomsInput, rates: { usdUzs: number; brvUzs: number; erevAsEv?: boolean; utilFree?: number }): CustomsResult {
   const brvUsd = rates.brvUzs / rates.usdUzs;
   const free = isDutyFree(i.engine, rates.erevAsEv);
   const cc = i.engine === "ev" ? 0 : Math.max(0, i.engineCc);
@@ -114,7 +114,9 @@ export function calcCustoms(i: CustomsInput, rates: { usdUzs: number; brvUzs: nu
   const vat = (customsValue + duty) * VAT;
 
   const under3 = i.age !== "3to7";
-  const utilBrv = usesElectricUtil(i.engine)
+  // освобождение электромобилей и гибридов до заданной цены машины (настройка админки, 0 — нет)
+  const spared = !!rates.utilFree && (i.engine === "ev" || HYBRIDS.includes(i.engine)) && i.priceUsd <= rates.utilFree;
+  const utilBrv = spared ? 0 : usesElectricUtil(i.engine)
     ? under3
       ? UTIL_ELECTRIC.under3
       : UTIL_ELECTRIC.over3

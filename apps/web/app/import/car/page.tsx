@@ -54,7 +54,7 @@ function Page() {
           <div className="hd"><h1 className="c-name">{name}</h1><span className="sm dim">{[c.y, fmtKm(c.km), c.tr].filter(Boolean).join(" · ")}</span></div>
           <Price p={c.k.total} rate={rates.usdUzs} big />
           <span className="sm dim">{t("Под ключ в Ташкенте: машина, доставка и растаможка. Предварительный расчёт.")}</span>
-          <Ask code={c.id} label={t("Узнать о машине")} text={t("Здравствуйте! Интересует {car}, номер {n}", { car: `${name} ${c.y}`, n: c.id })} />
+          <Ask c={c} tg={feed.data.tg} phone={feed.data.phone} />
           {c.diff != null && <div className="mkt"><div className="verdict"><Versus diff={c.diff} all /></div>
             <span className="sm dim">{t("Такие в Узбекистане просят около {p} $ — по {n} {u}.", { p: fmt(c.mkt![0]), n: c.mkt![1], u: plural(c.mkt![1], "объявлению", "объявлениям", "объявлениям") })}</span></div>}
         </section>

@@ -106,6 +106,14 @@ http.createServer(async (req, res) => {
     sessions.set(sha(token), user.id);
     return send(res, 200, { token, user, created });
   }
+  // то, что спрашивает у dot ID сервер продукта (админка)
+  if (p === "/dot/api/connect" && req.method === "POST") {
+    if (b.action !== "redeem") return send(res, 200, { alive: true });
+    const c = codes.get(sha(b.code ?? ""));
+    codes.delete(sha(b.code ?? ""));
+    if (!c || c.exp < Date.now() || c.challenge !== sha(b.verifier ?? "")) return send(res, 400, { error: "code" });
+    return send(res, 200, { id: "dot-" + sha(c.email).slice(0, 10), email: c.email, verified: true, sess: "mock" });
+  }
   const u = who(req);
   if (p === "/v1/auth/logout" && req.method === "POST") { sessions.delete(sha((req.headers.authorization || "").replace(/^Bearer /, ""))); return send(res, 200, {}); }
   if (!u) return send(res, 401, { error: "auth" });

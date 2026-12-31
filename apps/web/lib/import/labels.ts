@@ -19,5 +19,3 @@ export const AGE_L = translated({ new: "до 1 года", "1to3": "1–3 год�
 export const iName = (c: Pick<ICar, "mk" | "md">) => `${c.mk} ${c.md}`;
 export const rangeOf = (c: ICar) => evRange({ brand: c.mk, model: c.md, trim: c.tr, powertrain: c.f });
 
-/** Куда уходят заявки. Пусто — кнопка копирует номер машины. */
-export const TG = process.env.NEXT_PUBLIC_IMPORT_TG ?? "";

@@ -1,6 +1,4 @@
-// Наценка. Значение живёт только в закрытой настройке IMPORT_MARKUP: репозиторий открыт, в код и данные сайта оно не попадает.
-//   15                                                          — один процент на всё
-//   {"default":15,"rules":[{"fuel":"ev","pct":10},{"brand":"BYD","min":20000,"pct":8,"fixed":300}]}
+// Наценка: общий процент и правила. Хранится в базе (app_settings.markup), меняет владелец; в код и данные сайта не попадает.
 // Побеждает самое точное правило (марка важнее двигателя, двигатель важнее цены), при равенстве — последнее.
 export type Rule = { brand?: string; fuel?: string; min?: number; max?: number; pct: number; fixed?: number };
 export type Markup = { default: number; rules: Rule[] };
@@ -9,11 +7,10 @@ const pctOk = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >
 
 export function parseMarkup(raw: string | undefined): Markup {
   const s = (raw ?? "").trim();
-  if (!s) throw new Error("IMPORT_MARKUP не задана");
+  if (!s) throw new Error("Наценка не задана");
   const v = JSON.parse(s.replace(/%$/, ""));
   const m: Markup = typeof v === "number" ? { default: v, rules: [] } : { default: v?.default, rules: v?.rules ?? [] };
-  // значение в текст ошибки не пишем: журнал сборки открыт
-  if (!pctOk(m.default) || !Array.isArray(m.rules) || m.rules.some((r) => !pctOk(r.pct))) throw new Error("IMPORT_MARKUP: проценты должны быть числами от 0 до 100");
+  if (!pctOk(m.default) || !Array.isArray(m.rules) || m.rules.some((r) => !pctOk(r.pct))) throw new Error("Наценка: проценты должны быть числами от 0 до 100");
   return m;
 }
 

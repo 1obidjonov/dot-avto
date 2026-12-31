@@ -1,0 +1,15 @@
+// Открытые адреса для сайта: список машин, фото и приём заявок.
+const SITES = () => (process.env.SITE_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+export const siteOk = (req: Request) => SITES().includes(req.headers.get("origin") ?? "");
+export function cors(req: Request, extra: Record<string, string> = {}) {
+  return { vary: "Origin", ...(siteOk(req) ? { "access-control-allow-origin": req.headers.get("origin")! } : {}), "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST, OPTIONS", ...extra };
+}
+// Ограничение частоты: сервер один, счётчик в памяти.
+const hits = new Map<string, number[]>();
+export function allow(key: string, max: number, ms: number) {
+  const now = Date.now(), a = (hits.get(key) ?? []).filter((t) => t > now - ms);
+  if (hits.size > 10_000) hits.clear();
+  if (a.length >= max) { hits.set(key, a); return false; }
+  hits.set(key, [...a, now]);
+  return true;
+}

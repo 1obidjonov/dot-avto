@@ -1,7 +1,10 @@
 "use client";
-// Машины из Китая: список грузится один раз на сессию, фото — частями на странице машины.
+// Машины из Китая: список грузится один раз на сессию, фото — на странице машины.
 import { useEffect, useState } from "react";
 import { type ICar, type IData, type Turnkey, canImport, turnkey } from "./types.ts";
+
+/** Адрес админки (она отдаёт машины и принимает заявки). Пусто или раздел закрыт в админке — показываем «скоро». */
+export const IAPI = (process.env.NEXT_PUBLIC_IMPORT_API ?? "").replace(/\/$/, "");
 
 export type IRow = ICar & { k: Turnkey; diff: number | null };
 export type IFeed = { data: IData; items: IRow[]; byId: Map<number, IRow> };
@@ -15,7 +18,7 @@ const row = (c: ICar, d: IData): IRow => {
   return { ...c, k, diff: diff != null && diff > -0.45 ? diff : null };
 };
 
-const load = () => (pending ??= fetch("/data/import/list.json").then((r) => (r.ok ? (r.json() as Promise<IData>) : null)).catch(() => null).then((data) => {
+const load = () => (pending ??= (IAPI ? fetch(`${IAPI}/pub/import/list/`) : Promise.reject()).then((r) => (r.ok ? (r.json() as Promise<IData>) : null)).catch(() => null).then((data) => {
   if (!data) return (cache = null);
   const items = data.items.filter((c) => canImport(c, data.rates)).map((c) => row(c, data));
   return (cache = { data, items, byId: new Map(items.map((c) => [c.id, c])) });
@@ -29,4 +32,7 @@ export function useImport(): IFeed | null | undefined {
 }
 
 export const loadPhotos = (id: number, base: string): Promise<string[]> =>
-  fetch(`/data/import/${id % 64}.json`).then((r) => r.json()).then((m: Record<string, string[]>) => (m[id] ?? []).map((p) => base + p)).catch(() => []);
+  fetch(`${IAPI}/pub/import/photos/${id}/`).then((r) => r.json()).then((m: string[]) => m.map((p) => base + p)).catch(() => []);
+
+export type Lead = { car: number; name: string; phone: string; contact: "call" | "telegram" | "whatsapp"; message: string; lang: string; site: string };
+export const sendLead = (l: Lead) => fetch(`${IAPI}/pub/import/lead/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(l) }).then((r) => (r.ok ? "ok" : r.status === 429 ? "slow" : "bad"), () => "net");

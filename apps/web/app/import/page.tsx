@@ -17,7 +17,7 @@ const SORTS: [string, string][] = [["best", "Сначала выгодные"], 
 /** Выгода против рынка; без сравнения вперёд идут электромобили до 3 лет — самые выгодные для ввоза. */
 const score = (c: IRow) => (c.diff != null ? -c.diff : c.f === "ev" && c.k.age !== "3to7" ? 0.04 : -0.2);
 const SORT: Record<string, (a: IRow, b: IRow) => number> = {
-  best: (a, b) => score(b) - score(a) || a.k.total - b.k.total,
+  best: (a, b) => Number(!!b.top) - Number(!!a.top) || score(b) - score(a) || a.k.total - b.k.total,
   cheap: (a, b) => a.k.total - b.k.total, dear: (a, b) => b.k.total - a.k.total,
   year: (a, b) => b.y - a.y || a.km - b.km, km: (a, b) => a.km - b.km, new: (a, b) => b.d - a.d,
 };

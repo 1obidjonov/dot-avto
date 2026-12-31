@@ -1,0 +1,11 @@
+const csp = "default-src 'self'; img-src 'self' data: https://c1.xinstatic.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'") + "; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+/** Расчёт цены, словари и дизайн общие с сайтом: apps/web (alias @). */
+export default {
+  trailingSlash: true,
+  poweredByHeader: false,
+  experimental: { externalDir: true },
+  outputFileTracingRoot: new URL("../..", import.meta.url).pathname,
+  headers: async () => [{ source: "/:path*", headers: [
+    { key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" } ] }],
+};

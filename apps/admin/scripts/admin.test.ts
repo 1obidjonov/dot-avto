@@ -1,12 +1,14 @@
-// node --test scripts/import.test.mjs
+// npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carPrice, parseMarkup } from "../lib/import/markup.ts";
-import { canonicalModel, cleanTrim } from "../lib/import/names.ts";
-import { evRange } from "../lib/import/ev-range.ts";
-import { canImport, turnkey } from "../lib/import/types.ts";
+import { carPrice, parseMarkup } from "../lib/markup.ts";
+import { canonicalModel, cleanTrim } from "../../web/lib/import/names.ts";
+import { evRange } from "../../web/lib/import/ev-range.ts";
+import { type Rates, canImport, turnkey } from "../../web/lib/import/types.ts";
 
-const R = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
+import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
+
+const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
 const now = new Date("2026-10-26");
 
 test("контрольный расчёт из dust.uz: Chevrolet Cruze 2022, 1.0", () => {
@@ -25,7 +27,7 @@ test("старше 7 лет — только электромобили", () => 
   assert.equal(canImport({ f: "ev", y: 2016 }, R, now), true);
 });
 test("возраст — по дате регистрации, а более ранний модельный год его увеличивает", () => {
-  const ev = { f: "ev", y: 2023, p: 15000, reg: "2023-12-20" };
+  const ev = { f: "ev" as const, y: 2023, p: 15000, reg: "2023-12-20" };
   assert.equal(turnkey(ev, R, now).utilBrv, 120);
   assert.equal(turnkey({ ...ev, my: 2022 }, R, now).utilBrv, 210);
   assert.equal(canImport({ f: "petrol", y: 2020, reg: "2020-06-01" }, R, now), true);
@@ -44,4 +46,20 @@ test("названия и запас хода", () => {
   assert.equal(canonicalModel("Song PLUS"), "Song Plus");
   assert.equal(cleanTrim("Model 310 Comfort", "BYD", "Dolphin"), "310 Comfort");
   assert.equal(evRange({ brand: "BYD", model: "Seal", trim: "700 Premium", powertrain: "ev" })?.km, 700);
+});
+test("утильсбор: освобождение электро и гибридов до заданной цены", () => {
+  const ev = { f: "ev", y: 2025, reg: "2025-03-01", p: 15000 } as const;
+  assert.equal(turnkey(ev, { ...R, utilFree: 20000 }, now).util, 0);
+  assert.notEqual(turnkey({ ...ev, p: 20001 }, { ...R, utilFree: 20000 }, now).util, 0);
+  assert.notEqual(turnkey({ f: "petrol", y: 2025, cc: 1500, p: 9000 }, { ...R, utilFree: 20000 }, now).util, 0);
+});
+test("коды приложения: образец из RFC 6238, повтор не проходит, секрет шифруется", () => {
+  process.env.ADMIN_KEY = "x".repeat(40);
+  const k = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // «12345678901234567890»
+  assert.equal(hotp(k, 1), "287082");
+  assert.equal(totpStep(k, "287 082", 0, 59_000), 1);
+  assert.equal(totpStep(k, "287082", 1, 59_000), null);
+  assert.equal(totpStep(k, "287082", 0, 300_000), null);
+  assert.equal(unseal(seal(k)), k);
+  assert.match(newSecret(), /^[A-Z2-7]{32}$/);
 });

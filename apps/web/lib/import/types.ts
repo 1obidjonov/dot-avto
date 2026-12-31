@@ -2,16 +2,17 @@
 import { type AgeGroup, type CustomsResult, type Engine, ageGroupOf, calcCustoms, engineOf, isImportable } from "./customs.ts";
 
 export type Body = "suv" | "sedan" | "minivan";
-/** Машина в public/data/import.json. p — цена машины вместе с наценкой, $; закупки и поставщика в файле нет. */
+/** Машина в ответе админки /pub/import/list/. p — цена машины вместе с наценкой, $; закупки и поставщика в файле нет. */
 export type ICar = {
   id: number; mk: string; md: string; tr?: string; y: number; km: number;
   f: Engine; b?: Body; cc?: number; at?: "auto" | "manual"; cl?: string; st?: number;
   reg?: string; my?: number;  // первая регистрация; модельный год — только если он раньше года регистрации
   ct?: string; p: number; ph?: string; n: number; d: number;
+  top?: boolean;  // закреплена наверху
   mkt?: [median: number, count: number];  // сколько просят за такую же в Узбекистане (считается при сборке)
 };
-export type Rates = { usdUzs: number; brvUzs: number; delivery: number; days: [number, number]; erevAsEv?: boolean };
-export type IData = { updated: string; rates: Rates; photos: string; items: ICar[] };
+export type Rates = { usdUzs: number; brvUzs: number; delivery: number; days: [number, number]; erevAsEv?: boolean; utilFree?: number };
+export type IData = { updated: string; rates: Rates; photos: string; tg?: string; phone?: string; items: ICar[] };
 
 export type Turnkey = CustomsResult & { car: number; delivery: number; age: AgeGroup; cc: number; guessed: boolean };
 

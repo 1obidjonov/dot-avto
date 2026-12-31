@@ -283,6 +283,40 @@ def cmd_photos(conn, days: int = 120):
     print(f"фото: {len(jobs)} объявлений, с хэшами {sum(bool(h) for h in res.values())}")
 
 
+def cmd_check(conn, limit: int = 15000):
+    """Каждое активное объявление ещё висит и ещё продаётся? Удалённые, проданные и из закрытых групп — в архив."""
+    from dotavto import check
+    rows = conn.execute("""SELECT l.id, l.source_id, s.title, l.external_id, l.phone_hash IS NOT NULL,
+                                  COALESCE(l.extra, '{}'::jsonb) ? 'chk' OR l.published_at > now() - interval '3 days'
+                           FROM listings l JOIN sources s ON s.id = l.source_id
+                           WHERE s.kind = 'telegram' AND s.enabled AND l.status = 'active' AND l.published_at > now() - interval '90 days'
+                           ORDER BY l.published_at DESC LIMIT %s""", (limit,)).fetchall()
+    res = check.fetch([(r[0], r[2], r[3]) for r in rows])
+    c, bad = Counter(v for v, _ in res.values()), {}
+    if c["ok"] < 0.5 * len(rows):
+        print(f"check: живых меньше половины {dict(c)} — похоже на сбой Telegram, ничего не снимаю")
+        return
+    # пропали почти все посты живого канала разом — похоже на сбой виджета, а не на продажи
+    for sid in {r[1] for r in rows}:
+        ids = [r[0] for r in rows if r[1] == sid]
+        bad[sid] = len(ids) > 10 and sum(res[i][0] == "gone" for i in ids) > 0.8 * len(ids)
+    off = Counter()
+    for lid, sid, _, ext, had_phone, fresh in rows:
+        v, target = res[lid]
+        if target:
+            off["продано по ответу"] += db.mark_sold(conn, sid, str(target), "reply")
+        if v in ("ok", "unknown") or v == "gone" and bad[sid] or v == "nophone" and not had_phone:
+            continue
+        # «продано за 7 дней» считаем честно: давно висевшее при первой проверке просто снимаем
+        sold = fresh and v in ("gone", "sold", "nophone")
+        why = {"gone": "deleted", "sold": "text", "nophone": "phone_removed", "closed": "channel_gone", "note": "sold_note"}[v]
+        off[why] += db.mark_sold(conn, sid, ext, why, "sold" if sold else "removed")
+    done = [i for i, (v, _) in res.items() if v == "ok"]
+    conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || '{\"chk\": 1}' WHERE id = ANY(%s)", (done,))
+    conn.commit()
+    print(f"проверено {len(rows)}: {dict(c)}; снято с витрины: {dict(off)}")
+
+
 def cmd_embeds(conn, limit: int = 4000):
     """Фото постов из групп: заготовки «embed:<id>» (и старые посты без фото) -> ссылки из публичного виджета поста."""
     from psycopg.types.json import Jsonb
@@ -369,6 +403,7 @@ def main():
     p.add_argument("groups")
     p.add_argument("--days", type=int, default=90)
     sub.add_parser("tgcheck")
+    sub.add_parser("check")
     sub.add_parser("photos")
     sub.add_parser("embeds")
     sub.add_parser("frames")
@@ -385,6 +420,8 @@ def main():
         cmd_tg(conn, a.channels.split(","), a.pages)
     elif a.cmd == "tgapi":
         cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
+    elif a.cmd == "check":
+        cmd_check(conn)
     elif a.cmd == "photos":
         cmd_photos(conn)
     elif a.cmd == "embeds":

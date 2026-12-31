@@ -36,6 +36,7 @@ jobs:
         working-directory: workers
         run: |
           uv run python -m dotavto.cli migrate
+          uv run python -m dotavto.cli check || echo "check не удался — продолжаем"  # до reparse: ответы «барака бўлди» указывают на проданное
           uv run python -m dotavto.cli reparse  # новая версия парсера пересматривает старые объявления
           # без сохранённой БД (первый запуск) — копаем глубже
           uv run python -m dotavto.cli tg "$(cat channels.txt)" --pages ${{ steps.db.outputs.cache-matched-key != '' && 15 || 40 }}
@@ -44,6 +45,7 @@ jobs:
             [ -n "$(tr -d ',[:space:]' < groups.txt)" ] && uv run python -m dotavto.cli tgapi "$(cat groups.txt)"
             uv run python -m dotavto.cli tgcheck || echo "tgcheck не удался — продолжаем"
           fi
+          uv run python -m dotavto.cli check || echo "check не удался — продолжаем"
           uv run python -m dotavto.cli embeds   # фото постов из групп — через публичный виджет
           uv run python -m dotavto.cli photos   # хэши фото для склейки дублей
           uv run python -m dotavto.cli frames   # коллажи -> отдельные кадры

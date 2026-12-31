@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 6
+PARSER_VERSION = 7
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -76,7 +76,10 @@ PHONE_RE = re.compile(r"(?<![\d+])(?:\+?\s?998[\s\-()]*\(?\d{2}\)?|\(?(?:20|33|5
                       r"[\s\-.]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)")
 USER_RE = re.compile(r"@[A-Za-z][A-Za-z0-9_]{4,31}")
 SELL_RE = re.compile(r"(sotila|сотила|сотил|продаж|продаю|продаётся|продается|sotuv|сотув|sotaman|сотаман)", re.I)
-SOLD_RE = re.compile(r"(sotildi|сотилди|sotilib\s*bo|сотилиб\s*бў|сотилибди|sotilibdi|sotilgan|сотилган|продано|продана|продан\b|sold\b)", re.I)
+SOLD_RE = re.compile(r"(sotildi|сотилди|sotilib\s*bo|сотилиб\s*бў|сотилибди|sotilibdi|sotilgan|сотилган|продано|продана|продан\b|sold\b|"
+                     r"\b(?:baraka|барака)\s+(?:b\W?[ou]\W?(?:ldi|pti|lib|lgan|lipti)|б\W?[оуўё]\W?(?:лди|пти|либ|лган|липти)))", re.I)  # «барака бўлди» = продали
+# «2023 yil Gentra 10400$ ga baraka bo'pti tabriklaymiz» — канал хвалится сделкой: это не объявление
+SOLD_NOTE_RE = re.compile(r"baraka\s+bo\W?pti\s+tabriklaymiz", re.I)
 SKIP_RE = re.compile(r"(арендага|ijaraga|ижарага|ijaraga|аренда|в аренду|yangi avtomobillar|новые автомобили|автосалон|avtosalon)", re.I)
 BUY_RE = re.compile(r"(olamiz|оламиз|olaman|оламан|куплю|kerak|керак|выкуп)", re.I)
 
@@ -281,7 +284,7 @@ def has_contact(text: str) -> bool:
 def extract(post: Post) -> dict | None:
     """Объявление о ПРОДАЖЕ -> dict для listings; иначе None."""
     text = post.text
-    if len(text) < 30:
+    if len(text) < 30 or SOLD_NOTE_RE.search(text):
         return None
     head = "\n".join(text.splitlines()[:2])
     if BUY_RE.search(head) and not SELL_RE.search(head) or SKIP_RE.search(head):

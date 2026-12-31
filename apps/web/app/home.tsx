@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type Car, LOW, fmt, plural } from "@/lib/data";
 import type { Feed } from "@/lib/feed";
+import { probe } from "@/lib/photo";
 import { BUDGETS, type BannerId, type ColStat, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
 import { DotHisto, Glyph } from "./dots";
 import { Count, DotField, Strip, useInView } from "./field";
@@ -82,8 +83,7 @@ export function Budgets({ st }: { st: Stats | null }) {
   );
 }
 
-/** Фото из Telegram-CDN со временем протухают. На главной машины без фото портят вид: проверяем ссылки заранее и убираем такие карточки. */
-const deadPhoto = new Set<string>();
+/** На главной машины без фото портят вид: проверяем ссылки заранее и убираем такие карточки. */
 export function Rail({ title, sub, href, cars, feed, seen }: { title: string; sub?: string; href: string; cars: Car[] | null; feed: Feed | null; seen: Set<number> }) {
   const [bad, setBad] = useState<Set<number>>(() => new Set());
   const drop = (id: number) => setBad((b) => (b.has(id) ? b : new Set(b).add(id)));
@@ -91,12 +91,8 @@ export function Rail({ title, sub, href, cars, feed, seen }: { title: string; su
     if (!cars) return;
     let live = true;
     for (const c of cars) {
-      const u = c.ph[0]?.split("#")[0];
-      if (!u || deadPhoto.has(u)) { drop(c.id); continue; }
-      const im = new Image();
-      im.referrerPolicy = "no-referrer";
-      im.onerror = () => { deadPhoto.add(u); if (live) drop(c.id); };
-      im.src = u;
+      if (!c.ph[0]) { drop(c.id); continue; }
+      probe(c.ph[0]).then((ok) => { if (ok === false && live) drop(c.id); });
     }
     return () => { live = false; };
   }, [cars]);

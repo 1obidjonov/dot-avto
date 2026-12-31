@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
+from dotavto.photos import embed_photos
 from dotavto.sources import telegram as tg
 
 ERR_RE = re.compile(r'tgme_widget_message_error"[^>]*>(.*?)</div>', re.S)
@@ -36,8 +37,8 @@ def verdict(html: str, channel: str) -> tuple[str, int | None]:
     return "ok", None
 
 
-def fetch(jobs: list[tuple[int, str, str]], workers: int = 16) -> dict[int, tuple[str, int | None]]:
-    """jobs: [(listing_id, канал, id поста)] -> {listing_id: verdict}. Сбой сети — unknown: по нему ничего не снимаем."""
+def fetch(jobs: list[tuple[int, str, str]], workers: int = 16) -> dict[int, tuple[str, int | None, list[str]]]:
+    """jobs: [(listing_id, канал, id поста)] -> {listing_id: (*verdict, свежие ссылки на фото)}. Сбой сети — unknown: по нему ничего не снимаем."""
     with httpx.Client(headers={"User-Agent": tg.UA}, timeout=20, follow_redirects=True,
                       limits=httpx.Limits(max_connections=workers)) as http:
         def one(job):
@@ -46,11 +47,11 @@ def fetch(jobs: list[tuple[int, str, str]], workers: int = 16) -> dict[int, tupl
                 try:
                     r = http.get(f"https://t.me/{ch}/{mid}", params={"embed": "1", "mode": "tme"})
                     if r.status_code == 200:
-                        return lid, verdict(r.text, ch)
+                        return lid, (*verdict(r.text, ch), embed_photos(r.text))
                 except httpx.HTTPError:
                     pass
                 time.sleep(pause)
-            return lid, ("unknown", None)
+            return lid, ("unknown", None, [])
 
         with ThreadPoolExecutor(workers) as ex:
             return dict(ex.map(one, jobs))

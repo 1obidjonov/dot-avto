@@ -61,28 +61,35 @@ def fetch_frames(jobs: list[tuple[int, list[str]]], per_listing: int = 6, worker
         lid, urls = job
         fr: list[dict | None] = []
         hs: list[int] = []
+        got = False
         with httpx.Client(timeout=15, follow_redirects=True) as http:
             for u in urls[:per_listing]:
                 try:
                     r = http.get(u)
+                    got |= r.status_code == 200
                     f = frames(r.content) if r.status_code == 200 else None
                     fr.append(f)
                     if r.status_code == 200:
                         hs += frame_hashes(r.content, f)
                 except Exception:  # noqa: BLE001
                     fr.append(None)
-        return lid, (fr, hs)
+        return lid, (fr, hs) if got else None
     with ThreadPoolExecutor(workers) as ex:
-        return dict(ex.map(one, jobs))
+        return {k: v for k, v in ex.map(one, jobs) if v}  # ни одно фото не открылось — попробуем в следующий раз
 
 
-EMBED_RE = r"tgme_widget_message_(?:photo_wrap|video_thumb)[^>]*?background-image:url\('([^']+)'\)"
+EMBED_RE = r"tgme_widget_message_{}[^>]*?background-image:url\('([^']+)'\)"
+
+
+def embed_photos(html: str) -> list[str]:
+    """Ссылки на фото из виджета поста; обложка видео — только если фото нет. То же правило у сайта: apps/admin/lib/contact.ts."""
+    import re
+    got = re.findall(EMBED_RE.format("photo_wrap"), html) or re.findall(EMBED_RE.format("video_thumb"), html)
+    return list(dict.fromkeys(got))[:10]
 
 
 def fetch_embeds(jobs: list[tuple[int, str, list[str]]], workers: int = 8) -> dict[int, list[str]]:
     """Фото постов групп через публичный виджет Telegram. jobs: [(listing_id, канал, [id сообщений с фото])] -> {id: [url, ...]}."""
-    import re
-
     def one(job):
         lid, ch, mids = job
         urls: list[str] = []
@@ -91,7 +98,7 @@ def fetch_embeds(jobs: list[tuple[int, str, list[str]]], workers: int = 8) -> di
                 try:
                     r = http.get(f"https://t.me/{ch}/{mid}", params={"embed": "1", "mode": "tme"})
                     if r.status_code == 200:
-                        urls += re.findall(EMBED_RE, r.text)
+                        urls += embed_photos(r.text)
                 except Exception:  # noqa: BLE001
                     pass
                 if len(set(urls)) >= len(mids):  # виджет альбома уже отдал все фото

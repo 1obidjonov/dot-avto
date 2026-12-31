@@ -7,7 +7,7 @@ import { evRange } from "../../web/lib/import/ev-range.ts";
 import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/types.ts";
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
-import { parse, postOk } from "../lib/contact.ts";
+import { parse, parsePhotos, postOk } from "../lib/contact.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
 
 const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
@@ -112,4 +112,10 @@ test("контакты продавца из поста Telegram", () => {
   assert.equal(parse('<div class="tgme_widget_message_error" dir="auto">Post not found</div>', "kanal")?.state, "gone");
   assert.equal(parse("<html></html>", "kanal"), null);
   assert.ok(postOk("mashina_bozor/123") && !postOk("evil.com/1") && !postOk("a/../b/1") && !postOk("kanal/1?x"));
+});
+test("свежие фото: снимки поста по порядку, обложка видео — только если снимков нет", () => {
+  const a = (k: string, u: string) => `<a class="tgme_widget_message_${k} x" style="width:1px;background-image:url('${u}')"></a>`;
+  assert.deepEqual(parsePhotos(a("video_thumb", "v.jpg") + a("photo_wrap", "1.jpg") + a("photo_wrap", "2.jpg") + a("photo_wrap", "1.jpg")), ["1.jpg", "2.jpg"]);
+  assert.deepEqual(parsePhotos(a("video_thumb", "v.jpg")), ["v.jpg"]);
+  assert.deepEqual(parsePhotos("<div>Post not found</div>"), []);
 });

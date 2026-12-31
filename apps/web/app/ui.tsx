@@ -5,23 +5,24 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Car, type Market, LOW, place, TRANS, ago, ageDays, carHref, carName, isImp, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
+import { heal, known, photoOf } from "@/lib/photo";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
 
-/** Фото: проявляется после загрузки; протухшая ссылка CDN даёт пустую плашку, а не значок битой картинки. */
-/** Фото: обычная ссылка или кадр коллажа «url#x,y,w,h,ar» (доли исходника) — вырезаем кадр при показе. */
+/** Фото: проявляется после загрузки. Кадр коллажа вырезаем при показе. Умершую ссылку один раз меняем на свежую; нет её — силуэт машины. */
 export function Photo({ src, alt, eager = false, fit = "cover", onFail }: { src?: string | null; alt: string; eager?: boolean; fit?: "cover" | "contain"; onFail?: () => void }) {
   const [st, setSt] = useState<"load" | "ok" | "err">("load");
+  const [url, setUrl] = useState<string | null>(null);
   useEffect(() => { if (st === "err" || !src) onFail?.(); }, [st, src]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!src || st === "err") return <NoPhoto />;
-  const [u, frag] = src.split("#");
+  const { box } = photoOf(src), u = url ?? known(src);
+  const fail = () => { if (url) setSt("err"); else heal(src).then((x) => (x ? setUrl(x) : setSt("err"))); };
   const img = (style?: React.CSSProperties) => (
     <img src={u} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" style={style}
-      className={st === "ok" ? "ok" : ""} onLoad={() => setSt("ok")} onError={() => setSt("err")}
+      className={st === "ok" ? "ok" : ""} onLoad={() => setSt("ok")} onError={fail}
       ref={(el) => { if (el?.complete && el.naturalWidth && st === "load") setSt("ok"); }} />);
-  if (!frag) return img();
-  const [x, y, w, h, ar] = frag.split(",").map(Number);
-  if (!(w > 0 && h > 0 && ar > 0)) return img();
+  if (!box) return img();
+  const [x, y, w, h, ar] = box;
   return (
     <div className={`crop-c ${fit}`}>
       <div className="crop" style={{ ["--a" as string]: (w * ar) / h }}>

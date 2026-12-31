@@ -141,15 +141,17 @@ def cmd_discover(conn, out_dir: str):
     print(f"каналов {len(channels)}, групп {len(groups)}; подходящих {sum(map(tg_api.good, res))} из {len(res)}")
 
 
-def _cut(urls: list[str], fr: list | None, cap: int = 12) -> list[str]:
-    """Фото карточки: коллаж -> отдельные кадры «url#x,y,w,h,ar» (доли исходника; витрина вырезает кадр сама)."""
+def _cut(urls: list[str], fr: list | None, post: str = "", cap: int = 12) -> list[str]:
+    """Фото карточки: «url#x,y,w,h,ar@канал/пост:номер». До @ — кадр коллажа в долях исходника (витрина вырезает сама, нет кадра — пусто),
+    после — откуда фото: ссылка живёт около суток, по этому адресу сайт берёт свежую (apps/web/lib/photo.ts)."""
     out: list[str] = []
     urls = [u for u in urls if not str(u).startswith("embed:")]
     for i, u in enumerate(urls[:6]):
         f = fr[i] if fr and i < len(fr) else None
         # кадры уже 180 px в исходнике — совсем мыло, такой коллаж показываем целиком
         big = [r for r in f["r"] if r[2] * f.get("w", 1280) >= 180] if f else []
-        out += [f"{u}#{x},{y},{w},{h},{f['ar']}" for x, y, w, h in big] if len(big) >= 2 and len(big) == len(f["r"]) else [u]
+        at = f"@{post}:{i}" if post else ""
+        out += [f"{u}#{x},{y},{w},{h},{f['ar']}{at}" for x, y, w, h in big] if len(big) >= (1 if f and f.get("one") else 2) and len(big) == len(f["r"]) else [f"{u}#{at}" if at else u]
     return out[:cap]
 
 
@@ -162,7 +164,7 @@ def cmd_export(conn, out: str):
     print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
         SELECT l.vehicle_id, s.code, l.url, l.title, mk.name, md.name, l.year, l.mileage_km, l.price_usd, l.price_note,
-               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames'
+               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames', l.extra->'eids'
         FROM listings l JOIN sources s ON s.id = l.source_id JOIN vehicles v ON v.id = l.vehicle_id
         LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status = 'active' AND v.status = 'active' AND s.enabled
@@ -172,6 +174,10 @@ def cmd_export(conn, out: str):
     usd = lambda x: float(x) if x and 300 <= float(x) <= 500_000 else None  # noqa: E731
     src = lambda code: code.removeprefix("tg:")  # noqa: E731
     by_v: dict = {}
+    def cut(r):
+        ch, _, ext = (r[2] or "").removeprefix("https://t.me/").partition("/")
+        return _cut(r[16], r[19], f"{ch}/{r[20][0] if r[20] else ext}" if ext.isdigit() else "")
+
     for r in rows:
         r = list(r)
         md = clean_model(r[4], r[5])
@@ -181,7 +187,7 @@ def cmd_export(conn, out: str):
         if it is None:  # самое свежее объявление машины — основное
             by_v[r[0]] = {"id": r[0], "src": src(r[1]), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[6],
                           "km": r[7], "p": usd(r[8]), "pn": r[9], "f": r[10], "tr": r[11], "e": float(r[12]) if r[12] else None,
-                          "pt": r[13], "rg": r[14], "ct": r[15], "ph": _cut(r[16], r[19]), "d": r[17].isoformat() if r[17] else None,
+                          "pt": r[13], "rg": r[14], "ct": r[15], "ph": cut(r), "d": r[17].isoformat() if r[17] else None,
                           "fd": r[17].isoformat() if r[17] else None, "tx": r[18] or "", "n": 1, "also": []}
             continue
         # то же объявление в другом канале: дополняем пробелы, запоминаем ссылку и цену
@@ -190,7 +196,7 @@ def cmd_export(conn, out: str):
         for k, v in (("km", r[7]), ("f", r[10]), ("tr", r[11]), ("pt", r[13]), ("rg", r[14]), ("ct", r[15]), ("y", r[6])):
             it[k] = it[k] if it[k] is not None else v
         if not it["ph"] and r[16]:
-            it["ph"] = _cut(r[16], r[19])
+            it["ph"] = cut(r)
         if not it["p"]:
             it["p"] = usd(r[8])
     items = list(by_v.values())
@@ -271,13 +277,14 @@ def cmd_check(conn, new: bool = False, limit: int = 60000):
     new — только те, что в этот запуск ещё не смотрели (после сбора новых)."""
     from dotavto import check
     rows = conn.execute("""SELECT l.id, l.source_id, s.title, l.external_id, l.phone_hash IS NOT NULL,
-                                  COALESCE(l.extra, '{}'::jsonb) ? 'chk' OR l.published_at > now() - interval '3 days'
+                                  COALESCE(l.extra, '{}'::jsonb) ? 'chk' OR l.published_at > now() - interval '3 days',
+                                  l.photos, l.extra->'eids', COALESCE((l.extra->>'pt')::bigint, 0) < extract(epoch FROM now()) - 36000
                            FROM listings l JOIN sources s ON s.id = l.source_id
                            WHERE s.kind = 'telegram' AND s.enabled AND l.status = 'active' AND l.published_at > now() - interval '90 days'
                              AND (NOT %s OR COALESCE((l.extra->>'chk')::bigint, 0) < extract(epoch FROM now()) - 5400)
                            ORDER BY l.published_at DESC LIMIT %s""", (new, limit)).fetchall()
     res = check.fetch([(r[0], r[2], r[3]) for r in rows])
-    c, bad = Counter(v for v, _ in res.values()), {}
+    c, bad = Counter(v for v, *_ in res.values()), {}
     if c["ok"] < 0.5 * len(rows):
         print(f"check: живых меньше половины {dict(c)} — похоже на сбой Telegram, ничего не снимаю")
         return
@@ -286,8 +293,8 @@ def cmd_check(conn, new: bool = False, limit: int = 60000):
         ids = [r[0] for r in rows if r[1] == sid]
         bad[sid] = len(ids) > 10 and sum(res[i][0] == "gone" for i in ids) > 0.8 * len(ids)
     off = Counter()
-    for lid, sid, _, ext, had_phone, fresh in rows:
-        v, target = res[lid]
+    for lid, sid, _, ext, had_phone, fresh, *_ in rows:
+        v, target, _ = res[lid]
         if target:
             off["продано по ответу"] += db.mark_sold(conn, sid, str(target), "reply")
         if v in ("ok", "unknown") or v == "gone" and bad[sid] or v == "nophone" and not had_phone:
@@ -296,10 +303,30 @@ def cmd_check(conn, new: bool = False, limit: int = 60000):
         sold = fresh and v in ("gone", "sold", "nophone")
         why = {"gone": "deleted", "sold": "text", "nophone": "phone_removed", "closed": "channel_gone", "note": "sold_note"}[v]
         off[why] += db.mark_sold(conn, sid, ext, why, "sold" if sold else "removed")
-    done = [i for i, (v, _) in res.items() if v == "ok"]
+    done = [i for i, (v, *_) in res.items() if v == "ok"]
     conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('chk', extract(epoch FROM now())::bigint) WHERE id = ANY(%s)", (done,))
+    renewed = _renew(conn, [(r[0], r[2], r[6], r[7], res[r[0]][2]) for r in rows if r[8] and res[r[0]][0] == "ok"])
     conn.commit()
+    print(f"ссылки на фото обновлены: {renewed}")
     print(f"проверено {len(rows)}: {dict(c)}; снято с витрины: {dict(off)}")
+
+
+def _renew(conn, rows: list[tuple]) -> int:
+    """Ссылки Telegram на фото живут около суток — берём свежие из виджета поста. rows: [(id, канал, фото, eids, свежие)]."""
+    from dotavto import photos
+    real = [r for r in rows if r[2] and not str(r[2][0]).startswith("embed:")]
+    # фото группы бывают в соседних сообщениях: их id запомнены в eids
+    near = photos.fetch_embeds([(i, ch, eids) for i, ch, _, eids, _ in real if eids])
+    n = 0
+    for lid, _, old, _, new in real:
+        new = near.get(lid) or new
+        if not new:
+            continue
+        # столько же фото — это те же снимки, найденные кадры коллажей остаются
+        conn.execute("UPDATE listings SET photos = %s, extra = (CASE WHEN %s THEN COALESCE(extra, '{}'::jsonb) ELSE COALESCE(extra, '{}'::jsonb) - 'frames' - 'fv' END) "
+                     "|| jsonb_build_object('pt', extract(epoch FROM now())::bigint) WHERE id = %s", (Jsonb(new), len(new) == len(old), lid))
+        n += 1
+    return n
 
 
 def cmd_embeds(conn, limit: int = 4000):
@@ -316,25 +343,26 @@ def cmd_embeds(conn, limit: int = 4000):
         ids = [p.removeprefix("embed:") for p in ph if str(p).startswith("embed:")] or [ext]
         jobs.append((lid, code.removeprefix("tg:"), ids[:4]))  # альбом виджет обычно показывает целиком — хватает пары запросов
     res = photos.fetch_embeds(jobs)
-    for lid, urls in res.items():
-        conn.execute("UPDATE listings SET photos = %s, extra = (COALESCE(extra, '{}'::jsonb) - 'frames') || '{\"embed\": 1}' WHERE id=%s",
-                     (Jsonb(urls), lid))
+    ext = {r[0]: r[2] for r in rows}
+    for lid, _, ids in jobs:
+        x = {"embed": 1} | ({"eids": ids} if ids != [ext[lid]] else {})
+        conn.execute("UPDATE listings SET photos = %s, extra = (COALESCE(extra, '{}'::jsonb) - 'frames' - 'fv') || %s WHERE id=%s", (Jsonb(res[lid]), Jsonb(x), lid))
     conn.commit()
     print(f"фото из групп: {len(jobs)} постов, с фото {sum(bool(u) for u in res.values())}")
 
 
-def cmd_frames(conn, limit: int = 7000):
+def cmd_frames(conn, limit: int = 30000):
     """Коллажи -> отдельные кадры (прямоугольники в долях; витрина вырезает при показе)."""
     from psycopg.types.json import Jsonb
     from dotavto import photos
     jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0
-                           AND COALESCE(extra->>'fv', '') <> '3' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '60 days'
+                           AND COALESCE(extra->>'fv', '') <> '4' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '90 days'
                            ORDER BY published_at DESC LIMIT %s""", (limit,)).fetchall()
     res = photos.fetch_frames([(i, list(p)) for i, p in jobs])
     for lid, (fr, hs) in res.items():
         conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s, "
                      "photo_hashes = CASE WHEN %s THEN ARRAY(SELECT DISTINCT unnest(COALESCE(photo_hashes, '{}') || %s::bigint[])) ELSE photo_hashes END "
-                     "WHERE id=%s", (Jsonb({"frames": fr, "fv": "3"}), bool(hs), hs, lid))
+                     "WHERE id=%s", (Jsonb({"frames": fr, "fv": "4"}), bool(hs), hs, lid))
     conn.commit()
     n = sum(1 for fr, _ in res.values() for f in fr if f)
     ws = sorted(f["w"] for fr, _ in res.values() for f in fr if f)

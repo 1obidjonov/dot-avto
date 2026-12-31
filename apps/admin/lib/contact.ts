@@ -42,12 +42,13 @@ export function parse(html: string, channel: string): Contact | null {
 /** «канал/123» — только публичные посты Telegram, никаких других адресов. */
 export const postOk = (p: string) => /^[A-Za-z]\w{3,31}\/\d{1,10}$/.test(p);
 
-async function one(p: string): Promise<Contact | null> {
+async function post(p: string): Promise<string | null> {
   try {
     const r = await fetch(`https://t.me/${p}?embed=1&mode=tme`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(6000), cache: "no-store" });
-    return r.ok ? parse(await r.text(), p.split("/")[0]) : null;
+    return r.ok ? await r.text() : null;
   } catch { return null; }
 }
+const one = async (p: string) => { const h = await post(p); return h == null ? null : parse(h, p.split("/")[0]); };
 
 /** Машина бывает в нескольких каналах: берём первый пост с контактом. Хоть где-то написали «продано» — продана. */
 export async function contact(posts: string[]): Promise<Contact | null> {
@@ -58,3 +59,11 @@ export async function contact(posts: string[]): Promise<Contact | null> {
   if (ok) return ok;
   return got.find((x) => x.state === "sold") ?? (got.length === posts.length ? got.find((x) => x.state === "none") ?? got[0] ?? null : null);
 }
+
+/** Свежие ссылки на фото поста: ссылки Telegram живут около суток. Правило то же, что в workers/dotavto/photos.py (embed_photos). */
+export function parsePhotos(html: string): string[] {
+  const get = (k: string) => [...html.matchAll(new RegExp(`tgme_widget_message_${k}[^>]*?background-image:url\\('([^']+)'\\)`, "g"))].map((m) => m[1]);
+  const wrap = get("photo_wrap");
+  return [...new Set(wrap.length ? wrap : get("video_thumb"))].slice(0, 10);
+}
+export async function photos(p: string): Promise<string[] | null> { const h = await post(p); return h == null ? null : parsePhotos(h); }

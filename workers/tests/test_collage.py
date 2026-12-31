@@ -60,6 +60,34 @@ def test_sky_not_cut():
     assert frames(jpg(im)) is None
 
 
+def test_plain_wall_is_not_a_seam():
+    """Высокое фото с парковки: потолок, ровная стена, машина. Раньше резали по стене — потолок становился отдельным фото."""
+    a = np.asarray(photo(720, 1280), dtype=np.float32).copy()
+    ramp = np.clip((np.abs(np.arange(1280) - 640) - 40) / 160, 0, 1)[:, None, None]  # к середине картинка плавно переходит в стену
+    im = Image.fromarray((a * ramp + np.array([200, 185, 160]) * (1 - ramp)).astype(np.uint8))
+    assert frames(jpg(im)) is None
+
+
+def test_ceiling_is_not_a_photo():
+    """Вертикальный снимок в ангаре: светильники во всю ширину дают прямую линию на четверти высоты."""
+    im = photo(720, 1280)
+    im.paste((25, 26, 30), (0, 300, 720, 316))
+    im.paste(photo(720, 300), (0, 0))
+    assert frames(jpg(im)) is None
+
+
+def test_blurred_story_bars_are_dropped():
+    """Одно фото в вертикальной «истории» с размытой заливкой сверху и снизу: остаётся само фото."""
+    from PIL import ImageFilter
+    shot = Image.fromarray(np.clip(np.asarray(photo(720, 540), dtype=np.int16) + rng.integers(-40, 40, (540, 720, 1)), 0, 255).astype(np.uint8))
+    im = photo(720, 1280).filter(ImageFilter.GaussianBlur(40))
+    im.paste(shot, (0, 370))
+    f = frames(jpg(im))
+    assert f and f["one"] and len(f["r"]) == 1
+    _, y, w, h = f["r"][0]
+    assert w == 1 and abs(y - 370 / 1280) < 0.02 and abs(h - 540 / 1280) < 0.02
+
+
 def test_big_plus_two_keeps_width():
     f = frames(grid([(0, 0, 530, 600), (540, 0, 260, 295), (540, 305, 260, 295)], (800, 600)))
     assert f and f["w"] == 800

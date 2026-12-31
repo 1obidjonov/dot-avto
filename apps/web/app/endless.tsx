@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Car } from "@/lib/data";
 import type { Feed } from "@/lib/feed";
+import { probe } from "@/lib/photo";
 import { type Pick, endlessPool, endlessRails } from "@/lib/picks";
 import { Glyph } from "./dots";
 import { Reveal } from "./field";
@@ -21,16 +22,6 @@ export const keep: { shown: number; cars: Car[]; blocks: number; y: number; href
 let popped = 0;
 if (typeof window !== "undefined") window.addEventListener("popstate", () => { popped = Date.now(); });
 export const cameBack = () => keep.y > 0 && Date.now() - popped < 4000;
-
-/** true — фото открылось; null — не дождались ответа (медленная сеть): карточку всё равно берём. */
-const probe = (src: string) => new Promise<boolean | null>((done) => {
-  const im = new Image();
-  im.referrerPolicy = "no-referrer";
-  im.onload = () => done(true);
-  im.onerror = () => done(false);
-  im.src = src.split("#")[0];
-  setTimeout(() => done(null), 6000);
-});
 
 export function Endless({ feed, picks, seen }: { feed: Feed; picks: Pick[]; seen: Set<number> }) {
   const [cars, setCars] = useState<Car[]>(() => (cameBack() ? keep.cars : []));

@@ -345,7 +345,7 @@ button.hcol { cursor: pointer; }
 .gal .track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .gal .track::-webkit-scrollbar { display: none; }
 .gal .slide { position: relative; flex: 0 0 100%; aspect-ratio: 4 / 3; scroll-snap-align: start; background: var(--line); cursor: zoom-in; overflow: hidden; }
-.gal .slide img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.5s; }
+.gal .slide img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.5s; }
 .gal .slide img.ok { opacity: 1; }
 .gal .count { position: absolute; right: 16px; bottom: 16px; padding: 7px 11px; border-radius: 14px; background: var(--bg); font: 12px/1 var(--font-mono); }
 .gal .nav-b { position: absolute; top: 50%; transform: translateY(-50%); display: none; background: var(--bg); }
@@ -359,12 +359,12 @@ button.hcol { cursor: pointer; }
 .thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .gal-empty { display: grid; place-items: center; gap: 12px; aspect-ratio: 16 / 9; border-radius: var(--radius-panel); background: var(--card); color: var(--dim); }
 
-.lightbox { position: fixed; inset: 0; z-index: 90; display: grid; grid-template-rows: auto 1fr auto; background: #000; color: #f2f2f2; animation: fade 0.25s backwards; }
+.lightbox { position: fixed; inset: 0; z-index: 90; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: #000; color: #f2f2f2; animation: fade 0.25s backwards; }
 .lightbox .lh { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 12px 20px; }
 .lightbox .ibtn { color: #f2f2f2; }
 .lightbox .ibtn:hover { background: #1a1a1a; }
-.lightbox .stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; touch-action: pan-y; }
-.lightbox .stage img { max-width: 100%; max-height: 100%; object-fit: contain; animation: on 0.3s backwards; }
+.lightbox .stage { position: relative; min-height: 0; overflow: hidden; touch-action: pan-y; }
+.lightbox .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: on 0.3s backwards; }
 .lightbox .lnav { position: absolute; top: 50%; transform: translateY(-50%); background: #111; }
 .lightbox .lnav.l { left: 16px; } .lightbox .lnav.r { right: 16px; }
 .lightbox .lf { display: flex; justify-content: center; gap: 6px; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }

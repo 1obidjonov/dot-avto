@@ -46,7 +46,7 @@ export function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
         <div className="track" ref={track} onScroll={onScroll}>
           {photos.map((src, k) => (
             <button key={k} type="button" className="slide" onClick={() => setOpen(k)} aria-label={t("Открыть фото {a} из {b}", { a: k + 1, b: photos.length })}>
-              <Photo src={src} alt={`${alt}, ${t("фото")} ${k + 1}`} eager={k === 0} />
+              <Photo src={src} alt={`${alt}, ${t("фото")} ${k + 1}`} eager={k === 0} fit="contain" />
             </button>))}
         </div>
         {photos.length > 1 && <>

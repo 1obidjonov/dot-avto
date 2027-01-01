@@ -1,13 +1,13 @@
 "use client";
 import { t, tv } from "@/lib/i18n";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { carHref, fmt, fmtKm, isImp } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { useImport } from "@/lib/import/feed";
 import { type Snap, store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
-import { Photo } from "../ui";
+import { Photo, toast } from "../ui";
 
 function Row({ s, i, live, onRemove }: { s: Snap; i: number; live: { p: number | null } | null; onRemove?: () => void }) {
   const gone = live === null;
@@ -35,6 +35,7 @@ export default function Saved() {
   const me = useStore();
   const feed = useFeed();
   const [tab, setTab] = useState<"fav" | "recent">("fav");
+  useEffect(() => { if (new URLSearchParams(location.search).get("v") === "recent") setTab("recent"); }, []);
   const china = useImport([...me.fav, ...me.recent].some((s) => isImp(s.id)));
   // лента ещё грузится или раздел закрыт — показываем сохранённую цену, а не «продана»
   const now = (id: number) => (isImp(id) ? china?.cat : feed)?.byId.get(id);
@@ -63,8 +64,8 @@ export default function Saved() {
         </div>
       ) : (
         <div className="stack">
-          {list.map((s, i) => <Row key={s.id} s={s} i={i} live={live(s.id)} onRemove={tab === "fav" ? () => store.removeFav(s.id) : undefined} />)}
-          {tab === "recent" && <button className="link" style={{ justifySelf: "start", padding: "8px 0" }} onClick={() => store.clearRecent()}>{t("Очистить историю")}</button>}
+          {list.map((s, i) => <Row key={s.id} s={s} i={i} live={live(s.id)} onRemove={tab === "fav" ? () => { store.removeFav(s.id); toast("Убрали из избранного", { label: "Вернуть", run: () => store.putBack({ fav: [s] }) }); } : undefined} />)}
+          {tab === "recent" && <button className="link" style={{ justifySelf: "start", padding: "8px 0" }} onClick={() => { const was = me.recent; store.clearRecent(); toast("История очищена", { label: "Вернуть", run: () => store.putBack({ recent: was }) }); }}>{t("Очистить историю")}</button>}
         </div>
       )}
     </main>

@@ -72,7 +72,7 @@ export function FavButton({ c, className = "fav" }: { c: Car; className?: string
   const [pop, setPop] = useState(false);
   return (
     <button type="button" className={`${className} ${on ? "on" : ""} ${pop ? "pop-in" : ""}`} aria-pressed={on}
-      aria-label={on ? t("Убрать из избранного") : t("В избранное")} title={on ? t("Убрать из избранного") : t("В избранное")}
+      aria-label={on ? t("Убрать из избранного") : t("В избранное")} data-tip={on ? t("Убрать из избранного") : t("В избранное")}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); const now = store.toggleFav(c); setPop(true); setTimeout(() => setPop(false), 420); toast(now ? t("Добавлено в избранное") : t("Убрано из избранного")); }}>
       <Glyph name="heart" s="sm" />
     </button>
@@ -177,6 +177,37 @@ export function CardSkeleton({ n = 6 }: { n?: number }) {
 export function Brand() {
   // Символ без плитки (рисунок владельца: светлое и тёмное колесо) + название в две строки: «dot.» и «avto».
   return <span className="brand" aria-label="dot.avto"><img className="mk-l" src="/brand/avto-light.webp" alt="" width={46} height={46} /><img className="mk-d" src="/brand/avto-dark.webp" alt="" width={46} height={46} /><span className="bw"><b>dot<i aria-hidden /></b><span>avto</span></span></span>;
+}
+
+/** Подсказки при наведении для всего, что помечено data-tip. Системных (title) не ставим. */
+export function Tips() {
+  const [tip, setTip] = useState<{ s: string; x: number; y: number; up: boolean } | null>(null);
+  useEffect(() => {
+    if (!matchMedia("(hover: hover)").matches) return;
+    let at: Element | null = null, wait: ReturnType<typeof setTimeout>;
+    const hide = () => { clearTimeout(wait); setTip(null); };
+    const over = (e: PointerEvent) => {
+      const el = (e.target as Element).closest?.("[data-tip]") ?? null;
+      if (el === at) return;
+      at = el; hide();
+      if (el) wait = setTimeout(() => {
+        if (!el.isConnected) return;
+        const r = el.getBoundingClientRect(), up = r.bottom + 48 > innerHeight;
+        setTip({ s: el.getAttribute("data-tip") ?? "", x: Math.min(innerWidth - 90, Math.max(90, r.left + r.width / 2)), y: up ? r.top - 8 : r.bottom + 8, up });
+      }, 450);
+    };
+    document.addEventListener("pointerover", over); document.addEventListener("pointerdown", hide); document.addEventListener("scroll", hide, true); document.addEventListener("keydown", hide);
+    return () => { hide(); document.removeEventListener("pointerover", over); document.removeEventListener("pointerdown", hide); document.removeEventListener("scroll", hide, true); document.removeEventListener("keydown", hide); };
+  }, []);
+  return tip?.s ? createPortal(<div className={`tip ${tip.up ? "up" : ""}`} style={{ left: tip.x, top: tip.y }} aria-hidden>{tip.s}</div>, document.body) : null;
+}
+
+/** Лицо аккаунта: симметричный узор из точек, у каждой почты свой. */
+export function Face({ of, s = 36 }: { of: string; s?: number }) {
+  let h = 2166136261;
+  for (const c of of) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const on = (x: number, y: number) => (h >>> ((y * 3 + (x > 2 ? 4 - x : x)) % 31)) & 1;
+  return <svg className="face" width={s} height={s} viewBox="0 0 9 9" aria-hidden>{Array.from({ length: 25 }, (_, i) => { const x = i % 5, y = (i / 5) | 0; return <circle key={i} cx={2.1 + x * 1.2} cy={2.1 + y * 1.2} r={0.45} className={on(x, y) ? "df" : "dg"} />; })}</svg>;
 }
 
 // ── уведомления ─────────────────────────────────────

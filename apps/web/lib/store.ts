@@ -191,6 +191,12 @@ export const store = {
     commit({ ...s, fav: on ? s.fav.filter((f) => f.id !== c.id) : [sn, ...s.fav] }, [on ? del("fav", c.id) : put("fav", c.id, sn)]);
     return !on;
   },
+  /** «Вернуть» после удаления: записи встают на прежние места по времени. */
+  putBack(x: Partial<Pick<Mine, "fav" | "recent" | "searches">>) {
+    const s = get(), join = <T extends { id: number | string; at: number }>(a: T[], b: T[] = []) => [...a, ...b.filter((y) => !a.some((z) => z.id === y.id))].sort((p, q) => q.at - p.at);
+    commit({ ...s, fav: join(s.fav, x.fav), recent: join(s.recent, x.recent), searches: join(s.searches, x.searches) },
+      [...(x.fav ?? []).map((v) => put("fav", v.id, v)), ...(x.recent ?? []).map((v) => put("recent", v.id, v)), ...(x.searches ?? []).map((v) => put("search", v.id, v))]);
+  },
   removeFav(id: number) { const s = get(); commit({ ...s, fav: s.fav.filter((f) => f.id !== id) }, [del("fav", id)]); },
   viewed(c: Car) {
     const s = get();

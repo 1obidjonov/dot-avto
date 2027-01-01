@@ -3,30 +3,20 @@ import Link from "next/link";
 import { useState } from "react";
 import { ApiError, accountsOn, api } from "@/lib/account";
 import { type MyAd, RENEW_DAYS } from "@/lib/ad";
-import { carHref, carName, fmt, fmtKm, plural } from "@/lib/data";
+import { carHref, carName, fmt, fmtKm } from "@/lib/data";
 import { getLang, t } from "@/lib/i18n";
-import { dropMine, patchMine, useMyAds } from "@/lib/myads";
+import { adState, dropMine, left, old, patchMine, useMyAds } from "@/lib/myads";
 import { shotUrl } from "@/lib/own";
 import { store } from "@/lib/store";
 import { DotLoader, Glyph } from "../dots";
 import { Photo, Sheet, toast } from "../ui";
 
 // Мои объявления: что с каждым сейчас и что можно сделать дальше.
-const left = (a: MyAd) => (a.until ? Math.ceil((new Date(a.until).getTime() - Date.now()) / 864e5) : 0);
-const old = (a: MyAd) => a.status === "live" && left(a) <= 0;
-function state(a: MyAd): { k: string; text: string; sub: string } {
-  const n = left(a);
-  if (a.status === "review") return { k: "wait", text: t("На проверке"), sub: t("Посмотрим и откроем на сайте.") };
-  if (a.status === "rejected") return { k: "bad", text: t("Не прошло проверку"), sub: a.reason ? t(a.reason) : "" };
-  if (a.status === "sold") return { k: "off", text: t("Продана"), sub: "" };
-  if (a.status === "hidden") return { k: "off", text: t("Скрыто с сайта"), sub: t("Видите только вы.") };
-  return n <= 0 ? { k: "bad", text: t("Срок вышел"), sub: t("Продлите, если ещё продаёте.") } : { k: "on", text: t("На сайте"), sub: t("ещё {n} {u}", { n, u: plural(n, "день", "дня", "дней") }) };
-}
 const OK = { sold: "Отметили проданной", hide: "Скрыли с сайта", show: "Снова на сайте", renew: "Продлили на 30 дней" } as const;
 type Act = keyof typeof OK;
 
 function Item({ a, token, i }: { a: MyAd; token: string; i: number }) {
-  const [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), s = state(a), name = `${carName({ ...a, t: "" })} ${a.y ?? ""}`;
+  const [busy, setBusy] = useState(false), [ask, setAsk] = useState(false), s = adState(a), name = `${carName({ ...a, t: "" })} ${a.y ?? ""}`;
   const fail = (e: unknown) => { if (e instanceof ApiError && e.status === 401) store.expire(); else toast(e instanceof ApiError && e.status === 0 ? "Нет связи с сервером" : "Не получилось. Обновите страницу и попробуйте ещё раз."); };
   const act = async (x: Act, undo?: Act) => {
     setBusy(true);
@@ -43,8 +33,8 @@ function Item({ a, token, i }: { a: MyAd; token: string; i: number }) {
     <article className={`my-r ${a.status === "sold" ? "gone" : ""}`} style={{ ["--i" as string]: i }}>
       {a.status === "live" && !old(a) ? <Link href={carHref(a.id)} className="my-c">{body}<Glyph name="right" s="sm" /></Link> : <div className="my-c">{body}</div>}
       <p className={`my-s k-${s.k}`}><i /><b>{s.text}</b>{s.sub && <span className="dim">{s.sub}</span>}</p>
-      <div className="my-a">{acts}<button className="ibtn" disabled={busy} onClick={() => setAsk(true)} aria-label={t("Удалить объявление")} title={t("Удалить объявление")}><Glyph name="trash" s="sm" /></button></div>
-      {ask && <Sheet title={t("Удалить объявление?")} onClose={() => setAsk(false)} foot={<><button className="btn ghost" onClick={() => setAsk(false)}>{t("Оставить")}</button><button className="btn" disabled={busy} onClick={() => void del()}>{t("Удалить")}</button></>}><p>{t("{x}: удалим вместе с фото. Вернуть не получится.", { x: name })}</p></Sheet>}
+      <div className="my-a">{acts}<button className="ibtn" disabled={busy} onClick={() => setAsk(true)} aria-label={t("Удалить объявление")} data-tip={t("Удалить объявление")}><Glyph name="trash" s="sm" /></button></div>
+      {ask && <Sheet title={t("Удалить объявление?")} onClose={() => setAsk(false)} foot={<><button className="btn ghost" onClick={() => setAsk(false)}>{t("Оставить")}</button><button className="btn red" disabled={busy} onClick={() => void del()}>{t("Удалить")}</button></>}><p>{t("{x}: удалим вместе с фото. Вернуть не получится.", { x: name })}</p></Sheet>}
     </article>);
 }
 

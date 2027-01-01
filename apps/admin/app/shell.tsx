@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Glyph, type GlyphName } from "@/app/dots";
-import { Brand, Sheet, Toaster } from "@/app/ui";
+import { Brand, Sheet, Tips, Toaster } from "@/app/ui";
 import { ROLE, nick } from "../lib/labels";
 import { type Hit, find, leave } from "./actions";
 import { Face, Wait } from "./ui";
@@ -43,7 +43,7 @@ export function Shell({ me, fresh, ads, open, site, children }: { me: { email: s
         <a href="#more" role="button" className={rest.some((x) => isOn(path, x.href)) ? "on" : ""} onClick={(e) => { e.preventDefault(); setMore(true); }}><Glyph name="grid5" s="md" />Ещё</a></nav>
       {more && <Sheet title="Ещё" onClose={() => setMore(false)}><div className="a-more"><nav>{rest.map(link)}</nav>{state}{who}</div></Sheet>}
       {find && <Palette pages={all} onClose={() => setFind(false)} />}
-      <Toaster />
+      <Toaster /><Tips />
     </div>);
 }
 

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { DOT, accountsOn } from "@/lib/account";
 import { Glyph, type GlyphName } from "./dots";
-import { Brand, Toaster } from "./ui";
+import { Brand, Tips, Toaster } from "./ui";
 
 const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches" }[] = [
   { href: "/", label: "Главная", g: "feed" },
@@ -82,7 +82,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             <LangSwitch />
             {accountsOn && !path.startsWith("/sell/") && <Link href="/sell/" className="btn sm t-sell"><Glyph name="plus" s="xs" />{t("Подать объявление")}</Link>}
             {s.acct
-              ? <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined} title={s.acct.user.email}><Glyph name="user" s="sm" />{s.acct.user.email.split("@")[0].slice(0, 14)}</Link>
+              ? <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined} data-tip={s.acct.user.email}><Glyph name="user" s="sm" />{s.acct.user.email.split("@")[0].slice(0, 14)}</Link>
               : <Link href={accountsOn ? `/login/?back=${encodeURIComponent(path)}` : "/me/"} className="btn ghost sm" aria-current={isOn("/me/") || isOn("/login/") ? "page" : undefined}><Glyph name="user" s="sm" />{t("Войти")}</Link>}
           </div>
         </div>
@@ -97,7 +97,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             {x.key === "fav" && count(x.key) > 0 && <span className="badge">{count(x.key)}</span>}
           </Link>))}
       </nav>
-      <Toaster />
+      <Toaster /><Tips />
     </>
   );
 }

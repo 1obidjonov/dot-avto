@@ -3,7 +3,9 @@ import { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Glyph, type GlyphName } from "@/app/dots";
+import { Pick as List } from "@/app/pick";
 import { toast } from "@/app/ui";
+export { Face } from "@/app/ui";
 import type { Res } from "./actions";
 
 /** Вызов действия: обрыв связи превращаем в понятный текст, а закончившийся вход — в страницу входа. */
@@ -45,9 +47,7 @@ export function Note({ value, save, ph }: { value: string; save: (s: string) => 
 }
 
 /** Выбор из списка в виде кнопки-капсулы. */
-export function Pick({ value, set, opts, label }: { value: string; set: (v: string) => void; opts: [string, string][]; label: string }) {
-  return <span className={`a-pick ${value ? "on" : ""}`}><select aria-label={label} value={value} onChange={(e) => set(e.target.value)}>{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><Glyph name="down" s="xs" /></span>;
-}
+export const Pick = ({ value, set, opts, label }: { value: string; set: (v: string) => void; opts: [string, string][]; label: string }) => <List cls={`a-pick ${value ? "on" : ""}`} label={label} value={value} set={set} opts={opts} />;
 
 /** Плашка снизу: есть несохранённые изменения. Пока она видна, страницу не закрыть случайно. */
 export function SaveBar({ show, text, busy, bad, onSave, onReset }: { show: boolean; text: string; busy: boolean; bad?: boolean; onSave: () => void; onReset: () => void }) {
@@ -68,14 +68,6 @@ export function Live({ fast = false }: { fast?: boolean }) {
     return () => { clearInterval(x); document.removeEventListener("visibilitychange", go); };
   }, [r, fast]);
   return null;
-}
-
-/** Лицо сотрудника: симметричный узор из точек, у каждой почты свой. */
-export function Face({ of, s = 36 }: { of: string; s?: number }) {
-  let h = 2166136261;
-  for (const c of of) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
-  const on = (x: number, y: number) => (h >>> ((y * 3 + (x > 2 ? 4 - x : x)) % 31)) & 1;
-  return <svg className="a-face" width={s} height={s} viewBox="0 0 9 9" aria-hidden>{Array.from({ length: 25 }, (_, i) => { const x = i % 5, y = (i / 5) | 0; return <circle key={i} cx={2.1 + x * 1.2} cy={2.1 + y * 1.2} r={0.45} className={on(x, y) ? "df" : "dg"} />; })}</svg>;
 }
 
 /** Ползунок из точек. */

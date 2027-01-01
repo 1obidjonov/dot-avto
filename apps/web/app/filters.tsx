@@ -99,7 +99,7 @@ function Brands({ f, set, makes, items, imp }: { f: F; set: Set; makes: [string,
     <div className="brands">
       <div className="chips">
         <button className={`chip ${!inc.length && !exc.length ? "on" : ""}`} onClick={() => put([], [])}>{t("Все марки")}</button>
-        {COLS.filter((c) => !imp || (c.key !== "ino" && colFilter(c, items).mk)).map((c) => <button key={c.key} className={`chip ${col?.key === c.key ? "on" : ""}`} title={t(c.sub)}
+        {COLS.filter((c) => !imp || (c.key !== "ino" && colFilter(c, items).mk)).map((c) => <button key={c.key} className={`chip ${col?.key === c.key ? "on" : ""}`} data-tip={t(c.sub)}
           onClick={() => { const v = colFilter(c, items); set(col?.key === c.key ? { mk: "", xmk: "", md: "" } : v); }}>{t(c.title)}</button>)}
       </div>
       {exc.length > 0 && <p className="sm dim br-hid">{t("Скрыто:")} {exc.length <= 3 ? exc.join(", ") : t("{a} и ещё {n}", { a: exc.slice(0, 3).join(", "), n: exc.length - 3 })}
@@ -112,7 +112,7 @@ function Brands({ f, set, makes, items, imp }: { f: F; set: Set; makes: [string,
             <div key={m} className={`br ${on ? "on" : ""} ${off ? "off" : ""} ${dim ? "dim" : ""}`}>
               <button type="button" className="br-m" role="checkbox" aria-checked={on} onClick={() => toggle(m)}>
                 <span className="box" aria-hidden />{m}<span className="c">{off ? t("скрыта") : fmt(c)}</span></button>
-              <button type="button" className="br-x" onClick={() => hide(m)} aria-label={`${off ? t("Вернуть") : t("Скрыть")} ${m}`} title={off ? t("Вернуть") : t("Скрыть")}>
+              <button type="button" className="br-x" onClick={() => hide(m)} aria-label={`${off ? t("Вернуть") : t("Скрыть")} ${m}`} data-tip={off ? t("Вернуть") : t("Скрыть")}>
                 <Glyph name={off ? "plus" : "x"} s="xs" /></button>
             </div>);
         })}

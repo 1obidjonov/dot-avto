@@ -4,7 +4,7 @@
   "scripts": {
     "assets": "mkdir -p public && cp -r ../web/public/fonts ../web/public/brand public/",
     "dev": "npm run assets && next dev -p 4400",
-    "build": "npm run assets && next build",
+    "build": "node ../web/scripts/native.mjs && npm run assets && next build",
     "start": "next start -p 4400",
     "sync": "node scripts/sync.ts",
     "test": "node --test scripts/admin.test.ts"

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Car, LOW, type Market as TMarket, TRANS, ago, fmt, fmtKm, fuelLabel, isRs, place, plural, usual } from "@/lib/data";
 import { DotHisto } from "../dots";
+import { Pick } from "../pick";
 import { verdict } from "../ui";
 
 type F = "y" | "tr" | "f" | "rg";
@@ -266,10 +267,8 @@ export function ModelMarket({ mk, md, items, deal, yFrom, yTo }: { mk: string; m
     <div className="mk-card panel">
       <div className="mk-f" role="group" aria-label={t("Какие машины показать")}>
         <span className="sm dim">{t("Годы")}</span>
-        <select className="mk-sel" aria-label={t("Год от")} value={from} onChange={(e) => setFrom(+e.target.value)}>
-          <option value={0}>{t("с любого")}</option>{years.map((y) => <option key={y} value={y}>{t("с {y}", { y })}</option>)}</select>
-        <select className="mk-sel" aria-label={t("Год до")} value={to} onChange={(e) => setTo(+e.target.value)}>
-          <option value={0}>{t("по любой")}</option>{years.map((y) => <option key={y} value={y}>{t("по {y}", { y })}</option>)}</select>
+        <Pick cls="mk-sel" label={t("Год от")} value={String(from)} set={(y) => setFrom(+y)} opts={[["0", t("с любого")], ...years.map((y) => [String(y), t("с {y}", { y })] as const)]} />
+        <Pick cls="mk-sel" label={t("Год до")} value={String(to)} set={(y) => setTo(+y)} opts={[["0", t("по любой")], ...years.map((y) => [String(y), t("по {y}", { y })] as const)]} />
         {has("tr").length > 1 && <><span className="sm dim mk-sep">{t("Коробка")}</span>
           {has("tr").map((k) => <button key={k} className={`chip ${tr === k ? "on" : ""}`} aria-pressed={tr === k} onClick={() => setTr(tr === k ? "" : k)}>{TRANS[k] ?? k}</button>)}</>}
         {has("f").length > 1 && <><span className="sm dim mk-sep">{t("Топливо")}</span>

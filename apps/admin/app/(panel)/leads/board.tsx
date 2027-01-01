@@ -29,7 +29,7 @@ export function Board({ items, site }: { items: L[]; site: string }) {
             <span className="ph">{l.ph ? <img src={l.ph} alt="" className="ok" referrerPolicy="no-referrer" draggable={false} /> : <Glyph name="car" s="md" />}</span>
             <span className="w"><b>{l.name}</b><small>{l.car ?? "Без машины"}</small></span>
             {l.msg && <q>{l.msg}</q>}
-            <span className="f"><span>{CONTACT[l.contact]}</span>{l.price && <span className="tnum">{usd(l.price)}</span>}<span className={k === "new" ? "hot" : ""}>{k === "new" ? `ждёт ${since(l.at)}` : since(l.up)}</span>{l.who && <span className="who" title={nick(l.who)}><Face of={l.who} s={22} /></span>}</span></Link>
+            <span className="f"><span>{CONTACT[l.contact]}</span>{l.price && <span className="tnum">{usd(l.price)}</span>}<span className={k === "new" ? "hot" : ""}>{k === "new" ? `ждёт ${since(l.at)}` : since(l.up)}</span>{l.who && <span className="who" data-tip={nick(l.who)}><Face of={l.who} s={22} /></span>}</span></Link>
           {NEXT[k].length > 0 && <div className="act">{NEXT[k].map(([s, t]) => <button key={s} onClick={() => to(l.id, s)}>{t}</button>)}</div>}</article>)}
         {!col.length && <p className="nil">{EMPTY[k]}</p>}</section>; })}</div></>;
 }

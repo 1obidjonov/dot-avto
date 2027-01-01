@@ -9,6 +9,7 @@ import { EMPTY, type FKey, fromQuery, isImpQ, matcher } from "@/lib/filters";
 import { parseQuery } from "@/lib/search";
 import { store, useStore } from "@/lib/store";
 import { DotLoader, Glyph } from "../dots";
+import { toast } from "../ui";
 
 export default function Searches() {
   const me = useStore();
@@ -47,7 +48,7 @@ export default function Searches() {
               <div key={s.id} className={`search-row ${st && st.fresh > 0 ? "glow" : ""}`} style={{ ["--i" as string]: i }}>
                 <div className="tp">
                   <span className="title">{s.name}</span>
-                  <button className="ibtn" onClick={() => store.removeSearch(s.id)} aria-label={t("Удалить поиск")}><Glyph name="trash" s="sm" /></button>
+                  <button className="ibtn" onClick={() => { store.removeSearch(s.id); toast("Поиск удалён", { label: "Вернуть", run: () => store.putBack({ searches: [s] }) }); }} aria-label={t("Удалить поиск")}><Glyph name="trash" s="sm" /></button>
                 </div>
                 <div className="tp">
                   {st ? <span className="newn">{st.fresh > 0 && <i />}{st.fresh > 0 ? `${fmt(st.fresh)} ${plural(st.fresh, "новая", "новые", "новых")} · ` : ""}{fmt(st.all)} {plural(st.all, "машина", "машины", "машин")}</span> : <DotLoader />}

@@ -7,7 +7,7 @@ import { type Car, fmt, fmtUzs } from "@/lib/data";
 import { store, useStore } from "@/lib/store";
 import { type Contact, telFmt } from "@/lib/contact";
 import { DotLoader, Glyph } from "../dots";
-import { FavButton, NoPhoto, Photo, toast } from "../ui";
+import { FavButton, NoPhoto, Photo, toast, Sheet } from "../ui";
 
 /** «← К поиску»: если пришли из ленты — назад с сохранённым местом, иначе на главную. */
 export function Back({ href = "/cars/" }: { href?: string }) {
@@ -97,13 +97,14 @@ function Lightbox({ photos, start, alt, onClose }: { photos: string[]; start: nu
     </div>, document.body);
 }
 
-async function share(title: string) {
-  const url = location.href;
-  try {
-    if (navigator.share) { await navigator.share({ title, url }); return; }
-    await navigator.clipboard.writeText(url);
-    toast(t("Ссылка скопирована"));
-  } catch { /* отменили */ }
+/** Поделиться: Telegram и ссылка — сразу, остальные приложения телефона — отдельной строкой. */
+function Share({ title, onClose }: { title: string; onClose: () => void }) {
+  const url = location.href, touch = matchMedia("(pointer: coarse)").matches && !!navigator.share;
+  return <Sheet title={t("Поделиться")} onClose={onClose}><div className="pop flat share">
+    <a href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`} target="_blank" rel="noopener" onClick={onClose}><Glyph name="chat" s="sm" />Telegram</a>
+    <button onClick={() => { void navigator.clipboard.writeText(url).then(() => toast("Ссылка скопирована"), () => toast("Не получилось скопировать")); onClose(); }}><Glyph name="copy" s="sm" />{t("Скопировать ссылку")}</button>
+    {touch && <button onClick={() => { onClose(); void navigator.share({ title, url }).catch(() => { /* отменили */ }); }}><Glyph name="share" s="sm" />{t("Другие приложения")}</button>}
+  </div></Sheet>;
 }
 
 /** Главная кнопка: позвонить продавцу. Номера нет или узнать не вышло — открыть исходное объявление. */
@@ -130,11 +131,13 @@ export function Phones({ k, site }: { k: Contact | null | undefined; site?: stri
 
 /** Главные действия: позвонить или оставить заявку, в избранное, поделиться. */
 export function Actions({ c, title, main }: { c: Car; title: string; main: React.ReactNode }) {
+  const [send, setSend] = useState(false);
   return (
     <div className="actions">
       {main}
       <FavButton c={c} className="ibtn" />
-      <button className="ibtn" onClick={() => share(title)} aria-label={t("Поделиться")} title={t("Поделиться")}><Glyph name="share" s="sm" /></button>
+      <button className="ibtn" onClick={() => setSend(true)} aria-label={t("Поделиться")} data-tip={t("Поделиться")}><Glyph name="share" s="sm" /></button>
+      {send && <Share title={title} onClose={() => setSend(false)} />}
     </div>
   );
 }

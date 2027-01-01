@@ -12,7 +12,7 @@ function Qr({ cells }: { cells: string[] }) {
     {[[0, 0], [n - 7, 0], [0, n - 7]].map(([x, y]) => <g key={`${x}-${y}`}><rect x={x + 0.5} y={y + 0.5} width={6} height={6} rx={1.8} fill="none" stroke="#0a0a0a" /><rect x={x + 2} y={y + 2} width={3} height={3} rx={1} /></g>)}</svg>;
 }
 export function Code({ setup, email, leave }: { setup: Setup | null; email: string; leave: React.ReactNode }) {
-  const [v, setV] = useState(""), [st, setSt] = useState<"" | "busy" | "go">(""), [err, setErr] = useState(""), [codes, setCodes] = useState<string[]>(), [spare, setSpare] = useState(false), [shake, setShake] = useState(0);
+  const [v, setV] = useState(""), [st, setSt] = useState<"" | "busy" | "go">(""), [err, setErr] = useState(""), [codes, setCodes] = useState<string[]>(), [spare, setSpare] = useState(false), [shake, setShake] = useState(0), [hand, setHand] = useState(false);
   const inp = useRef<HTMLInputElement>(null);
   const enter = () => { setSt("go"); setTimeout(() => location.replace("/"), 2600); };
   const send = async (code: string) => {
@@ -36,7 +36,7 @@ export function Code({ setup, email, leave }: { setup: Setup | null; email: stri
     <Gate mode={st === "go" ? "go" : st === "busy" || v ? "lit" : "idle"} onGone={() => location.replace("/")} wide={!!setup}>
       <h1 className="display">{setup ? "Подключите приложение" : "Код из приложения"}</h1>
       {setup && <div className="g-set"><Qr cells={setup.cells} /><div><p>Откройте Google Authenticator, 1Password или другое приложение с кодами и наведите на рисунок. Потом введите шесть цифр, которые оно покажет.</p>
-        <details><summary>Я с телефона, или камера не читает</summary><p><a className="u" href={setup.uri}>Открыть в приложении</a> или введите ключ вручную:</p><p className="key">{setup.key.match(/.{4}/g)!.join(" ")}</p></details></div></div>}
+        <button type="button" className="link u" aria-expanded={hand} onClick={() => setHand(!hand)}>Я с телефона, или камера не читает</button>{hand && <><p><a className="u" href={setup.uri}>Открыть в приложении</a> или введите ключ вручную:</p><p className="key">{setup.key.match(/.{4}/g)!.join(" ")}</p></>}</div></div>}
       {spare ? <form className="g-spare" onSubmit={(e) => { e.preventDefault(); send(v); }}><label className="fld"><span>Запасной код</span><input ref={inp} autoFocus autoComplete="off" value={v} maxLength={12} onChange={(e) => { setErr(""); setV(e.target.value); }} /></label><button className="btn" disabled={!!st || v.replace(/\W/g, "").length < 10}>Войти</button></form>
         : <label key={shake} className={`g-cells ${shake ? "shake" : ""} ${st}`}><span className="vh">Шесть цифр</span>
           <input ref={inp} autoFocus autoComplete="one-time-code" inputMode="numeric" value={v} disabled={st === "go"} onChange={(e) => { const x = e.target.value.replace(/\D/g, "").slice(0, 6); setErr(""); setV(x); if (x.length === 6) send(x); }} />

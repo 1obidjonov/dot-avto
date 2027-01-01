@@ -177,13 +177,13 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
           <div className="understood" aria-live="polite">
             {parsed.chips.length > 0 ? (<>
               {parsed.chips.map((ch) => (
-                <button key={ch.label} className="chip on" title={t("Убрать из поиска")} onClick={() => set({ q: dropTokens(f.q, ch.tokens) })}>
+                <button key={ch.label} className="chip on" data-tip={t("Убрать из поиска")} onClick={() => set({ q: dropTokens(f.q, ch.tokens) })}>
                   {t(ch.label)}<Glyph name="x" s="xs" /></button>))}
             </>) : (
               <div className="chips scroll" style={{ margin: 0, padding: 0 }}>
                 <button className={`chip ${f.low ? "on" : ""}`} onClick={() => set({ low: !f.low })}><Glyph name="percent" s="sm" />{t("Ниже рынка")}<span className="c">{fmt(lowCount)}</span></button>
                 {COLS.filter((c) => !imp || (c.key !== "ino" && colFilter(c, items).mk)).map((c) => { const on = col === c.title; return (
-                  <button key={c.key} className={`chip ${on ? "on" : ""}`} title={t(c.sub)} onClick={() => set(on ? { mk: "", xmk: "", md: "" } : colFilter(c, items))}>{t(c.title)}</button>); })}
+                  <button key={c.key} className={`chip ${on ? "on" : ""}`} data-tip={t(c.sub)} onClick={() => set(on ? { mk: "", xmk: "", md: "" } : colFilter(c, items))}>{t(c.title)}</button>); })}
                 {popular.slice(0, 9).map((p) => (
                   <button key={p.md} className={`chip ${eff.md === p.md ? "on" : ""}`} onClick={() => set(eff.md === p.md ? { mk: "", md: "" } : { mk: p.mk, xmk: "", md: p.md })}>
                     {p.md}<span className="c">{fmt(p.n)}</span></button>))}
@@ -211,7 +211,7 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
               <button role="radio" aria-checked={view === "grid"} aria-label={t("Плиткой")} className={view === "grid" ? "on" : ""} onClick={() => setView2("grid")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="grid5" s="sm" /></button>
               <button role="radio" aria-checked={view === "rows"} aria-label={t("Списком")} className={view === "rows" ? "on" : ""} onClick={() => setView2("rows")} style={{ width: 40, padding: 0, display: "grid", placeItems: "center" }}><Glyph name="rows5" s="sm" /></button>
             </div>
-            <button className="btn soft sm" onClick={saveSearch} aria-label={t("Сохранить поиск")} title={t("Сохранить поиск")}><Glyph name="bell" s="sm" /><span className="save-l">{t("Сохранить")}</span></button>
+            <button className="btn soft sm" onClick={saveSearch} aria-label={t("Сохранить поиск")} data-tip={t("Сохранить поиск")}><Glyph name="bell" s="sm" /><span className="save-l">{t("Сохранить")}</span></button>
           </div>
 
           {actives.length > 0 && (

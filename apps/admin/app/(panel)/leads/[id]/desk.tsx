@@ -20,7 +20,7 @@ export function Desk({ l, team, owner, children }: { l: P; team: { id: number; e
   };
   const copy = (s: string, ok: string) => navigator.clipboard.writeText(s).then(() => toast(ok), () => toast("Не получилось скопировать"));
   return <section className="ld">
-    <div><h1 className="display">{l.name}</h1><button className="ld-tel" onClick={() => copy(l.phone, "Номер скопирован")} title="Скопировать номер">{l.phone}<Glyph name="copy" s="sm" /></button></div>
+    <div><h1 className="display">{l.name}</h1><button className="ld-tel" onClick={() => copy(l.phone, "Номер скопирован")} data-tip="Скопировать номер">{l.phone}<Glyph name="copy" s="sm" /></button></div>
     {children}
     <div className="ld-w">{ways[l.contact] ?? ways.call}<span>{Object.keys(ways).filter((k) => k !== l.contact).map((k) => <span key={k} className="alt">{ways[k]}</span>)}</span><p className="sm dim">{l.contact === "call" ? "Клиент просил позвонить." : `Клиент просил написать в ${CONTACT[l.contact]}. Приветствие уже подставлено.`}</p></div>
     <div className="ld-s" role="radiogroup" aria-label="Статус">{STEPS.map((s) => <button key={s} role="radio" aria-checked={now.status === s} className={now.status === s ? `on k-${s}` : ""} onClick={() => now.status !== s && go({ status: s })}><i />{LEAD1[s]}</button>)}</div>

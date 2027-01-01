@@ -13,6 +13,7 @@ import { pack, shots } from "@/lib/shots";
 import { store, useStore } from "@/lib/store";
 import { DotLoader, Glyph, MarketBar } from "../dots";
 import { CarScene } from "../scene";
+import { Pick } from "../pick";
 import { CarCard, MarketMark, toast } from "../ui";
 import { ModelPick } from "./model";
 import { Photos, type Shot } from "./photos";
@@ -89,8 +90,15 @@ export function Sell({ id, go }: { id?: number; go: boolean }) {
     if (lost) toast(t("Не открылись фото: {n}. Сохраните их в JPG и добавьте снова.", { n: lost }));
   };
   const move = (from: number, to: number) => setList((x) => { const y = [...x], [s] = y.splice(from, 1); y.splice(to, 0, s); return y; });
-  const drop = (k: string) => { setList((x) => x.filter((s) => s.k !== k)); if (!was) void shots.del(k); delete up.current[k]; };
-  const jump = (k: AdKey) => { const el = document.querySelector<HTMLElement>(`[data-k="${k}"]`); el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el?.querySelector<HTMLElement>("input:not([type=file]), select, button")?.focus({ preventScroll: true }); };
+  const drop = (k: string) => {
+    const i = list.findIndex((s) => s.k === k), gone = list[i];
+    if (!gone) return;
+    setList((x) => x.filter((s) => s.k !== k));
+    // файл убираем, когда вернуть фото уже нельзя
+    const late = setTimeout(() => { if (!was) void shots.del(k); delete up.current[k]; }, 7000);
+    toast("Фото удалено", { label: "Вернуть", run: () => { clearTimeout(late); setList((x) => [...x.slice(0, i), gone, ...x.slice(i)].slice(0, MAX_PHOTOS)); } });
+  };
+  const jump = (k: AdKey) => { const el = document.querySelector<HTMLElement>(`[data-k="${k}"]`); el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el?.querySelector<HTMLElement>("input:not([type=file]), button")?.focus({ preventScroll: true }); };
 
   const submit = async () => {
     setShow(true); setFail("");
@@ -156,7 +164,7 @@ export function Sell({ id, go }: { id?: number; go: boolean }) {
           {sec("car", "Какая машина", <>
             <ModelPick feed={feed} mk={a.mk} md={a.md} set={(mk, md) => set({ mk, md, pos: hasPos(mk) ? a.pos : null })} err={err("car")} />
             {a.mk && <div className="sl-g">
-              {fld("y", "Год выпуска", <select value={a.y ?? ""} aria-invalid={!!err("y")} onBlur={() => touch("y")} onChange={(e) => set({ y: Number(e.target.value) || null })}><option value="" />{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>)}
+              {fld("y", "Год выпуска", <Pick label={t("Год выпуска")} cols={4} value={a.y ? String(a.y) : ""} invalid={!!err("y")} onClose={() => touch("y")} set={(y) => set({ y: Number(y) || null })} opts={years.map((y) => [String(y), String(y)] as const)} />)}
               {fld("km", "Пробег, км", <input className="tnum" inputMode="numeric" value={a.km == null ? "" : fmt(a.km)} placeholder="85 000" aria-invalid={!!err("km")} onBlur={() => touch("km")} onChange={(e) => set({ km: only(e.target.value, 7) })} />)}
             </div>}</>)}
           {sec("ph", "Фото", <Photos list={list} add={(f) => void add(f)} move={move} drop={drop} err={err("ph")} />, t("До {n} штук. Первое увидят в каталоге.", { n: MAX_PHOTOS }))}
@@ -183,7 +191,7 @@ export function Sell({ id, go }: { id?: number; go: boolean }) {
             <label className="fld"><span className="sl-cnt">{t("Своими словами")}{a.tx.length > MAX_TEXT - 300 && <i className="tnum">{MAX_TEXT - a.tx.length}</i>}</span><textarea rows={4} maxLength={MAX_TEXT} value={a.tx} onChange={(e) => set({ tx: e.target.value })} /></label></section>
           <section className="sl-sec"><div className="hd"><h2 className="h2">{t("Место и связь")}</h2><p className="sm dim">{t("Имя и номер увидят все, кто откроет объявление.")}</p></div>
             <div className="sl-g">
-              {fld("rg", "Область", <select value={a.rg} aria-invalid={!!err("rg")} onBlur={() => touch("rg")} onChange={(e) => set({ rg: e.target.value })}><option value="" />{REGIONS.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select>)}
+              {fld("rg", "Область", <Pick label={t("Область")} value={a.rg} invalid={!!err("rg")} onClose={() => touch("rg")} set={(rg) => set({ rg })} opts={REGIONS.map((r) => [r, t(r)] as const)} />)}
               <label className="fld"><span>{t("Город или район")}</span><input value={a.ct} maxLength={40} onChange={(e) => set({ ct: e.target.value })} /></label>
               {fld("name", "Имя", <input autoComplete="given-name" value={a.name} maxLength={40} aria-invalid={!!err("name")} onBlur={() => touch("name")} onChange={(e) => set({ name: e.target.value })} />)}
               {fld("phone", "Телефон", <input className="tnum" type="tel" autoComplete="tel" maxLength={24} placeholder="+998 90 123 45 67" value={a.phone} aria-invalid={!!err("phone")} onFocus={() => { if (!a.phone) set({ phone: "+998 " }); }} onBlur={() => { if (a.phone.replace(/\D/g, "").length > 3) touch("phone"); }} onChange={(e) => set({ phone: fmtTel(e.target.value) })} />)}

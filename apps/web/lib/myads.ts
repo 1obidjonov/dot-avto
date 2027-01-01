@@ -3,6 +3,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, api } from "./account";
 import type { MyAd } from "./ad";
+import { plural } from "./data";
+import { t } from "./i18n";
 import { store, useStore } from "./store";
 
 type S = { of: string; ads: MyAd[] | null; err: boolean };
@@ -31,4 +33,16 @@ export function useMyAds(on = true) {
   }, [token, user]);
   const live = !!token && s.of === user;
   return { token, ads: live ? s.ads : null, err: live && s.err };
+}
+
+export const left = (a: MyAd) => (a.until ? Math.ceil((new Date(a.until).getTime() - Date.now()) / 864e5) : 0);
+export const old = (a: MyAd) => a.status === "live" && left(a) <= 0;
+/** Что сейчас с объявлением, словами. */
+export function adState(a: MyAd): { k: string; text: string; sub: string } {
+  const n = left(a);
+  if (a.status === "review") return { k: "wait", text: t("На проверке"), sub: t("Посмотрим и откроем на сайте.") };
+  if (a.status === "rejected") return { k: "bad", text: t("Не прошло проверку"), sub: a.reason ? t(a.reason) : "" };
+  if (a.status === "sold") return { k: "off", text: t("Продана"), sub: "" };
+  if (a.status === "hidden") return { k: "off", text: t("Скрыто с сайта"), sub: t("Видите только вы.") };
+  return n <= 0 ? { k: "bad", text: t("Срок вышел"), sub: t("Продлите, если ещё продаёте.") } : { k: "on", text: t("На сайте"), sub: t("ещё {n} {u}", { n, u: plural(n, "день", "дня", "дней") }) };
 }

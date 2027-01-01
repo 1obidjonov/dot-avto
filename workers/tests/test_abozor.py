@@ -8,7 +8,7 @@ def car(**kw):
             "mileage": 200, "used_car": True, "fuel_type": {"name": "Бензин-Метан"}, "transmission": {"name": "Механика"}, "drive_unit": {"name": "передний"},
             "body_type": {"name": "Седан"}, "color": {"name": "Темно-серый"}, "description": "holati yaxshi\n+998 90 000 00 01",
             "photos": [{"url": "https://x/1.webp", "thumbnail": "https://x/1_t.jpg"}, {"url": "https://x/default_car.jpg"}]} | kw.pop("core", {})
-    return {"id": 5, "is_top": False, "status": "active", "currency": "usd", "price": 3950, "region": {"name": "Кашкадарьинская область"},
+    return {"id": 5, "is_top": False, "status": "active", "currency": "usd", "price": 3950, "owner": {"id": 77, "full_name": "—"}, "region": {"name": "Кашкадарьинская область"},
             "created_at": "2027-01-01T10:00:00+05:00", "core_car": core} | kw
 
 
@@ -34,6 +34,7 @@ def test_extract():
     assert d["mileage_km"] == 200_000 and d["region"] == "Кашкадарья" and d["fuel"] == "methane_petrol"
     assert "000 00 01" not in d["description"] and d["phone_hash"] and d["contacts"] is None
     assert d["photos"] == ["https://x/1.webp"] and d["extra"]["th"] == ["https://x/1_t.jpg"]
+    assert d["extra"]["own"] == 77 and "full_name" not in str(d)
     assert d["extra"]["x"] == {"cl": "серый", "body": "седан", "gas": "метан", "drive": "передний", "pos": "DOHC"}
 
 

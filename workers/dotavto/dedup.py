@@ -1,9 +1,10 @@
 """Склейка дублей: одна машина, выставленная в нескольких каналах и группах, — одна карточка (vehicle).
 
-Признаки одной машины (любой из трёх, при совместимых характеристиках):
+Признаки одной машины (любой из четырёх, при совместимых характеристиках):
   1. телефон: тот же phone_hash + тот же пробег (±5%) и цена в пределах 10% (без пробега — 3%; новые машины — нет);
   2. фото: перцептивный хэш любой пары фото на расстоянии ≤ 6 бит (баннеры каналов отсеиваются);
   3. текст: та же модель и год, цена в пределах 3%, тот же пробег или регион и похожий текст (Жаккар ≥ 0.6).
+  4. продавец: на сайте тот же аккаунт, тот же цвет, пробег ±5% и цена в пределах 10% — выложил машину ещё раз с другими фото.
 Несовместимы: разные марки/модели/годы, пробег отличается > 20%, цена > 35%,
 у обоих есть фото и все пары явно разные (так не склеиваются одинаковые машины одного перекупщика).
 """
@@ -31,6 +32,7 @@ class L:
     phone: str | None
     photos: list[int] = field(default_factory=list)
     words: frozenset = frozenset()
+    seller: str | None = None  # аккаунт продавца на сайте + цвет
 
 
 _PROMO = re.compile(r"t\.me|@|obuna|kanal|канал|подпис|👇|guruh|группа|reklama|реклама", re.I)
@@ -89,6 +91,8 @@ def _exact(a: L, b: L) -> bool:
 
 def same(a: L, b: L) -> str | None:
     pd = _photo_rel(a, b)
+    if a.seller and a.seller == b.seller and a.year and a.km and b.km and compatible(a, b, None) and _phone_ok(a, b):
+        return "seller"
     # точное совпадение всех цифр — одна машина, даже если каналы по-разному обрезали фото (отпечатки разошлись)
     if _exact(a, b) and compatible(a, b, None):
         j = len(a.words & b.words) / max(1, len(a.words | b.words))
@@ -168,12 +172,13 @@ def assign(conn, days: int = 120) -> dict:
     кластер получает прежний vehicle_id большинства своих объявлений."""
     rows = conn.execute("""
         SELECT l.id, l.make_id, l.model_id, md.slug = 'other', l.year, l.price_usd, l.mileage_km, l.region, l.phone_hash,
-               COALESCE(l.photo_hashes, '{}'), l.description, l.vehicle_id, l.status, l.published_at, l.removed_at
+               COALESCE(l.photo_hashes, '{}'), l.description, l.vehicle_id, l.status, l.published_at, l.removed_at,
+               CASE WHEN l.extra->>'own' IS NOT NULL THEN l.source_id || ':' || (l.extra->>'own') || ':' || COALESCE(l.extra->'x'->>'cl', '') END
         FROM listings l LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status IN ('active', 'sold') AND l.model_id IS NOT NULL AND l.published_at > now() - make_interval(days => %s)
         ORDER BY l.id""", (days,)).fetchall()
     items = [L(r[0], r[1], r[2], bool(r[3]), r[4], float(r[5]) if r[5] else None, r[6], r[7], r[8], list(r[9]),
-               words(r[10])) for r in rows]
+               words(r[10]), r[15]) for r in rows]
     clusters, why = cluster(items)
     clusters.sort(key=len, reverse=True)  # большие кластеры первыми забирают прежние номера
     taken, stats = set(), Counter()

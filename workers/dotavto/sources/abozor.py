@@ -239,5 +239,5 @@ def extract(o: dict) -> dict | None:
         "region": REGION.get(_name(o.get("region")) or ""), "city": None, "phone_hash": tg.phone_hash(phones[0]) if phones else None,
         "photos": [p["url"] for p in photos],
         "parser_version": PARSER_VERSION, "parse_confidence": 1.0,
-        "extra": {"x": {k: v for k, v in x.items() if v}, "th": [p.get("thumbnail") or p["url"] for p in photos[:1]]},
+        "extra": {"own": (o.get("owner") or {}).get("id"), "x": {k: v for k, v in x.items() if v}, "th": [p.get("thumbnail") or p["url"] for p in photos[:1]]},
     }

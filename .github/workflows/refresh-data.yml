@@ -18,6 +18,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
+      ABOZOR: "0"
       DATABASE_URL: postgresql://postgres:pg@localhost:5432/dotavto
       PHONE_HMAC_KEY: ${{ secrets.PHONE_HMAC_KEY }}
       TG_API_ID: ${{ secrets.TG_API_ID }}
@@ -44,7 +45,8 @@ jobs:
             # группы — только через аккаунт
             [ -n "$(tr -d ',[:space:]' < groups.txt)" ] && uv run python -m dotavto.cli tgapi "$(cat groups.txt)"
           fi
-          uv run python -m dotavto.cli site || echo "a-bozor не удался — продолжаем"  # раз в 20 часов — весь каталог
+          # A-bozor: их соглашение требует письменного разрешения на сбор. Включает владелец: ABOZOR: "1" в env ниже
+          if [ "$ABOZOR" = "1" ]; then uv run python -m dotavto.cli site || echo "a-bozor не удался — продолжаем"; fi  # раз в 20 часов — весь каталог
           uv run python -m dotavto.cli check --new || echo "check не удался — продолжаем"  # только собранное сейчас
           uv run python -m dotavto.cli embeds   # фото постов из групп — через публичный виджет
           uv run python -m dotavto.cli photos   # хэши фото для склейки дублей

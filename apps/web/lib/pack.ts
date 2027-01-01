@@ -15,7 +15,7 @@ export function unpack(d: Data | Packed): Data {
     for (let i = 0; i < d.n; i++) {
       const v = list ? c[i] : c.v[c.i[i]];
       if (v == null || (v === 0 && k !== "km" && k !== "pc")) continue;
-      items[i][k] = k === "ph" ? [long(v as string, d.pre)] : k === "d" ? new Date((v as number) * 60_000).toISOString() : v;
+      items[i][k] = k === "ph" ? [long(v as string, d.pre)] : k === "d" || k === "fd" ? new Date((v as number) * 60_000).toISOString() : v;
     }
   }
   for (const c of items) c.t ??= [c.mk, c.md, c.y].filter(Boolean).join(" ");

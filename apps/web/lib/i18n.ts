@@ -1,7 +1,7 @@
 // Язык интерфейса: русский (исходный) и узбекский (латиница).
 // Русский текст остаётся в коде как ключ: t("Каталог") -> «Katalog» в узбекском. Нет перевода — показываем русский.
 // Язык хранится на устройстве; при смене весь интерфейс перерисовывается (Shell ставит key={lang}).
-import { useSyncExternalStore } from "react";
+import * as React from "react"; // целиком: словарь нужен и серверу, где хуков нет
 import { UZ, UZ_RULES } from "./uz";
 
 export type Lang = "ru" | "uz";
@@ -25,7 +25,7 @@ export function initLang() {
   try { if (localStorage.getItem(LANG_KEY) === "uz") l = "uz"; } catch { /* нет доступа */ }
   setLang(l, false);
 }
-export const useLang = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => lang, () => "ru" as Lang);
+export const useLang = () => React.useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => lang, () => "ru" as Lang);
 
 /** Перевод строки. Параметры — {n}, {name}: t("В продаже {n} дней", { n: 5 }). */
 export function t(s: string, p?: Record<string, string | number>): string {

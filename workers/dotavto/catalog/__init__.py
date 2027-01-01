@@ -28,7 +28,8 @@ def _models():
                 continue
             names[make][1][slug] = aliases[0]
             # короткое отображаемое имя («X», «LX») само по себе не алиас — слишком многозначно
-            for i, a in enumerate(aliases):
+            glued = [g for a in aliases if re.fullmatch(r"[^\W\d]{4,} \d", norm(a)) and (g := norm(a).replace(" ", ""))]  # «Nexia3»
+            for i, a in enumerate([*aliases, *glued]):
                 if i or len(norm(a)) > 3 or len(aliases) == 1:
                     out.append((norm(a), make, slug))
     out.sort(key=lambda t: -len(t[0]))

@@ -9,6 +9,7 @@ import { parseMarkup } from "../lib/markup";
 import { iName, tidyName } from "@/lib/import/names.ts";
 import { PHOTO } from "../lib/catalog";
 import { decide } from "../lib/ads";
+import { runAlerts } from "../lib/alerts";
 import { AD, FUEL, LEAD1, n } from "../lib/labels";
 import { type ImportSettings, load, save } from "../lib/settings";
 import { runSync } from "../lib/sync";
@@ -172,8 +173,18 @@ export async function decideAd(id: number, ok: boolean, reason = ""): Promise<Re
   if (!ok && !why) return { error: "Напишите причину: её увидит продавец" };
   if (!(await decide(Number(id), ok, why))) return { error: "Объявление уже изменилось. Обновите страницу" };
   await log(me.id, ok ? "ad_ok" : "ad_no", `ad:${Number(id)}`, ok ? {} : { reason: why });
+  if (ok) after(() => runAlerts().catch((e) => console.error("alerts", (e as Error).message))); // кому подходит — узнают сразу
   const [x] = await sql`select id from ads where status = 'review' order by created_at limit 1`;
   return { ...done(ok ? "Опубликовано" : "Отклонено, продавец увидит причину"), next: x?.id };
+}
+/** «Уже продана»: убрать машину с сайта, снять отметки или отменить решение (пусто). */
+export async function markSold(id: number, state: "sold" | "ok" | ""): Promise<Res> {
+  const me = await need(), car = Number(id);
+  if (!Number.isSafeInteger(car) || !["sold", "ok", ""].includes(state)) return { error: "Не получилось, обновите страницу" };
+  if (state) await sql`insert into car_marks (car_id, state, by_id) values (${car}, ${state}, ${me.id}) on conflict (car_id) do update set state = excluded.state, by_id = excluded.by_id, at = now()`;
+  else await sql`delete from car_marks where car_id = ${car}`;
+  await log(me.id, state === "sold" ? "car_sold" : state ? "car_ok" : "car_back", `car:${car}`);
+  return done(state === "sold" ? "Убрали с сайта" : state ? "Отметки сняты" : "Вернули");
 }
 /** Закрыть продавцу подачу: его объявления пропадают с сайта. */
 export async function blockUser(id: number, on: boolean): Promise<Res> {

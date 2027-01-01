@@ -37,7 +37,7 @@ function Ads({ signed }: { signed: boolean }) {
     <section className="panel me-ads new">
       <CarScene className="me-sc" />
       <div><h2 className="h">{t("Продаёте машину?")}</h2><p className="sm">{t("Объявление бесплатное. Подскажем цену по рынку и покажем машину всем, кто ищет такую.")}</p></div>
-      <div className="sl-row"><Link href="/sell/" className="btn">{t("Подать объявление")}</Link>{signed && !!mine.ads?.length && <Link href="/my/" className="btn ghost">{t("Мои объявления")}</Link>}</div>
+      <div className="sl-row"><Link href="/sell/" className="btn">{t("Подать объявление")}</Link><Link href="/price/" className="btn ghost">{t("Узнать цену")}</Link>{signed && !!mine.ads?.length && <Link href="/my/" className="btn ghost">{t("Мои объявления")}</Link>}</div>
     </section>);
 }
 

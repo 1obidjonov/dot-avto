@@ -15,14 +15,59 @@
       "permanent": false
     },
     {
+      "source": "/car/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(.*)(TelegramBot|WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|vkShare|SkypeUriPreview|Viber|redditbot|Applebot)(.*)"
+        },
+        {
+          "type": "query",
+          "key": "id",
+          "value": "(?<id>\\d+)"
+        }
+      ],
+      "destination": "/car/:id",
+      "permanent": false
+    },
+    {
       "source": "/car/:id(\\d+)",
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(.*)(TelegramBot|WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|vkShare|SkypeUriPreview|Viber|redditbot|Applebot)(.*)"
+        }
+      ],
       "destination": "/car/?id=:id",
-      "permanent": true
+      "permanent": false
     },
     {
       "source": "/car/:id(\\d+)/",
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(.*)(TelegramBot|WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|vkShare|SkypeUriPreview|Viber|redditbot|Applebot)(.*)"
+        }
+      ],
       "destination": "/car/?id=:id",
-      "permanent": true
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/car/:id(\\d+)",
+      "destination": "https://dot-avto-admin.vercel.app/pub/card/:id/"
+    },
+    {
+      "source": "/car/:id(\\d+)/",
+      "destination": "https://dot-avto-admin.vercel.app/pub/card/:id/"
+    },
+    {
+      "source": "/og/:id(\\d+).png",
+      "destination": "https://dot-avto-admin.vercel.app/pub/og/:id/"
     }
   ]
 }

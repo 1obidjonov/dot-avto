@@ -235,7 +235,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
       <div className="ban-t">
         <p className="ban-h">{t("Продаёте машину?")}</p>
         <p className="sm ban-p">{t("Подайте объявление бесплатно. Сразу видно, за сколько продают такие же, а ваше стоит выше собранных из каналов.")}</p>
-        <Link href="/sell/" className="btn">{t("Подать объявление")}</Link>
+        <div className="sl-row"><Link href="/sell/" className="btn">{t("Подать объявление")}</Link><Link href="/price/" className="btn ghost">{t("Узнать цену")}</Link></div>
       </div>
       <CarScene className="ban-sc" mode="lit" />
     </section>

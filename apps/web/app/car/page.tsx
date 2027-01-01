@@ -37,7 +37,7 @@ function Car_() {
   }, [c]);
 
   if (c === undefined || (c && !feed)) return <CarSkeleton />;
-  if (!c || !feed) return (
+  if (!c || !feed || feed.gone.has(c.id)) return (
     <main className="wrap" style={{ maxWidth: 560 }}>
       <section className="blank" style={{ marginTop: 32 }}>
         <Glyph name="car" s="xl" />

@@ -17,6 +17,9 @@ export const callOf = (u: User) => u.name || (u.nick ? `@${u.nick}` : "");
 export const ID_PAGE = { home: `${DOT}/`, profile: `${DOT}/#profile`, signin: `${DOT}/#signin`, where: `${DOT}/#where` };
 export type SyncRes = { cursor: string; changes: Op[]; more: boolean; reset?: boolean; user?: User };
 
+/** on — сообщения приходят; linked — бот подключён; link — ссылка, которая его подключит; want — человек включил. */
+export type Alerts = { on: boolean; linked: boolean; link: string | null; want: boolean };
+
 /** status 0 — нет сети или сервер не ответил. */
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public fields?: [string, string][]) { super(code); }
@@ -48,6 +51,8 @@ export const api = {
   /** Подать (id нет) или исправить своё объявление. */
   putAd: (token: string, ad: AdIn, id?: number) => call<{ ad: MyAd }>(id ? `/v1/ads/${id}` : "/v1/ads", { method: id ? "PATCH" : "POST", token, body: ad }),
   actAd: (token: string, id: number, act: "sold" | "hide" | "show" | "renew") => call<{ ad: MyAd }>(`/v1/ads/${id}`, { method: "PATCH", token, body: { act } }),
+  /** Сообщения от бота dot в Telegram: о новых машинах по поискам и о снижении цены в избранном. */
+  alerts: (token: string, set?: { on: boolean; lang: string }) => call<Alerts>("/v1/alerts", set ? { token, body: set } : { method: "GET", token }),
   delAd: (token: string, id: number) => call<object>(`/v1/ads/${id}`, { method: "DELETE", token }),
   photo: (token: string, big: Blob, small: Blob) => { const f = new FormData(); f.append("big", big); f.append("small", small); return call<{ id: string }>("/v1/photos", { token, body: f }); },
   wipe: (token: string) => call<object>("/v1/me", { method: "DELETE", token }),

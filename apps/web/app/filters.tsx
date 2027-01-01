@@ -1,7 +1,7 @@
 "use client";
 import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, LOW, OTHER_MODEL, fmt, marketIndex, isRs } from "@/lib/data";
+import { type Car, isLow, OTHER_MODEL, fmt, marketIndex, isRs } from "@/lib/data";
 import { COLS, colFilter, colOf } from "@/lib/collections";
 import { AGES, EMPTY, type F, type FKey, FUEL_GROUPS, brands, matcher } from "@/lib/filters";
 import { norm } from "@/lib/search";
@@ -140,7 +140,7 @@ export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set:
     const out: Record<string, number> = {};
     for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "vid", "pl"] as FKey[]) {
       const xs = facet(k);
-      out[k] = xs.filter((c) => k === "low" ? (market(c)?.diff ?? 0) <= LOW : k === "photo" ? c.ph.length > 0 : k === "vid" ? !!c.rv : k === "rs" ? isRs(c) : !!c[k as "pz"]).length;
+      out[k] = xs.filter((c) => k === "low" ? isLow(market(c)?.diff) : k === "photo" ? c.ph.length > 0 : k === "vid" ? !!c.rv : k === "rs" ? isRs(c) : !!c[k as "pz"]).length;
     }
     return out;
   }, [items, f, market]);

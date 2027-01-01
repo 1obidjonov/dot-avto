@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
-import { LOW, carName, plural } from "@/lib/data";
+import { isLow, carName, plural } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { DotLoader, Glyph } from "../dots";
 import { Market, ModelMarket, modelOf, peersOf } from "../car/market";
@@ -28,7 +28,7 @@ function Market_() {
           <h1 className="h2">{t("Рынок {x}", { x: `${mk} ${md}` })}</h1>
           <span className="sm dim">{n ? t("{n} {u} в продаже. Цена, пробег и год каждой — сравните сами.", { n, u: plural(n, "машина", "машины", "машин") }) : t("Сейчас таких машин в продаже нет.")}</span>
         </div></div>
-        {n > 0 ? <ModelMarket mk={mk} md={md} items={feed.data.items} deal={(y) => (feed.market(y)?.diff ?? 0) <= LOW} yFrom={yf} yTo={yt} />
+        {n > 0 ? <ModelMarket mk={mk} md={md} items={feed.data.items} deal={(y) => isLow(feed.market(y)?.diff)} yFrom={yf} yTo={yt} />
           : <Link href="/cars/" className="btn">{t("Открыть каталог")}</Link>}
       </main>
     );

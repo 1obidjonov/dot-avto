@@ -1,5 +1,5 @@
 "use client";
-import { initLang, setLang, t, useLang } from "@/lib/i18n";
+import { getLang, initLang, setLang, LANG_KEY, t, useLang } from "@/lib/i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -41,7 +41,8 @@ function LangSwitch() {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  useEffect(() => initLang(), []);
+  // с поиска пришли на узбекскую страницу, а язык ещё не выбирали — и меню показываем по-узбекски
+  useEffect(() => { let own = true; try { own = !!localStorage.getItem(LANG_KEY); } catch { /* нет доступа */ } if (!own && location.pathname.startsWith("/narxi/")) setLang("uz", false); else initLang(); }, []);
   const lang = useLang();
   return <Frame key={lang}>{children}</Frame>;
 }
@@ -104,8 +105,8 @@ function Frame({ children }: { children: React.ReactNode }) {
 
 const FOOT: { h: string; links: [string, string][] }[] = [
   { h: "каталог", links: [["Все машины", "/cars/"], ["Свежие за сутки", "/cars/?age=1"], ["Дешевле рынка", "/cars/?low=1&sort=deal"], ["Чистая краска", "/cars/?pz=1"], ["Почти новые", "/cars/?yFrom=2023&kmTo=30000"]] },
-  { h: "модели", links: [["Gentra", "/cars/?md=Gentra"], ["Cobalt", "/cars/?md=Cobalt"], ["Nexia", "/cars/?md=Nexia"], ["Spark", "/cars/?md=Spark"], ["Malibu", "/cars/?md=Malibu"], ["Tracker", "/cars/?md=Tracker"]] },
-  { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Мои объявления", "/my/"], ["Подать объявление", "/sell/"], ["Профиль", "/me/"]] },
+  { h: "модели", links: [["Gentra", "/cars/?md=Gentra"], ["Cobalt", "/cars/?md=Cobalt"], ["Nexia", "/cars/?md=Nexia"], ["Spark", "/cars/?md=Spark"], ["Malibu", "/cars/?md=Malibu"], ["Tracker", "/cars/?md=Tracker"], ["Цены по моделям", "/cena/"]] },
+  { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Мои объявления", "/my/"], ["Подать объявление", "/sell/"], ["Сколько стоит моя", "/price/"], ["Профиль", "/me/"]] },
 ];
 const FAMILY: [string, string][] = [["dot notes", "https://dot-notes-silk.vercel.app"], ["dot browser", "https://getdotbrowser.vercel.app"], ["dot forms", "https://dot-forms.vercel.app"], ["dot ID", DOT]];
 
@@ -122,7 +123,7 @@ function Footer() {
           {FOOT.map((c) => (
             <nav key={c.h} className="f-col" aria-label={t(c.h)}>
               <span className="lbl">{t(c.h)}</span>
-              {c.links.map(([l, h]) => <Link key={h} href={h}>{t(l)}</Link>)}
+              {c.links.map(([l, h]) => <Link key={h} href={h === "/cena/" && getLang() === "uz" ? "/narxi/" : h}>{t(l)}</Link>)}
             </nav>))}
           <nav className="f-col" aria-label={t("семья dot")}>
             <span className="lbl">{t("семья dot")}</span>

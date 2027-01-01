@@ -11,10 +11,11 @@ import { Face, Wait } from "./ui";
 type Item = { href: string; label: string; g: GlyphName; n?: number };
 const isOn = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-export function Shell({ me, fresh, ads, open, site, children }: { me: { email: string; role: string; name: string | null; photo: string | null }; fresh: number; ads: number; open: boolean; site: string; children: React.ReactNode }) {
+export function Shell({ me, fresh, ads, sold, open, site, children }: { me: { email: string; role: string; name: string | null; photo: string | null }; fresh: number; ads: number; sold: number; open: boolean; site: string; children: React.ReactNode }) {
   const path = usePathname(), [find, setFind] = useState(false), [more, setMore] = useState(false);
   const main: Item[] = [{ href: "/", label: "Обзор", g: "bars" }, { href: "/leads/", label: "Заявки", g: "tray", n: fresh }, { href: "/ads/", label: "Объявления", g: "doc", n: ads }, { href: "/cars/", label: "Машины", g: "car" }];
-  const rest: Item[] = me.role === "owner" ? [{ href: "/price/", label: "Наценка", g: "percent" }, { href: "/settings/", label: "Настройки", g: "sliders" }, { href: "/team/", label: "Команда", g: "team" }, { href: "/log/", label: "Журнал", g: "clock" }] : [];
+  const owner: Item[] = [{ href: "/price/", label: "Наценка", g: "percent" }, { href: "/settings/", label: "Настройки", g: "sliders" }, { href: "/team/", label: "Команда", g: "team" }, { href: "/log/", label: "Журнал", g: "clock" }];
+  const rest: Item[] = [{ href: "/sold/", label: "Уже проданы?", g: "check", n: sold }, ...(me.role === "owner" ? owner : [])];
   const all = [...main, ...rest];
   useEffect(() => { setMore(false); }, [path]);
   useEffect(() => { document.title = `${fresh + ads ? `(${fresh + ads}) ` : ""}${all.find((x) => isOn(path, x.href) && (x.href !== "/" || path === "/"))?.label ?? "Админка"} · dot.avto`; });

@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 // Фильтры ленты: состояние, применение, счётчики по вариантам (фасеты), подписи активных фильтров.
-import { type Car, LOW, TRANS, ageDays, fmt, isOwn, isRs } from "./data";
+import { type Car, TRANS, ageDays, fmt, isLow, isOwn, isRs, isStale, ODD } from "./data";
 import type { marketIndex } from "./data";
 
 export type F = {
@@ -57,7 +57,7 @@ export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKe
     (!on("age") || ageDays(c.d) <= Number(f.age)) && (!on("ps") || String(c.ps ?? "") === f.ps) && (!on("cl") || c.cl === f.cl) &&
     // рассрочка — отдельно: по умолчанию скрыта (цена в ней — первый взнос), переключателем — только она
     (sk.has("rs") || (f.rs ? isRs(c) : !isRs(c))) &&
-    (!on("low") || (market(c)?.diff ?? 0) <= LOW) && (!on("pz") || !!c.pz) && (!on("tg") || !!c.tg) &&
+    (!on("low") || isLow(market(c)?.diff)) && (!on("pz") || !!c.pz) && (!on("tg") || !!c.tg) &&
     (!on("ob") || !!c.ob) && (!on("kr") || !!c.kr) && (!on("dr") || !!c.dr) && (!on("photo") || c.ph.length > 0) && (!on("vid") || !!c.rv) &&
     (!on("b") || c.b === f.b) && (!on("pl") || !!c.pl);
 }
@@ -65,15 +65,17 @@ export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKe
 export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
   const by: Record<string, (a: Car, b: Car) => number> = {
     // поданные у нас — выше собранных (решение владельца), внутри каждой группы — по дате
-    new: (a, b) => Number(isOwn(b.id)) - Number(isOwn(a.id)) || (b.d ?? "").localeCompare(a.d ?? ""),
+    new: (a, b) => Number(!!a.sm) - Number(!!b.sm) || Number(isOwn(b.id)) - Number(isOwn(a.id)) || (b.d ?? "").localeCompare(a.d ?? ""),
     cheap: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9),
     dear: (a, b) => (b.p ?? 0) - (a.p ?? 0),
     year: (a, b) => (b.y ?? 0) - (a.y ?? 0) || (b.d ?? "").localeCompare(a.d ?? ""),
     km: (a, b) => (a.km ?? 1e9) - (b.km ?? 1e9),
     // выгодность с поправкой на свежесть: месячное объявление «дороже» на 10 п. п. — его, скорее всего, уже продали
-    deal: (a, b) => (market(a)?.diff ?? 1) + Math.min(ageDays(a.d), 90) / 300 - (market(b)?.diff ?? 1) - Math.min(ageDays(b.d), 90) / 300,
+    deal: (a, b) => Number((market(a)?.diff ?? 0) <= ODD) - Number((market(b)?.diff ?? 0) <= ODD) || (market(a)?.diff ?? 1) + Math.min(ageDays(a.d), 90) / 300 - (market(b)?.diff ?? 1) - Math.min(ageDays(b.d), 90) / 300,
   };
-  return by[sort] ?? by.new;
+  const f = by[sort];
+  // при любой другой сортировке давние и отмеченные «уже продана» идут после живых: иначе первыми стоят машины, которых нет
+  return !f || sort === "new" ? by.new : (a: Car, b: Car) => Number(isStale(a)) - Number(isStale(b)) || f(a, b);
 }
 
 /** Подписи активных фильтров с ключами, которые сбрасывает крестик. */

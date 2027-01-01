@@ -19,6 +19,7 @@ export type Car = {
   cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1; tg?: 1; ob?: 1; kr?: 1; dr?: string;
   // круглое видео: в ленте — секунды, на странице машины — посты с видео, расшифровка и что взято на слух
   rv?: number; rvs?: [post: string, sec: number][]; say?: string; hd?: ("y" | "km" | "p" | "f" | "tr")[];
+  sm?: 1;  // покупатели отметили «уже продана»
   // машины из Китая (id отрицательный, чтобы не совпасть с местными; цена — под ключ)
   b?: string; pl?: 1; top?: boolean; m?: Market;
 };
@@ -108,3 +109,8 @@ export function marketIndex(items: Car[]) {
 }
 
 export const LOW = -0.1;  // «ниже рынка» — на 10% и больше
+export const ODD = -0.4;  // ещё дешевле — почти всегда опечатка, первый взнос или обман: выгодой не считаем, а предупреждаем
+export const isLow = (diff: number | undefined) => diff != null && diff <= LOW && diff > ODD;
+/** Объявлению больше полутора месяцев или о машине сказали «уже продана»: скорее всего, её нет. Такие стоят ниже остальных. */
+export const STALE = 45;
+export const isStale = (c: Pick<Car, "d" | "sm">) => !!c.sm || ageDays(c.d) > STALE;

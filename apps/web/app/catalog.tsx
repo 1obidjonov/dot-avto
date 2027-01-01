@@ -1,9 +1,11 @@
 "use client";
 // Каталог: один и тот же для машин Узбекистана и для машин из Китая (imp). Разница только в данных и подписях.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { accountsOn } from "@/lib/account";
 import { searchExamples, t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, LOW, OTHER_MODEL, fmt, plural } from "@/lib/data";
+import { type Car, isLow, OTHER_MODEL, fmt, plural } from "@/lib/data";
 import { type Feed } from "@/lib/feed";
 import { EMPTY, type F, type FKey, IMP_Q, SORTS, activeCount, activeLabels, describe, fromQuery, matcher, sorter, toQuery } from "@/lib/filters";
 import { dropTokens, parseQuery, restScore, suggest } from "@/lib/search";
@@ -91,7 +93,7 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
     }
     return [...m.values()].sort((a, b) => b.n - a.n);
   }, [items]);
-  const lowCount = useMemo(() => items.filter((c) => (market(c)?.diff ?? 0) <= LOW).length, [items, market]);
+  const lowCount = useMemo(() => items.filter((c) => isLow(market(c)?.diff)).length, [items, market]);
 
   // подсказки под строкой поиска: модели по последнему слову
   const suggestions = useMemo(() => {
@@ -134,10 +136,14 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
   const actives = activeLabels(f, col);
   const nActive = activeCount(eff);
   const toResults = () => resultsTop.current && window.scrollY > resultsTop.current.offsetTop && resultsTop.current.scrollIntoView({ block: "start" });
+  const router = useRouter();
   const saveSearch = () => {
     const q = toQuery({ ...f, sort: "new" });
     if (!q) { toast(t("Сначала задайте поиск или фильтры")); return; }
-    toast(store.saveSearch(imp ? `${IMP_Q}&${q}` : q, imp ? `${t("Из Китая")} · ${describe(eff, col)}` : describe(eff, col)) ? t("Поиск сохранён. Новые машины покажем в «Поисках»") : t("Этот поиск уже сохранён"));
+    const saved = store.saveSearch(imp ? `${IMP_Q}&${q}` : q, imp ? `${t("Из Китая")} · ${describe(eff, col)}` : describe(eff, col));
+    if (!saved) toast("Этот поиск уже сохранён");
+    else if (imp || !accountsOn) toast("Поиск сохранён. Новые машины покажем в «Поисках»");
+    else toast("Поиск сохранён", { label: "Присылать в Telegram", run: () => router.push("/searches/#tg") });
   };
   const setView2 = (v: "grid" | "rows") => { setView(v); try { localStorage.setItem("dotavto.view", v); } catch { /* */ } };
   const sortLabel = t(SORTS.find(([k]) => k === f.sort)?.[1] ?? "");
@@ -223,7 +229,7 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
             </div>)}
 
           {feed && !imp && eff.md && eff.md !== OTHER_MODEL && (
-            <ModelEntry mk={eff.mk} md={eff.md} items={items} deal={(y) => (market(y)?.diff ?? 0) <= LOW} yFrom={eff.yFrom} yTo={eff.yTo} />)}
+            <ModelEntry mk={eff.mk} md={eff.md} items={items} deal={(y) => isLow(market(y)?.diff)} yFrom={eff.yFrom} yTo={eff.yTo} />)}
 
           {!feed ? <div className="grid"><CardSkeleton n={6} /></div>
             : list.length === 0 ? (

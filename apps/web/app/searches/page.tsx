@@ -8,6 +8,7 @@ import { useImport } from "@/lib/import/feed";
 import { EMPTY, type FKey, fromQuery, isImpQ, matcher } from "@/lib/filters";
 import { parseQuery } from "@/lib/search";
 import { store, useStore } from "@/lib/store";
+import { TgAlerts } from "../alerts";
 import { DotLoader, Glyph } from "../dots";
 import { toast } from "../ui";
 
@@ -31,8 +32,9 @@ export default function Searches() {
     <main className="wrap">
       <div className="page-h">
         <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t("Мои поиски")}</h1>
-        <p className="sm dim" style={{ margin: 0, maxWidth: 560 }}>{t("Сохраните поиск в ленте кнопкой с колокольчиком — здесь будет видно, сколько машин появилось с прошлого раза. Уведомления в Telegram — скоро.")}</p>
+        <p className="sm dim" style={{ margin: 0, maxWidth: 560 }}>{t("Сохраните поиск в ленте кнопкой с колокольчиком — здесь будет видно, сколько машин появилось с прошлого раза.")}</p>
       </div>
+      {me.searches.some((s) => !isImpQ(s.q)) && <TgAlerts sub="Напишем, как только по вашему поиску появится новая машина." back="/searches/" />}
       {me.searches.length === 0 ? (
         <div className="blank">
           <Glyph name="bell" s="xl" />

@@ -1,0 +1,36 @@
+// Лента сайта на сервере: та же, что видит человек (файлы сайта + объявления, поданные у нас). Нужна уведомлениям, картинкам для ссылок и отметкам.
+import { type Car, marketIndex } from "@/lib/data";
+import { toCar } from "@/lib/own";
+import { marked } from "@/lib/marks";
+import { unpack } from "@/lib/pack";
+import type { Dict } from "@/lib/search";
+import { rows, toPublic, visible } from "./ads";
+import { sql } from "./db";
+import { marks } from "./sold";
+
+export const SITE = (process.env.SITE_URL || (process.env.SITE_ORIGINS ?? "").split(",")[0]?.trim() || "https://dotavto.vercel.app").replace(/\/$/, "");
+type Base = { at: number; updated: string; items: Car[]; dict: Dict | null };
+export type Feed = { updated: string; items: Car[]; dict: Dict | null; rate: number; byId: Map<number, Car>; market: ReturnType<typeof marketIndex> };
+let base: Base | null = null, wait: Promise<Base> | null = null;
+const get = async (path: string) => { const r = await fetch(SITE + path, { signal: AbortSignal.timeout(15_000), cache: "no-store" }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
+
+async function pull(): Promise<Base> {
+  const [d, dict] = await Promise.all([get("/data/listings.json"), get("/data/search.json").catch(() => null)]);
+  const x = unpack(d);
+  return (base = { at: Date.now(), updated: x.updated, items: x.items, dict });
+}
+/** ms — насколько старая лента годится. Не ответил сайт — отдаём ту, что есть. */
+export async function feed(ms = 600_000): Promise<Feed> {
+  if (!base || Date.now() - base.at > ms) { wait ??= pull().finally(() => { wait = null; }); try { await wait; } catch (e) { if (!base) throw e; } }
+  const b = base!, rate = b.dict?.usd ?? 0;
+  const own = (await rows(sql`${visible} order by a.bumped_at desc limit 2000`)).map((r) => toCar(toPublic(r) as never, rate, false));
+  const { items } = marked([...own, ...b.items], await marks());
+  return { updated: b.updated, items, dict: b.dict, rate, byId: new Map(items.map((c) => [c.id, c])), market: marketIndex(items) };
+}
+
+/** Подробности машины из файлов сайта: все фото и другие каналы. */
+export async function full(id: number): Promise<Car | null> {
+  try {
+    return ((await get(`/data/car/${Math.floor(id / 100)}.json`)) as Car[]).find((x) => x.id === id) ?? null;
+  } catch { return null; }
+}

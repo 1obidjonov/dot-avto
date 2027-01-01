@@ -6,6 +6,7 @@ import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
 import { useContact } from "@/lib/contact";
+import { Honest } from "./honest";
 import { Round, Said } from "./round";
 import { photoOf } from "@/lib/photo";
 import { Actions, Back, BuyBar, Call, Gallery, Phones, Viewed } from "./parts";
@@ -91,6 +92,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("обычно {p} $", { p: fmt(m.median) })}</span></div>
                 <MarketBar diff={m.diff} run />
               </div>)}
+            <Honest c={{ ...c, sm: items.find((y) => y.id === c.id)?.sm }} m={m} />
           </section>
 
         <div className="c-body">

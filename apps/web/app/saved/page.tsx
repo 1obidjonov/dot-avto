@@ -6,6 +6,7 @@ import { carHref, fmt, fmtKm, isImp } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { useImport } from "@/lib/import/feed";
 import { type Snap, store, useStore } from "@/lib/store";
+import { TgAlerts } from "../alerts";
 import { Glyph } from "../dots";
 import { Photo, toast } from "../ui";
 
@@ -55,6 +56,7 @@ export default function Saved() {
         </div>
         <Link href="/searches/" className="link m-link">{t("Мои поиски")} · {me.searches.length}<Glyph name="right" s="xs" /></Link>
       </div>
+      {tab === "fav" && me.fav.some((s) => !isImp(s.id)) && <TgAlerts sub="Напишем, когда машина из избранного подешевеет." back="/saved/" />}
       {list.length === 0 ? (
         <div className="blank">
           <Glyph name={tab === "fav" ? "heart" : "clock"} s="xl" />

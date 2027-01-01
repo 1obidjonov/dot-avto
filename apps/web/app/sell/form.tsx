@@ -35,7 +35,7 @@ function Chips<T extends string>({ value, opts, set, label, none = true }: { val
   return <div className="chips" role="radiogroup" aria-label={label}>{opts.map(([k, l]) => <button type="button" key={k} role="radio" aria-checked={value === k} className={`chip ${value === k ? "on" : ""}`} onClick={() => set(none && value === k ? "" : k)}>{t(l)}</button>)}</div>;
 }
 
-export function Sell({ id, go }: { id?: number; go: boolean }) {
+export function Sell({ id, go, pre }: { id?: number; go: boolean; pre?: Partial<AdIn> }) {
   const me = useStore(), feed = useFeed(), mine = useMyAds(accountsOn), rate = feed?.rate ?? 0;
   const [a, setA] = useState<AdIn>(EMPTY_AD), [list, setList] = useState<Shot[]>([]), [ready, setReady] = useState(false), [was, setWas] = useState<MyAd | null>(null);
   const [show, setShow] = useState(false), [touched, setTouched] = useState<Set<AdKey>>(new Set()), [back, setBack] = useState<[AdKey, string][]>([]);
@@ -49,12 +49,13 @@ export function Sell({ id, go }: { id?: number; go: boolean }) {
   // новое объявление: поднимаем черновик вместе с фото
   useEffect(() => {
     if (id) return;
-    const d = readDraft();
+    const old = readDraft(), d = pre ? { up: old?.up, a: { ...EMPTY_AD, ...old?.a, ...pre } } : old; // пришли с оценкой — машину берём из неё, остальное из черновика
+    if (pre) history.replaceState(null, "", "/sell/");
     if (!d) { setReady(true); return; }
     up.current = d.up ?? {};
     setA(d.a); setVol(d.a.e ? String(d.a.e).replace(".", ",") : "");
     void Promise.all(d.a.ph.map(async (k) => { const p = await shots.get(k); return p && { k, url: URL.createObjectURL(p.small) }; })).then((xs) => { if (live.current) { setList(xs.filter((x): x is { k: string; url: string } => !!x)); setReady(true); } });
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   // правка: данные с сервера
   const src = id ? mine.ads?.find((x) => x.id === id) : undefined;
   useEffect(() => {

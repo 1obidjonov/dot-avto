@@ -7,7 +7,7 @@ import { t, tv } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, LOW, type Market as TMarket, TRANS, ago, fmt, fmtKm, fuelLabel, isRs, place, plural, usual } from "@/lib/data";
+import { type Car, LOW, ODD, type Market as TMarket, TRANS, ago, fmt, fmtKm, fuelLabel, isRs, place, plural, usual } from "@/lib/data";
 import { DotHisto } from "../dots";
 import { Pick } from "../pick";
 import { verdict } from "../ui";
@@ -236,7 +236,7 @@ export function Market({ c, items }: { c: Car; items: Car[] }) {
         <Scatter cars={peers} me={c} med={med} hov={hov} setHov={setHov} label={t("Цена и пробег: {n} похожих машин и эта", { n: peers.length })} />
         <Rows cars={peers} me={c} hov={hov} setHov={setHov} />
         <p className="sm dim" style={{ margin: 0 }}>
-          {t(diff <= LOW ? "Заметно ниже обычной цены — проверьте документы и историю: так бывает и при срочной продаже, и при скрытых проблемах."
+          {t(diff <= ODD ? "Слишком низкая цена для такой машины: проверьте, не ошибка ли это." : diff <= LOW ? "Заметно ниже обычной цены — проверьте документы и историю: так бывает и при срочной продаже, и при скрытых проблемах."
             : diff >= 0.1 ? "Выше обычной цены — возможно, лучше комплектация или состояние. Сравните с соседями по списку."
               : "Цена в рынке. Наведите на точку или строку, чтобы сравнить с конкретной машиной; клик откроет её.")}
         </p>

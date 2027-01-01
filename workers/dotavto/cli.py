@@ -248,7 +248,7 @@ def _pack(items: list[dict]) -> dict:
             v = [None if x == " ".join(str(it[f]) for f in ("mk", "md", "y") if it.get(f)) else x for x, it in zip(v, items)]
         elif k == "ph":
             v = [_short(x[0]) if x else None for x in v]
-        elif k == "d":
+        elif k in ("d", "fd"):
             v = [int(datetime.fromisoformat(x).timestamp() // 60) if x else None for x in v]
         elif k == "p":
             v = [int(x) if x is not None and x == int(x) else x for x in v]
@@ -364,7 +364,7 @@ def cmd_export(conn, out: str):
                             Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7} | o, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", {"pre": PRE, "items": [{k: v for k, v in it.items() if v not in (None, "", [], {})} | {"ph": [_short(u) for u in it["ph"]]} for it in items]})
     dump(Path(out) / "public/data/listings.json", _pack(
-        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "fd", "pn", "rvs", "say", "hd")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
+        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "pn", "rvs", "say", "hd")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
          for it in items]))
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731

@@ -9,7 +9,7 @@ export const usdOf = (price: number, cur: "usd" | "uzs", rate: number) => (cur =
 /** Короткие поля ленты из подробностей: по ним работают фильтры и ярлыки. */
 const brief = (x: Details) => ({ cl: x.cl, ps: x.posn, pz: x.paint === "чистая" ? (1 as const) : undefined, gs: x.gas, tg: x.torg, ob: x.obmen, kr: x.kredit, dr: x.drive });
 
-function toCar(p: Pub, rate: number, full: boolean): Car {
+export function toCar(p: Pub, rate: number, full: boolean): Car {
   return { id: p.id, src: "dot.avto", t: `${p.mk} ${p.md} ${p.y}`, mk: p.mk, md: p.md, y: p.y, km: p.km, p: usdOf(p.price, p.cur, rate), f: p.f, tr: p.tr, e: p.e, rg: p.rg, ct: p.ct,
     ph: p.ph.map((id) => shotUrl(id, !full)), pc: p.pc, d: p.d, fd: p.fd, n: 1, x: p.x, tx: p.tx, ...brief(p.x) };
 }

@@ -1,5 +1,5 @@
 // Главная: подборки из ленты. Чистые функции — без React, всё считается на устройстве из listings.json.
-import { type Car, LOW, OTHER_MODEL, ageDays, fmt, isOwn, isRs, marketIndex } from "./data";
+import { type Car, ODD, OTHER_MODEL, ageDays, fmt, isLow, isOwn, isRs, marketIndex } from "./data";
 import { COLS, colFilter, colTest } from "./collections";
 import { t } from "./i18n";
 import { accountsOn } from "./account";
@@ -57,7 +57,7 @@ export function homeStats(items: Car[], market: Mkt) {
   return {
     total: items.length,
     day: items.filter((c) => ageDays(c.d) <= 1).length,
-    low: live.filter((c) => (market(c)?.diff ?? 0) <= LOW).length,
+    low: live.filter((c) => isLow(market(c)?.diff)).length,
     sources: new Set(items.filter((c) => !isOwn(c.id)).map((c) => c.src)).size,
     budgets: BUDGETS.map((b) => live.filter((c) => inBudget(c, b)).length),
   };
@@ -65,8 +65,8 @@ export function homeStats(items: Car[], market: Mkt) {
 
 /** Лента подборок сверху вниз. Машина не повторяется в соседних подборках, пока есть из чего выбирать. */
 export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withAccount: boolean): Pick[] {
-  // Цена ниже рынка больше чем на 45% — почти всегда ошибка в объявлении (аренда, взнос, опечатка): в подборки не берём.
-  const pool = items.filter((c) => c.ph.length > 0 && !isRs(c) && (market(c)?.diff ?? 0) > -0.45);
+  // Цена ниже рынка больше чем на 40% — почти всегда ошибка в объявлении (аренда, взнос, опечатка): в подборки не берём.
+  const pool = items.filter((c) => c.ph.length > 0 && !isRs(c) && (market(c)?.diff ?? 0) > ODD && !c.sm);
   const used = new Set<number>();
   const take = (cars: Car[], n = 12) => {
     const fresh = cars.filter((c) => !used.has(c.id));
@@ -75,7 +75,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
     return out;
   };
   const diff = (c: Car) => market(c)?.diff ?? 0;
-  const deal = (c: Car) => diff(c) <= LOW;
+  const deal = (c: Car) => isLow(diff(c));
   const week = (c: Car) => ageDays(c.d) <= 7;
   const month = (c: Car) => ageDays(c.d) <= 30;
   const out: Pick[] = [];
@@ -154,13 +154,13 @@ function spread(a: Pick[]): Pick[] {
 /** Машины бесконечной ленты: с фото и правдоподобной ценой, новые сверху, без тех, что уже показаны в подборках. */
 export function endlessPool(items: Car[], market: Mkt, picks: Pick[]): Car[] {
   const used = new Set(picks.flatMap((p) => (p.kind === "rail" ? p.cars.map((c) => c.id) : [])));
-  return items.filter((c) => c.ph.length > 0 && !used.has(c.id) && !isRs(c) && (market(c)?.diff ?? 0) > -0.45).sort(sorter("new", market));
+  return items.filter((c) => c.ph.length > 0 && !used.has(c.id) && !isRs(c) && (market(c)?.diff ?? 0) > ODD && !c.sm).sort(sorter("new", market));
 }
 
 /** Ленты между блоками бесконечной ленты: модели, которых не было в подборках, и регионы — по очереди. */
 export type EndlessRail = { title: string; region?: boolean; sub: string; href: string; cars: Car[] };
 export function endlessRails(items: Car[], market: Mkt): EndlessRail[] {
-  const pool = items.filter((c) => c.ph.length > 0 && !isRs(c) && (market(c)?.diff ?? 0) > -0.45 && ageDays(c.d) <= 30);
+  const pool = items.filter((c) => c.ph.length > 0 && !isRs(c) && (market(c)?.diff ?? 0) > ODD && !c.sm && ageDays(c.d) <= 30);
   const top = (test: (c: Car) => boolean, sort: string) => pool.filter(test).sort(sorter(sort, market)).slice(0, 12);
   const models: EndlessRail[] = modelStats(items).slice(6, 30).map((m) => ({
     title: m.md, sub: t("{n} в продаже · обычно {p} $", { n: m.n, p: fmt(Math.round(m.med / 100) * 100) }),

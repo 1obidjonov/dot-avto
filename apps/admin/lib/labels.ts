@@ -6,7 +6,7 @@ export const CONTACT: Record<string, string> = { call: "Звонок", telegram:
 export const ROLE: Record<string, string> = { owner: "Владелец", manager: "Менеджер" };
 export const BAN: Record<string, string> = { age: "Слишком старая для ввоза", euro: "Ниже Евро-4", cargo: "Не легковая: другая пошлина" };
 export const ACT: Record<string, string> = {
-  ad_new: "Новое объявление", ad_ok: "Объявление опубликовано", ad_no: "Объявление отклонено", ad_del: "Продавец удалил объявление", user_block: "Продавец заблокирован", user_unblock: "Продавец разблокирован",
+  ad_new: "Новое объявление", ad_ok: "Объявление опубликовано", car_sold: "Машину убрали как проданную", car_ok: "Отметки «продана» сняты", car_back: "Решение по машине отменено", ad_no: "Объявление отклонено", ad_del: "Продавец удалил объявление", user_block: "Продавец заблокирован", user_unblock: "Продавец разблокирован",
   login: "Вход", login_denied: "Чужой пытался войти", "2fa_on": "Подключено приложение с кодами", code_fail: "Неверный код",
   markup: "Наценка", settings: "Настройки", open: "Раздел «Из Китая» открыт", close: "Раздел «Из Китая» закрыт",
   car: "Машина", lead_new: "Новая заявка с сайта", lead: "Заявка", lead_del: "Заявка удалена", sync: "Обновление машин",

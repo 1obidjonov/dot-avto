@@ -7,7 +7,7 @@ import { evRange } from "../../web/lib/import/ev-range.ts";
 import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/types.ts";
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
-import { parse, parsePhotos, postOk } from "../lib/contact.ts";
+import { parse, parseAbozor, parsePhotos, postOk } from "../lib/contact.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
 
 const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
@@ -118,4 +118,12 @@ test("свежие фото: снимки поста по порядку, обл
   assert.deepEqual(parsePhotos(a("video_thumb", "v.jpg") + a("photo_wrap", "1.jpg") + a("photo_wrap", "2.jpg") + a("photo_wrap", "1.jpg")), ["1.jpg", "2.jpg"]);
   assert.deepEqual(parsePhotos(a("video_thumb", "v.jpg")), ["v.jpg"]);
   assert.deepEqual(parsePhotos("<div>Post not found</div>"), []);
+});
+test("A-bozor: номер берём только из описания продавца этой машины", () => {
+  const page = (...cars: [number, string | null][]) => cars.map(([id, d]) => `<script>self.__next_f.push([1,${JSON.stringify(`{"id":${id},"is_top":false,"core_car":{"description":${JSON.stringify(d)},"photos":[]}}`)}])</script>`).join("");
+  const two = page([7, "сосед +998 91 000 00 02"], [8, "holati \"zo'r\"\nТел 90 000-00-01"], [9, null]);
+  assert.deepEqual(parseAbozor(two, "8"), { state: "ok", phones: [{ n: "+998900000001" }] });
+  assert.equal(parseAbozor(two, "9")?.state, "none");
+  assert.equal(parseAbozor(two, "10"), null);
+  assert.ok(postOk("a-bozor.uz/123") && !postOk("b-bozor.uz/123") && !postOk("a-bozor.uz/1/2"));
 });

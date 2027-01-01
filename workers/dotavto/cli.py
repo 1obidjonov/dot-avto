@@ -2,6 +2,7 @@
 
   migrate                          применить db/migrations
   tg <ch1,ch2,...> [--pages N]     собрать каналы (N страниц по ~20 постов назад)
+  site [--full]                    сайты объявлений (A-bozor): новые и снятые; --full — весь каталог
   export [--out DIR]               JSON для витрины (DIR/full.json + DIR/public/data/listings.json)
   stats                            короткая сводка по базе
 """
@@ -119,6 +120,55 @@ def cmd_tgapi(conn, groups: list[str], days: int):
     c.disconnect()
 
 
+def cmd_site(conn, full: bool = False, every: int = 20, max_checks: int = 1500):
+    """A-bozor: новые объявления и снятые с сайта. Раз в `every` часов — весь каталог: так видны правки цены."""
+    from dotavto.sources import abozor as ab
+    usd_rate = fx.usd_rate(conn)
+    sid = db.source_id(conn, ab.CODE, "site", ab.CODE)
+    cur = conn.execute("SELECT cursor FROM sources WHERE id=%s", (sid,)).fetchone()[0]
+    full = full or time.time() - cur.get("full", 0) > every * 3600
+    had = dict(conn.execute("SELECT external_id, published_at FROM listings WHERE source_id=%s AND status='active'", (sid,)).fetchall())
+    run = conn.execute("INSERT INTO ingest_runs (source_id) VALUES (%s) RETURNING id", (sid,)).fetchone()[0]
+    c, seen, t0 = Counter(), set(), time.time()
+
+    def save(objs):
+        with conn.transaction():
+            for o in objs:
+                if o["id"] in seen:
+                    continue
+                seen.add(o["id"])
+                try:
+                    with conn.transaction():
+                        d = ab.extract(o)
+                        c[db.upsert_listing(conn, sid, d | {"revive": True}, usd_rate) if d else "skipped"] += 1
+                except Exception as e:  # noqa: BLE001 — одно кривое объявление не валит прогон
+                    c["errors"] += 1
+                    print(f"  {ab.CODE}/{o['id']}: {type(e).__name__}: {e}")
+
+    with ab.client() as http:
+        for objs in ab.everything(http) if full else ab.recent(http, had):
+            save(objs)
+        live = ab.live_ids(http)
+        # карта сайта отстаёт или урезана — по ней ничего не снимаем
+        if len(live) < 0.5 * len(had):
+            print(f"  {ab.CODE}: в карте сайта {len(live)} объявлений, у нас {len(had)} — снятые не ищу")
+        else:
+            # при полном обходе спрашиваем про всё, чего не было в каталоге: в карте остаются и просроченные
+            lost = [int(x) for x in had if int(x) not in seen and (full or int(x) not in live)][:max_checks]
+            off = {x: v for x, v in ab.states(http, lost).items() if v != "active"}
+            # массовая пропажа — скорее сбой сайта, чем продажи
+            if len(off) > max(300, 0.3 * len(had)):
+                print(f"  {ab.CODE}: пропало сразу {len(off)} из {len(had)} — похоже на сбой, не снимаю")
+            else:
+                c["off"] = sum(db.mark_sold(conn, sid, str(x), *(("deleted", "sold") if v == "gone" else ("expired", "removed"))) for x, v in off.items())
+    if full and len(seen) > 0.8 * len(live):
+        conn.execute("UPDATE sources SET cursor = cursor || %s WHERE id=%s", (Jsonb({"full": int(t0)}), sid))
+    conn.execute("UPDATE ingest_runs SET finished_at=now(), fetched=%s, created=%s, updated=%s, skipped=%s, errors=%s WHERE id=%s",
+                 (len(seen), c["created"], c["updated"], c["skipped"], c["errors"], run))
+    print(f"{ab.CODE}: {'весь каталог' if full else 'новые'}, объявлений {len(seen)} из {len(live)}, новых {c['created']}, обновлено {c['updated']}, "
+          f"пропущено {c['skipped']}, ошибок {c['errors']}, снято {c['off']}; {time.time() - t0:.0f} с")
+
+
 def cmd_discover(conn, out_dir: str):
     """Поиск живых каналов и групп. Пишет docs/sources/discovered.json и дополняет channels.txt / groups.txt."""
     import json
@@ -155,6 +205,57 @@ def _cut(urls: list[str], fr: list | None, post: str = "", cap: int = 12) -> lis
     return out[:cap]
 
 
+def _typos(items: list[dict]) -> None:
+    """Лишний ноль или сумы вместо долларов: цена в разы мимо таких же машин. Угадывать не берёмся — «цена не указана»."""
+    from collections import defaultdict
+    from statistics import median
+    g = defaultdict(list)
+    key = lambda it: (it["mk"], it["md"], it["y"])  # noqa: E731
+    for it in items:
+        if it["p"] and it["y"] and it["md"] != "другая модель" and not it["x"].get("rs"):
+            g[key(it)].append(it["p"])
+    mid = {k: median(v) for k, v in g.items() if len(v) >= 8}
+    n = 0
+    for it in items:
+        m = mid.get(key(it))
+        if m and it["p"] and not it["x"].get("rs") and not m * 0.3 <= it["p"] <= m * 4:
+            it["p"], n = None, n + 1
+            for a in it["also"]:
+                a["p"] = a["p"] if a["p"] and m * 0.3 <= a["p"] <= m * 4 else None
+    print(f"цена с опечаткой, скрыта: {n}")
+
+
+PRE = ["https://cdn4.telesco.pe/file/", "https://files-api.itpoint.uz/orient-motors/new-version/images/prod/"]
+
+
+def _short(u: str) -> str:
+    """Общее начало ссылки на фото -> «номер|хвост». Обратно разворачивают apps/web/lib/pack.ts и scripts/shards.mjs."""
+    return next((f"{i}|{u[len(p):]}" for i, p in enumerate(PRE) if u.startswith(p)), u)
+
+
+def _pack(items: list[dict]) -> dict:
+    """Лента по столбцам: весит втрое меньше, телефон разбирает её быстрее. Повторяющиеся слова — словарём, дата — минутами."""
+    from datetime import datetime
+    cols: dict = {}
+    for k in dict.fromkeys(k for it in items for k in it):
+        v = [it.get(k) for it in items]
+        if k == "t":  # «Марка Модель Год» собирается из соседних столбцов
+            v = [None if x == " ".join(str(it[f]) for f in ("mk", "md", "y") if it.get(f)) else x for x, it in zip(v, items)]
+        elif k == "ph":
+            v = [_short(x[0]) if x else None for x in v]
+        elif k == "d":
+            v = [int(datetime.fromisoformat(x).timestamp() // 60) if x else None for x in v]
+        elif k == "p":
+            v = [int(x) if x is not None and x == int(x) else x for x in v]
+        names = list(dict.fromkeys(v))
+        if all(isinstance(x, str) or x is None for x in names) and len(names) < len(v) / 5:
+            at = {x: i for i, x in enumerate(names)}
+            cols[k] = {"v": names, "i": [at[x] for x in v]}
+        else:
+            cols[k] = [0 if x is None and k not in ("y", "km", "p", "e") else x for x in v]
+    return {"n": len(items), "pre": PRE, "cols": cols}
+
+
 def cmd_export(conn, out: str):
     """JSON для витрины. Одна карточка на машину (vehicle): объявления из разных каналов склеены (dedup)."""
     import json
@@ -164,7 +265,7 @@ def cmd_export(conn, out: str):
     print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
         SELECT l.vehicle_id, s.code, l.url, l.title, mk.name, md.name, l.year, l.mileage_km, l.price_usd, l.price_note,
-               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames', l.extra->'eids'
+               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames', l.extra->'eids', l.extra->'x', l.extra->'th'
         FROM listings l JOIN sources s ON s.id = l.source_id JOIN vehicles v ON v.id = l.vehicle_id
         LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status = 'active' AND v.status = 'active' AND s.enabled
@@ -175,6 +276,8 @@ def cmd_export(conn, out: str):
     src = lambda code: code.removeprefix("tg:")  # noqa: E731
     by_v: dict = {}
     def cut(r):
+        if not r[1].startswith("tg:"):
+            return list(r[16])  # у сайтов фото отдельные и ссылки не умирают
         ch, _, ext = (r[2] or "").removeprefix("https://t.me/").partition("/")
         return _cut(r[16], r[19], f"{ch}/{r[20][0] if r[20] else ext}" if ext.isdigit() else "")
 
@@ -188,7 +291,7 @@ def cmd_export(conn, out: str):
             by_v[r[0]] = {"id": r[0], "src": src(r[1]), "url": r[2], "t": r[3], "mk": r[4], "md": r[5], "y": r[6],
                           "km": r[7], "p": usd(r[8]), "pn": r[9], "f": r[10], "tr": r[11], "e": float(r[12]) if r[12] else None,
                           "pt": r[13], "rg": r[14], "ct": r[15], "ph": cut(r), "d": r[17].isoformat() if r[17] else None,
-                          "fd": r[17].isoformat() if r[17] else None, "tx": r[18] or "", "n": 1, "also": []}
+                          "fd": r[17].isoformat() if r[17] else None, "tx": r[18] or "", "n": 1, "also": [], "sx": r[21], "th": (r[22] or [None])[0]}
             continue
         # то же объявление в другом канале: дополняем пробелы, запоминаем ссылку и цену
         it["also"].append({"src": src(r[1]), "url": r[2], "p": usd(r[8]), "d": r[17].isoformat() if r[17] else None})
@@ -196,31 +299,36 @@ def cmd_export(conn, out: str):
         for k, v in (("km", r[7]), ("f", r[10]), ("tr", r[11]), ("pt", r[13]), ("rg", r[14]), ("ct", r[15]), ("y", r[6])):
             it[k] = it[k] if it[k] is not None else v
         if not it["ph"] and r[16]:
-            it["ph"] = cut(r)
+            it["ph"], it["th"] = cut(r), (r[22] or [None])[0]
+        if not it["tx"]:
+            it["tx"] = r[18] or ""
+        it["sx"] = it["sx"] or r[21]
         if not it["p"]:
             it["p"] = usd(r[8])
     items = list(by_v.values())
     from dotavto.details import details, partial, seller_text
     for it in items:
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
-        it["x"] = details(it["tx"], it["t"] or "")
+        it["x"] = details(it["tx"], it["t"] or "") | (it.pop("sx") or {})  # поля, которые продавец выбрал на сайте, точнее разбора текста
         it["tx"] = seller_text(it["tx"])
         # рассрочка: цена объявления — это первый взнос (совпадает с суммой у «бошига / puli borga / взнос»)
         if it["p"] and any(abs(it["p"] - a) <= a * 0.03 for a in it["x"].pop("dp", [])):
             it["x"]["rs"] = 1
     partial(items)
+    _typos(items)
     # в ленту — только то, что нужно фильтрам и карточке
     lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") in ("чистая", "без окраса") else None,  # noqa: E731
                                         "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"), "rs": x.get("rs"),
                                         "dr": x.get("drive")}.items() if v}
+    thumb = {it["id"]: t for it in items if (t := it.pop("th"))}  # карточке хватает миниатюры, полное фото — на странице машины
     # full.json — для сборки страниц машин (не публикуется), listings.json — лёгкая лента без текстов
     updated = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="minutes")
-    dump = lambda path, its: (Path(path).parent.mkdir(parents=True, exist_ok=True),  # noqa: E731
-                              Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7, "items": its}, ensure_ascii=False, separators=(",", ":"))))
-    dump(Path(out) / "full.json", items)
-    dump(Path(out) / "public/data/listings.json",
-         [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "fd", "pn")} | {"ph": it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
-          for it in items])
+    dump = lambda path, o: (Path(path).parent.mkdir(parents=True, exist_ok=True),  # noqa: E731
+                            Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7} | o, ensure_ascii=False, separators=(",", ":"))))
+    dump(Path(out) / "full.json", {"pre": PRE, "items": [{k: v for k, v in it.items() if v not in (None, "", [], {})} | {"ph": [_short(u) for u in it["ph"]]} for it in items]})
+    dump(Path(out) / "public/data/listings.json", _pack(
+        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "fd", "pn")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
+         for it in items]))
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
     print(f"экспорт: {len(items)} машин из {len(rows)} объявлений; лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
@@ -261,15 +369,26 @@ def _search_dict(conn, path):
                                 "usd": float(rate[0]) if rate else 12100.0}, ensure_ascii=False, separators=(",", ":")))
 
 
-def cmd_photos(conn, days: int = 120):
-    """Хэши фото для склейки: только объявления, у которых их ещё нет."""
+def cmd_photos(conn, days: int = 120, sites: int = 4000, part: int = 1000):
+    """Хэши фото для склейки: только объявления, у которых их ещё нет; пишем частями.
+    У сайтов — одна миниатюра и не больше `sites` за запуск (их сервер медленный): сначала те, у кого в Telegram есть похожая машина."""
     from dotavto import photos
-    jobs = conn.execute("""SELECT id, photos FROM listings WHERE photo_hashes IS NULL AND jsonb_array_length(photos) > 0
-                           AND status IN ('active','sold') AND published_at > now() - make_interval(days => %s)""", (days,)).fetchall()
-    res = photos.fetch_hashes([(i, list(p)) for i, p in jobs])
-    for lid, hs in res.items():
-        conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s", (hs, lid))
-    print(f"фото: {len(jobs)} объявлений, с хэшами {sum(bool(h) for h in res.values())}")
+    todo = """status IN ('active','sold') AND photo_hashes IS NULL AND jsonb_array_length(photos) > 0 AND published_at > now() - make_interval(days => %s)"""
+    jobs = conn.execute(f"SELECT id, photos FROM listings WHERE {todo} AND url LIKE 'https://t.me/%%'", (days,)).fetchall()
+    jobs += conn.execute(f"""
+        WITH a AS (SELECT * FROM listings WHERE {todo} AND extra ? 'th' AND status = 'active')
+        SELECT a.id, jsonb_build_array(a.extra->'th'->0) FROM a
+        LEFT JOIN (SELECT model_id, year, array_agg(price_usd) ps FROM listings WHERE url LIKE 'https://t.me/%%' AND status = 'active' AND price_usd > 0 GROUP BY 1, 2) t
+          ON t.model_id = a.model_id AND t.year = a.year
+        ORDER BY EXISTS (SELECT 1 FROM unnest(t.ps) p WHERE abs(p - a.price_usd) <= 0.05 * a.price_usd) DESC, a.published_at DESC LIMIT %s""", (days, sites)).fetchall()
+    n = 0
+    for k in range(0, len(jobs), part):
+        res = photos.fetch_hashes([(i, list(p)) for i, p in jobs[k:k + part]])
+        n += sum(bool(h) for h in res.values())
+        with conn.transaction():
+            for lid, hs in res.items():
+                conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s", (hs, lid))
+    print(f"фото: {len(jobs)} объявлений, с хэшами {n}")
 
 
 def cmd_check(conn, new: bool = False, limit: int = 60000):
@@ -355,7 +474,7 @@ def cmd_frames(conn, limit: int = 30000):
     """Коллажи -> отдельные кадры (прямоугольники в долях; витрина вырезает при показе)."""
     from psycopg.types.json import Jsonb
     from dotavto import photos
-    jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0
+    jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0 AND url LIKE 'https://t.me/%%'
                            AND COALESCE(extra->>'fv', '') <> '4' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '90 days'
                            ORDER BY published_at DESC LIMIT %s""", (limit,)).fetchall()
     res = photos.fetch_frames([(i, list(p)) for i, p in jobs])
@@ -417,7 +536,10 @@ def main():
     p.add_argument("--days", type=int, default=90)
     p = sub.add_parser("check")
     p.add_argument("--new", action="store_true")
-    sub.add_parser("photos")
+    p = sub.add_parser("site")
+    p.add_argument("--full", action="store_true")
+    p = sub.add_parser("photos")
+    p.add_argument("--sites", type=int, default=4000)
     sub.add_parser("embeds")
     sub.add_parser("frames")
     sub.add_parser("dedup")
@@ -435,8 +557,10 @@ def main():
         cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
     elif a.cmd == "check":
         cmd_check(conn, a.new)
+    elif a.cmd == "site":
+        cmd_site(conn, a.full)
     elif a.cmd == "photos":
-        cmd_photos(conn)
+        cmd_photos(conn, sites=a.sites)
     elif a.cmd == "embeds":
         cmd_embeds(conn)
     elif a.cmd == "frames":

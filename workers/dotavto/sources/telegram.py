@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 7
+PARSER_VERSION = 8
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -72,7 +72,7 @@ def client() -> httpx.Client:
 # ---------- текст поста -> объявление ----------
 
 # +998 90 123 45 67, 90 123 45 67, (90) 1234567, 901234567 — коды мобильных операторов UZ
-PHONE_RE = re.compile(r"(?<![\d+])(?:\+?\s?998[\s\-()]*\(?\d{2}\)?|\(?(?:20|33|50|55|61|62|66|69|71|73|75|77|78|79|87|88|9\d)\)?)"
+PHONE_RE = re.compile(r"(?<![\d+])(?:\+?\s?998[\s\-()]*\(?\d{2}\)?|\(?(?:20|33|50|55|61|62|66|69|70|71|73|75|77|78|79|87|88|9\d)\)?)"
                       r"[\s\-.]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)")
 USER_RE = re.compile(r"@[A-Za-z][A-Za-z0-9_]{4,31}")
 SELL_RE = re.compile(r"(sotila|сотила|сотил|продаж|продаю|продаётся|продается|sotuv|сотув|sotaman|сотаман)", re.I)

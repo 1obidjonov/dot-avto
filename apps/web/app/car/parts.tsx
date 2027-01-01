@@ -114,9 +114,10 @@ export function Call({ k, url, short, tab }: { k: Contact | null | undefined; ur
   return <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={tab}><span>{k?.state === "sold" || k?.state === "gone" ? t("Объявление") : <>{t("Связаться")}{!short && <span className="long"> {t("с продавцом")}</span>}</>}</span><Glyph name="ext" s="sm" /></a>;
 }
 /** Все номера продавца строками или честно: продано, объявление сняли. */
-export function Phones({ k }: { k: Contact | null | undefined }) {
+export function Phones({ k, site }: { k: Contact | null | undefined; site?: string }) {
+  if (k !== undefined && (!k || k.state === "none") && site) return <p className="sm dim" style={{ margin: 0 }}>{t("Номер продавца — на {s}.", { s: site })}</p>;
   if (!k || k.state === "none") return null;
-  if (k.state !== "ok") return <p className="tel-off"><b>{t("Похоже, машина продана")}</b><span className="sm dim">{k.state === "sold" ? t("Продавец отметил это в своём объявлении.") : t("Продавец удалил объявление в Telegram.")}</span></p>;
+  if (k.state !== "ok") return <p className="tel-off"><b>{t("Похоже, машина продана")}</b><span className="sm dim">{k.state === "sold" ? t("Продавец отметил это в своём объявлении.") : t("Продавец снял объявление.")}</span></p>;
   return (
     <div className="tels">
       {k.phones.map((p) => <a key={p.n} href={`tel:${p.n}`}><span className="tnum">{telFmt(p.n)}</span>{p.note && <span className="sm dim">{p.note}</span>}</a>)}

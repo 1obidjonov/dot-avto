@@ -40,7 +40,7 @@ function Car_() {
       <section className="blank" style={{ marginTop: 32 }}>
         <Glyph name="car" s="xl" />
         <p className="title" style={{ margin: 0 }}>{t("Машину продали или сняли с продажи")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Объявления больше нет в каналах. Похожие машины — в каталоге.")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Объявление сняли с продажи. Похожие машины — в каталоге.")}</p>
         <Link href="/cars/" className="btn">{t("Открыть каталог")}</Link>
       </section>
     </main>

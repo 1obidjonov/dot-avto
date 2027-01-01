@@ -92,6 +92,8 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
     reason = d.pop("sold_reason", None)
     no_contact = d.pop("no_contact", False)
     hashes = d.pop("photo_hashes", None)
+    extra = d.pop("extra", None) or {}   # готовые поля сайта: подробности машины, миниатюры
+    revive = d.pop("revive", False)      # сайт снова показывает объявление — оно опять в продаже
     row = conn.execute("SELECT id, price_amount, status, phone_hash, photos FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]
@@ -105,6 +107,8 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
             _sold_event(conn, lid, d.get("price_amount"), reason)
         if hashes:
             conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s", (hashes, lid))
+        if extra:
+            conn.execute("UPDATE listings SET extra = extra || %s WHERE id=%s", (Jsonb(extra), lid))
         return "created"
     lid, old_price, old_status, old_ph, old_photos = row
     new = d.get("photos").obj if d.get("photos") else []
@@ -113,9 +117,11 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
         vals[COLS.index("photos")] = Jsonb(old_photos)  # уже найденные фото не затираем пустыми или заготовками
     if hashes:
         conn.execute("UPDATE listings SET photo_hashes=%s WHERE id=%s AND photo_hashes IS NULL", (hashes, lid))
+    if extra:
+        conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || %s WHERE id=%s", (Jsonb(extra), lid))
     if old_ph and not d.get("phone_hash") and no_contact and status == "active":
         status, reason = "sold", "phone_removed"  # номер убрали из объявления — продано
-    if old_status == "sold":
+    if old_status == "sold" and not revive:
         status = "sold"  # проданное не воскрешаем: ответ «сотилди» мог обработаться раньше самого поста
     conn.execute(f"UPDATE listings SET {', '.join(f'{c}=%s' for c in COLS)}, last_seen_at=now(), status=%s, "
                  "removed_at = CASE WHEN %s = 'sold' THEN COALESCE(removed_at, now()) END WHERE id=%s",

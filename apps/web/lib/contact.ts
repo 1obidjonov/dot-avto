@@ -1,5 +1,5 @@
 "use client";
-// Номер продавца: сервер читает исходный пост в момент открытия страницы (apps/admin/lib/contact.ts), в файлах сайта номеров нет.
+// Номер продавца: сервер читает исходное объявление в момент открытия страницы (apps/admin/lib/contact.ts), в файлах сайта номеров нет.
 import { useEffect, useState } from "react";
 import type { Car } from "./data";
 import { IAPI } from "./import/feed";
@@ -9,7 +9,7 @@ export type Contact = { state: "ok" | "sold" | "gone" | "none"; phones: { n: str
 export function useContact(c: Car): Contact | null | undefined {
   const [r, setR] = useState<Contact | null>();
   const p = [{ url: c.url, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? "")).slice(0, 3)
-    .map((s) => (s.url ?? "").match(/t\.me\/(\w+\/\d+)/)?.[1]).filter(Boolean).join(",");
+    .map((s) => { const u = s.url ?? "", ab = u.match(/a-bozor\.uz\/.*-(\d+)$/); return ab ? `a-bozor.uz/${ab[1]}` : u.match(/t\.me\/(\w+\/\d+)/)?.[1]; }).filter(Boolean).join(",");
   useEffect(() => {
     if (!IAPI || !p) { setR(null); return; }
     let live = true;

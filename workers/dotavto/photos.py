@@ -24,10 +24,10 @@ def distance(a: int, b: int) -> int:
 
 def fetch_hashes(jobs: list[tuple[int, list[str]]], per_listing: int = 2, workers: int = 16) -> dict[int, list[int]]:
     """jobs: [(listing_id, [url, ...])] -> {listing_id: [hash, ...]}. Ошибки загрузки пропускаем."""
-    def one(job):
-        lid, urls = job
-        out = []
-        with httpx.Client(timeout=15, follow_redirects=True) as http:
+    with httpx.Client(timeout=15, follow_redirects=True, limits=httpx.Limits(max_connections=workers, max_keepalive_connections=workers)) as http:
+        def one(job):
+            lid, urls = job
+            out = []
             for u in urls[:per_listing]:
                 try:
                     r = http.get(u)
@@ -35,9 +35,9 @@ def fetch_hashes(jobs: list[tuple[int, list[str]]], per_listing: int = 2, worker
                         out.append(dhash(r.content))
                 except Exception:  # noqa: BLE001 — протухшая ссылка CDN и т.п.
                     pass
-        return lid, out
-    with ThreadPoolExecutor(workers) as ex:
-        return dict(ex.map(one, jobs))
+            return lid, out
+        with ThreadPoolExecutor(workers) as ex:
+            return dict(ex.map(one, jobs))
 
 
 def frame_hashes(data: bytes, f: dict | None) -> list[int]:

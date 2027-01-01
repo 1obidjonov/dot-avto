@@ -10,6 +10,7 @@
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from itertools import chain, combinations, product
 
 from dotavto.photos import distance
 from dotavto.text import norm
@@ -143,9 +144,13 @@ def cluster(items: list[L]) -> tuple[list[list[int]], Counter]:
         nulls = by_year.pop(None, [])
         groups = [g + nulls for g in by_year.values()] or [nulls]
         for g in groups:
-            for x in range(len(g)):
-                for y in range(x + 1, len(g)):
-                    i, j = g[x], g[y]
+            # разные модели одной марки не склеиваются — сравниваем внутри модели; «другую модель» — со всеми
+            by_model: dict = defaultdict(list)
+            for i in g:
+                by_model[None if items[i].other else items[i].model].append(i)
+            other = by_model.pop(None, [])
+            for h in [*by_model.values(), other]:
+                for i, j in chain(combinations(h, 2), product(h, () if h is other else other)):
                     if find(i) == find(j):
                         continue
                     r = same(items[i], items[j])

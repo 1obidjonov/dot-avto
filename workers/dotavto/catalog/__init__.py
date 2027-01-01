@@ -19,6 +19,8 @@ def _models():
         if make == "_":
             continue
         names[make] = (models["_name"], {})
+        if models.get("_strict"):
+            continue  # «mini», «jeep», «asia» в тексте — обычные слова
         for a in models.get("_aliases", []) + [models["_name"]]:
             makes.append((norm(a), make))
         for slug, aliases in models.items():
@@ -79,6 +81,13 @@ def _find_alias(table, text: str):
     return best
 
 
+@lru_cache(maxsize=None)
+def brand(name: str) -> str | None:
+    """Марка, указанная на сайте отдельным полем -> slug справочника. Совпадение только целиком."""
+    data, n = json.loads((_DIR / "models.json").read_text()), norm(name)
+    return next((mk for mk, v in data.items() if mk != "_" and n in {norm(a) for a in [v["_name"], *v["_aliases"]]}), None)
+
+
 def match_model(text: str):
     """-> (make_slug, model_slug) или None."""
     r = _find_alias(_models()[0], text)
@@ -119,7 +128,7 @@ _NOISE = re.compile(r"""^(?:re?sta[iy]?l\w*|restyl\w*|sro[ck]h?no|yurgani|elektr
     e[ks]\w*vator|samos[av]\w*|samasval|manip\w*|v[oa]d[oa]v[oa]z|molokovoz|avtokran|ref?ri[jg]\w*|tent\w*|furgon|pritsep\w*|ploshadka|schmitz|turbo|harbiy|mikroavtobus|
     matorsotiladi|zavod|kush|balon|banan|bardosh|navo|talik|pikap|euro|benz|ga|ustasi|\d+talik|\d{5,}|(?:ev)?\d{3}(?:km|ev|kv)|\d{2,4}km|ev\d{3}|km|kv|a/?t)$""", re.X)
 # Марки, у которых голое число — действительно модель (008, 001, X5 не в счёт: там буквы).
-_NUMERIC = {"dongfeng", "zeekr", "deepal", "lada", "gaz", "zil", "zaz", "man", "daf", "mercedes", "peugeot", "bmw", "uaz", "howo", "kamaz"}
+_NUMERIC = {"dongfeng", "zeekr", "deepal", "lada", "gaz", "zil", "zaz", "man", "daf", "mercedes", "peugeot", "bmw", "uaz", "howo", "kamaz", "rox", "lynk-co", "baw"}
 
 # Частые описки продавцов внутри названия: (марка, что пишут, как правильно)
 _FIX = [(mk, re.compile(a, re.I), b) for mk, a, b in [

@@ -7,7 +7,7 @@ export async function GET(req: Request) {
   const no = (status: number, error: string) => Response.json({ error }, { status, headers: cors(req, { "cache-control": "no-store" }) });
   if (!siteOk(req)) return no(403, "origin");
   const p = new URL(req.url).searchParams.get("p") ?? "";
-  if (!postOk(p)) return no(400, "bad");
+  if (!postOk(p) || p.includes(".")) return no(400, "bad");
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",").pop()!.trim() || "?";
   if (!allow(`photos:${ip}`, 900, 600_000)) return no(429, "slow");
   const a = await photos(p);

@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "dot.avto — все машины Узбекистана",
     short_name: "dot.avto",
-    description: "Объявления о продаже авто со всех Telegram-каналов и групп Узбекистана в одной ленте.",
+    description: "Объявления о продаже авто из Telegram и с сайтов Узбекистана в одной ленте.",
     start_url: "/",
     display: "standalone",
     background_color: "#000000",

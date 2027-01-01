@@ -1,5 +1,5 @@
 {
- "_": "make -> model -> алиасы (латиница или кириллица; нормализуются при загрузке). Первым идёт отображаемое имя. _aliases марки нужны для запасного разбора: марка известна, модели нет в справочнике.",
+ "_": "make -> model -> алиасы (латиница или кириллица; нормализуются при загрузке). Первым идёт отображаемое имя. _aliases марки нужны для запасного разбора: марка известна, модели нет в справочнике. _strict — марку засчитываем, только если она указана отдельным полем (сайты), а не словом в тексте.",
  "chevrolet": {
   "_name": "Chevrolet",
   "_aliases": [
@@ -2243,5 +2243,323 @@
   "_aliases": [
    "hengchi"
   ]
+ },
+ "land-rover": {
+  "_name": "Land Rover",
+  "_aliases": [
+   "land rover",
+   "ленд ровер",
+   "лэнд ровер",
+   "range rover",
+   "рендж ровер",
+   "рейндж ровер",
+   "рэндж ровер"
+  ],
+  "range-rover": [
+   "Range Rover",
+   "рендж ровер",
+   "рейндж ровер"
+  ],
+  "range-rover-sport": [
+   "Range Rover Sport",
+   "рендж ровер спорт"
+  ],
+  "range-rover-velar": [
+   "Range Rover Velar",
+   "рендж ровер велар"
+  ],
+  "range-rover-evoque": [
+   "Range Rover Evoque",
+   "рендж ровер эвок"
+  ]
+ },
+ "porsche": {
+  "_name": "Porsche",
+  "_aliases": [
+   "porsche",
+   "порше",
+   "порш"
+  ]
+ },
+ "cadillac": {
+  "_name": "Cadillac",
+  "_aliases": [
+   "cadillac",
+   "кадиллак",
+   "кадилак"
+  ]
+ },
+ "infiniti": {
+  "_name": "Infiniti",
+  "_aliases": [
+   "infiniti",
+   "инфинити"
+  ]
+ },
+ "peugeot": {
+  "_name": "Peugeot",
+  "_aliases": [
+   "peugeot",
+   "пежо"
+  ]
+ },
+ "citroen": {
+  "_name": "Citroën",
+  "_aliases": [
+   "citroen",
+   "ситроен"
+  ]
+ },
+ "ssangyong": {
+  "_name": "SsangYong",
+  "_aliases": [
+   "ssangyong",
+   "ssang yong",
+   "саньенг",
+   "санг йонг"
+  ]
+ },
+ "baw": {
+  "_name": "BAW",
+  "_aliases": [
+   "baw"
+  ]
+ },
+ "shineray": {
+  "_name": "Shineray",
+  "_aliases": [
+   "shineray",
+   "шинерай"
+  ]
+ },
+ "soueast": {
+  "_name": "Soueast",
+  "_aliases": [
+   "soueast"
+  ]
+ },
+ "foton": {
+  "_name": "Foton",
+  "_aliases": [
+   "foton",
+   "фотон"
+  ]
+ },
+ "aito": {
+  "_name": "Aito",
+  "_aliases": [
+   "aito",
+   "айто"
+  ]
+ },
+ "swm": {
+  "_name": "SWM",
+  "_aliases": [
+   "swm"
+  ]
+ },
+ "denza": {
+  "_name": "Denza",
+  "_aliases": [
+   "denza",
+   "денза"
+  ]
+ },
+ "faw": {
+  "_name": "FAW",
+  "_aliases": [
+   "faw"
+  ]
+ },
+ "hafei": {
+  "_name": "Hafei",
+  "_aliases": [
+   "hafei"
+  ]
+ },
+ "lynk-co": {
+  "_name": "Lynk & Co",
+  "_aliases": [
+   "lynk co",
+   "lynk & co",
+   "lynk"
+  ]
+ },
+ "polestar": {
+  "_name": "Polestar",
+  "_aliases": [
+   "polestar"
+  ]
+ },
+ "rolls-royce": {
+  "_name": "Rolls-Royce",
+  "_aliases": [
+   "rolls royce",
+   "роллс ройс"
+  ]
+ },
+ "bentley": {
+  "_name": "Bentley",
+  "_aliases": [
+   "bentley",
+   "бентли"
+  ]
+ },
+ "roewe": {
+  "_name": "Roewe",
+  "_aliases": [
+   "roewe"
+  ]
+ },
+ "weltmeister": {
+  "_name": "Weltmeister",
+  "_aliases": [
+   "weltmeister"
+  ]
+ },
+ "arcfox": {
+  "_name": "Arcfox",
+  "_aliases": [
+   "arcfox"
+  ]
+ },
+ "avatr": {
+  "_name": "Avatr",
+  "_aliases": [
+   "avatr"
+  ]
+ },
+ "baic": {
+  "_name": "BAIC",
+  "_aliases": [
+   "baic"
+  ]
+ },
+ "ambertruck": {
+  "_name": "Ambertruck",
+  "_aliases": [
+   "ambertruck"
+  ]
+ },
+ "lamborghini": {
+  "_name": "Lamborghini",
+  "_aliases": [
+   "lamborghini"
+  ]
+ },
+ "ferrari": {
+  "_name": "Ferrari",
+  "_aliases": [
+   "ferrari"
+  ]
+ },
+ "maextro": {
+  "_name": "Maextro",
+  "_aliases": [
+   "maextro"
+  ]
+ },
+ "aurus": {
+  "_name": "Aurus",
+  "_aliases": [
+   "aurus"
+  ]
+ },
+ "dodge": {
+  "_name": "Dodge",
+  "_aliases": [
+   "dodge",
+   "додж"
+  ]
+ },
+ "lincoln": {
+  "_name": "Lincoln",
+  "_aliases": [
+   "lincoln"
+  ]
+ },
+ "suzuki": {
+  "_name": "Suzuki",
+  "_aliases": [
+   "suzuki",
+   "сузуки"
+  ]
+ },
+ "jeep": {
+  "_name": "Jeep",
+  "_aliases": [
+   "jeep"
+  ],
+  "_strict": true
+ },
+ "volvo": {
+  "_name": "Volvo",
+  "_aliases": [
+   "volvo"
+  ],
+  "_strict": true
+ },
+ "genesis": {
+  "_name": "Genesis",
+  "_aliases": [
+   "genesis"
+  ],
+  "_strict": true
+ },
+ "xiaomi": {
+  "_name": "Xiaomi",
+  "_aliases": [
+   "xiaomi"
+  ],
+  "_strict": true
+ },
+ "nio": {
+  "_name": "Nio",
+  "_aliases": [
+   "nio"
+  ],
+  "_strict": true
+ },
+ "rox": {
+  "_name": "Rox",
+  "_aliases": [
+   "rox"
+  ],
+  "_strict": true
+ },
+ "asia": {
+  "_name": "Asia Motors",
+  "_aliases": [
+   "asia"
+  ],
+  "_strict": true
+ },
+ "volga": {
+  "_name": "Volga",
+  "_aliases": [
+   "volga"
+  ],
+  "_strict": true
+ },
+ "mini": {
+  "_name": "Mini",
+  "_aliases": [
+   "mini"
+  ],
+  "_strict": true
+ },
+ "seres": {
+  "_name": "Seres",
+  "_aliases": [
+   "seres"
+  ],
+  "_strict": true
+ },
+ "smart": {
+  "_name": "Smart",
+  "_aliases": [
+   "smart"
+  ],
+  "_strict": true
  }
 }

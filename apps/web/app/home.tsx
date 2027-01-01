@@ -219,7 +219,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
     <section className="ban">
       <div className="ban-t">
         <p className="ban-h">{t("Одна машина — одна карточка")}</p>
-        <p className="sm ban-p">{t("Одну машину часто выкладывают в несколько каналов сразу. Мы склеиваем такие объявления и показываем, где она дешевле. Каналов и сайтов в ленте: {n}.", { n: fmt(st.sources) })}</p>
+        <p className="sm ban-p">{t("Одну машину часто выкладывают сразу в нескольких местах. Мы склеиваем такие объявления и показываем, где она дешевле. Каналов и сайтов в ленте: {n}.", { n: fmt(st.sources) })}</p>
         <Link href="/cars/?age=1" className="btn">{t("Свежие за сутки")}</Link>
       </div>
       <div className="ban-art merge" aria-hidden>

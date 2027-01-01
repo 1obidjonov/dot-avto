@@ -23,6 +23,8 @@ export type Car = {
 /** Страница машины: у машин из Китая — своя. */
 export const isImp = (id: number) => id < 0;
 export const carHref = (id: number) => (isImp(id) ? `/import/car/?id=${-id}` : `/car/?id=${id}`);
+/** Источник — сайт объявлений («a-bozor.uz»), а не Telegram-канал. */
+export const isSite = (src: string) => src.includes(".");
 export type Data = { updated: string; sold7?: number; items: Car[] };
 
 /** «1 канал», «3 канала», «5 каналов». */

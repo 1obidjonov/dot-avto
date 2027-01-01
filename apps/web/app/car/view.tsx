@@ -1,6 +1,6 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isRs, marketIndex, place, plural } from "@/lib/data";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isRs, isSite, marketIndex, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
@@ -78,7 +78,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это не вся цена: остальное платят частями. Сроки и платежи — в описании продавца.")}</p>}
             {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url!} />} />
-            <Phones k={contact} />
+            <Phones k={contact} site={sources.find((s) => isSite(s.src))?.src} />
             {m && (
               <div className="mkt">
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("обычно {p} $", { p: fmt(m.median) })}</span></div>
@@ -132,14 +132,14 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
 
           <Reveal><section>
             <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Где продаётся")}</h2>
-              <span className="sm dim">{onSale >= 1 ? t("В продаже {n} {u}", { n: onSale, u: plural(onSale, "день", "дня", "дней") }) : t("Появилась сегодня")}{sources.length > 1 ? ` · ${t("в {n} {u}", { n: sources.length, u: plural(sources.length, "канале", "каналах", "каналах") })}` : ""}</span></div></div>
+              <span className="sm dim">{onSale >= 1 ? t("В продаже {n} {u}", { n: onSale, u: plural(onSale, "день", "дня", "дней") }) : t("Появилась сегодня")}{sources.length > 1 ? ` · ${t("в {n} {u}", { n: sources.length, u: plural(sources.length, "месте", "местах", "местах") })}` : ""}</span></div></div>
             <div className="panel">
-            {prices.length > 1 && <p className="sm" style={{ margin: "0 0 8px" }}>{t("Цена в разных каналах отличается: {p}.", { p: prices.map((p) => `${fmt(p)} $`).join(` ${t("и")} `) })}</p>}
+            {prices.length > 1 && <p className="sm" style={{ margin: "0 0 8px" }}>{t("Цена в разных объявлениях отличается: {p}.", { p: prices.map((p) => `${fmt(p)} $`).join(` ${t("и")} `) })}</p>}
             <div className="srcs">
               {sources.map((s) => (
                 <a key={s.url} href={s.url} target="_blank" rel="noopener">
                   <span className="tl" />
-                  <span style={{ display: "grid", gap: 4 }}><span className="mono">t.me/{s.src}</span><span className="xs dim">{ago(s.d)}</span></span>
+                  <span style={{ display: "grid", gap: 4 }}><span className="mono">{isSite(s.src) ? s.src : `t.me/${s.src}`}</span><span className="xs dim">{ago(s.d)}</span></span>
                   <span style={{ display: "flex", alignItems: "center", gap: 12 }}>{s.p && <span className="p tnum">{fmt(s.p)} $</span>}<Glyph name="ext" s="sm" /></span>
                 </a>))}
             </div>

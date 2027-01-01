@@ -2,12 +2,15 @@
 // Страница /car/?id= берёт только свою часть (≈150 КБ) вместо отдельной страницы на каждую машину.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-const { items } = JSON.parse(readFileSync("full.json", "utf8"));
+const { items, pre = [] } = JSON.parse(readFileSync("full.json", "utf8"));
 const out = "public/data/car";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const parts = new Map();
-for (const c of items) {
+const long = (u) => (/^\d\|/.test(u) ? pre[+u[0]] + u.slice(2) : u);
+for (const it of items) {
+  // в full.json пустые поля опущены, а начало ссылок на фото сокращено
+  const c = { pn: null, y: null, km: null, p: null, f: null, tr: null, e: null, pt: null, rg: null, ct: null, d: null, fd: null, tx: "", also: [], x: {}, ...it, ph: (it.ph ?? []).map(long) };
   const k = Math.floor(c.id / 100);
   (parts.get(k) ?? parts.set(k, []).get(k)).push(c);
 }

@@ -368,7 +368,8 @@ def sold_target(post: Post) -> int | None:
 
 
 def has_contact(text: str) -> bool:
-    return bool(PHONE_RE.search(text) or USER_RE.search(text) or re.search(r"wa\.me|t\.me/(?!\+)\w+", text))
+    # «●●» — в базе номер и ник скрыты: контакт был, без этого перечитывание сняло бы короткие посты под видео
+    return bool("●●" in text or PHONE_RE.search(text) or USER_RE.search(text) or re.search(r"wa\.me|t\.me/(?!\+)\w+", text))
 
 
 def extract(post: Post) -> dict | None:

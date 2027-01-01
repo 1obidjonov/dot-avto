@@ -634,12 +634,12 @@ def cmd_reparse(conn):
     вне UZ текст хранится маскированным, и телефона в нём уже нет."""
     from dotavto.sources import telegram as tg
     # только то, что разобрано старой версией парсера: запуск без изменений почти мгновенный
-    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash, l.status, l.extra->'rv'
+    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash, l.status, l.extra->'rv', l.extra->>'removed_reason'
                            FROM listings l JOIN sources s ON s.id = l.source_id
                            WHERE s.kind = 'telegram' AND COALESCE(l.parser_version, 0) < %s""", (tg.PARSER_VERSION,)).fetchall()
     usd_rate = fx.usd_rate(conn)
     c = {"created": 0, "updated": 0, "same": 0, "dropped": 0}
-    for lid, sid, code, ext, date, text, photos, ph, st, rv in rows:
+    for lid, sid, code, ext, date, text, photos, ph, st, rv, why in rows:
         d = tg.extract(tg.Post(code.removeprefix("tg:"), int(ext), date, text or "", photos or [], rounds=[{"id": i, "s": n} for i, n in rv or []]))
         if d is None:
             conn.execute("UPDATE listings SET status='removed', removed_at=COALESCE(removed_at, now()), parser_version=%s, "
@@ -647,9 +647,11 @@ def cmd_reparse(conn):
             c["dropped"] += 1
             continue
         d.pop("extra")  # видео уже связаны при сборе
-        if st == "removed":  # скрытое раньше (нет контакта и т.п.) не возвращаем
+        if st == "removed" and why != "not_listing":  # скрытое раньше (нет контакта и т.п.) не возвращаем
             conn.execute("UPDATE listings SET parser_version=%s WHERE id=%s", (tg.PARSER_VERSION, lid))
             continue
+        if st == "removed":  # прежний разбор не признал объявлением, нынешний признал
+            conn.execute("UPDATE listings SET extra = extra - 'removed_reason' WHERE id=%s", (lid,))
         d["phone_hash"] = d["phone_hash"] or ph
         c[db.upsert_listing(conn, sid, d, usd_rate)] += 1
     conn.commit()

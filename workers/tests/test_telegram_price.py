@@ -18,3 +18,10 @@ def test_sold_written_with_gaps():
         assert SOLD_RE.search(t), t
     for t in ("Onix сотилади", "sotiladi, kami bor", "авто с отличным состоянием"):
         assert not SOLD_RE.search(t), t
+
+
+def test_masked_short_post_under_video_survives_reparse():
+    from datetime import datetime, timezone
+    from dotavto.sources.telegram import Post, extract
+    for text in ("#Легковой MATIZ\n+998 ●● ●●● ●● ●●", "Bestune t 99 restayling\n20950$\n+998 ●● ●●● ●● ●●"):
+        assert extract(Post("c", 1, datetime(2026, 12, 30, tzinfo=timezone.utc), text, [], rounds=[{"id": 2, "s": 42}])), text

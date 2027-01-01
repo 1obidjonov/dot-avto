@@ -112,3 +112,13 @@ def test_parts_of_other_cars_are_not_the_model():
     assert match_model("2020 NEXIA.3 AFTOMAT yumshoq balon malibu rul pokaleniya")[1] == "nexia"
     assert match_model("Navarotlari: Start-stop pulti, Malibu rul") is None
     assert match_model("#Lacetti Optra avtomat")[1] == "lacetti" and match_model("Malibu rul bar 2018")[1] == "malibu"
+
+
+def test_first_payment_said_in_video():
+    """«2500 dollar puli bor odamlar», «1000 dollar bosh to'lov bilan» — так в роликах называют взнос."""
+    from dotavto.rounds import digits
+    from dotavto.text import norm
+    for say, p in (("ikki ming besh yuz dollar puli bor odamlar olib ketaversin", 2500), ("ming dollar bosh to'lov bilan variantga", 1000)):
+        c = {"mk": "a", "md": "b", "y": 2013, "p": float(p), "x": details("Spark") | {"_say": norm(digits(say))}}
+        partial([c])
+        assert c["x"]["rs"] == 1, say

@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 11
+PARSER_VERSION = 12
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -181,7 +181,7 @@ def _field(text: str, keys: str) -> str | None:
 def _year(text: str) -> int | None:
     v = _field(text, r"йили|yili|год|года|йил|yil")
     for src in filter(None, [v, text[:120]]):
-        m = re.search(r"\b(19[5-9]\d|20[0-2]\d)(?!\d)", src)  # «2008YIL» без пробела
+        m = re.search(r"\b(19[5-9]\d|20[0-2]\d)(?!\d|\s?\$)", src)  # «2008YIL» без пробела
         if m and int(m.group(1)) <= __import__("datetime").date.today().year + 1:
             return int(m.group(1))
     return None
@@ -404,7 +404,7 @@ def extract(post: Post) -> dict | None:
     region, city = _location(text)
     phones = PHONE_RE.findall(text)
     filled = sum(x is not None for x in (mm, amount, year))
-    title = catalog.display_name(*mm, model_name) if mm else head.strip()[:80]
+    title = catalog.display_name(*mm, model_name) if mm else re.sub(r"[^\w\s.,+\-–/|()]+", " ", next((ln for ln in text.splitlines() if re.search(r"\w{2}", ln)), "")).strip()[:60]
     if mm and year:
         title = f"{title} {year}"
     return {

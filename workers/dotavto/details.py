@@ -113,8 +113,9 @@ _AD = re.compile(
 _INLINE_AD = re.compile(r"(https?://\S+|(?:t|telegram)\.me/\S+|www\.\S+|@\w+|(?:tel|тел)\w*\s*[:.]?\s*|\+?[\d●]{0,4}(?:[\s-]*●+)+)", re.I)
 # цена — первый взнос: «бошига 3000$», «бошланғич тўлов», «первоначальный взнос», «puli borga nasiya», «12 oy 1500$»
 _INSTALL = re.compile(
-    r"\b(boshiga|boshida|bosh tolov\w*|boshlangich\w*|pervonachaln\w*|pervyy vznos|perviy vznos|vznos\w*|puli borga)\b")
+    r"\b(boshiga|boshida|bosh t[oi]lov\w*|boshlangich\w*|pervonachaln\w*|pervyy vznos|perviy vznos|vznos\w*|puli borga)\b")
 _NUM = re.compile(r"\d{1,3}(?:[ .,]\d{3})+|\d{3,6}")
+_CASH = re.compile(r"(\d{1,3}(?:[ .,]\d{3})+|\d{3,6})\s*(?:dollar|\$)?\s*puli\s+bo(?:r|lsa)\b")  # «2500 dollar puli bor odamlar» — но не «50% puli bolsa»
 
 
 # Цена — не вся: машина в кредите или рассрочке, и покупатель платит остаток сам. «8500$, 20 ой тулови бор 4.300.000 сумдан»,
@@ -198,7 +199,7 @@ def _full(t: str, near) -> bool:
 
 def _down(t: str) -> list[float]:
     """Сумма первого взноса — ближайшее число к «бошига / puli borga / взнос»: «3.000$ бошига», «boshiga 10,000$»."""
-    out: set[float] = set()
+    out = {v for m in _CASH.finditer(t) if 300 <= (v := float(re.sub(r"\D", "", m.group(1)))) <= 200_000}
     for m in _INSTALL.finditer(t):
         near = [(m.start() - e, n) for n, e in ((x.group(0), x.end()) for x in _NUM.finditer(t, max(0, m.start() - 20), m.start()))]
         near += [(x.start() - m.end(), x.group(0)) for x in _NUM.finditer(t, m.end(), m.end() + 20)]

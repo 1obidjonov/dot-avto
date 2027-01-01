@@ -25,3 +25,8 @@ def test_masked_short_post_under_video_survives_reparse():
     from dotavto.sources.telegram import Post, extract
     for text in ("#Легковой MATIZ\n+998 ●● ●●● ●● ●●", "Bestune t 99 restayling\n20950$\n+998 ●● ●●● ●● ●●"):
         assert extract(Post("c", 1, datetime(2026, 12, 30, tzinfo=timezone.utc), text, [], rounds=[{"id": 2, "s": 42}])), text
+
+
+def test_price_is_not_a_year():
+    from dotavto.sources.telegram import _year
+    assert _year("#легковой Matiz mx 1950$") is None and _year("Matiz mx 2009 1950$") == 2009

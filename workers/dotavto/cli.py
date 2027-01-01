@@ -304,6 +304,8 @@ def cmd_export(conn, out: str):
     from dotavto.rounds import clean_paint as _clean, digits, heard, on_topic
     for r in rows:
         r = list(r)
+        if r[24] and re.search(r"\b(?:bayk|mototsikl|skuter)", r[24]) and "mashina" not in r[24]:
+            continue  # мотоцикл: по подписи «BMW 2150$» не отличить, выдаёт речь
         if not on_topic(r[24]):  # поздравление, реклама канала: к машине не относится ни видео, ни обложка, ни слова
             r[16] = [] if r[20] else r[16]
             r[20] = r[23] = r[24] = r[25] = None

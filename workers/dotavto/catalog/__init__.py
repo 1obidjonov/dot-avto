@@ -73,14 +73,14 @@ AMBIGUOUS = {"galaxy", "star", "free", "atlas", "mage", "bolt", "volt", "ray", "
 
 
 # «Malibu руль, бар», «optra фара», «кобальт диска», «спарк ходовой» — детали от другой машины, а не модель.
-_CARS = r"(?:malibu|optra|optira|gentra|jentra|[ck]obalt|onix|oniks|ne[kx]s?iya|nexia|spark|captiva|lacetti|lasetti|tracker|treker|tesla|epica)"
+_CARS = r"(?:malibu|optra|optira|gentra|jentra|[ck]obalt|onix|oniks|ne[kx]s?iya|nexia|spark|captiva|lacetti|lasetti|tracker|treker|tesla|epica|equinox|ekinox|ekinoks)"
 _PART = r"(?:ru+l+|rol|pult\w*|fara\w*|stop\w*|dis[kc]\w*|[xh][oa]d[oa]v[oa]\w*|sid\w+|signal\w*|m[ao]nitor\w*|magn?itof\w*|richag\w*|megicar|mejikar|magicar|amerikanka|orig?inal)"
 _PARTS = re.compile(rf"(?<=\S )(?:(?:{_CARS} (?:\d )?)(?:(?:bar|ba[rn]ni) ?)?{_PART}|(?:malibu|onix|oniks|treker|tracker) bar\b|{_PART} {_CARS}(?= (?!\d{{4}}|sotil))|{_PART} {_CARS}$)\b")
 
 
 def _bare(text: str) -> str:
     """Текст для поиска модели: без деталей от других машин, «nexia.3» -> «nexia 3»."""
-    return _PARTS.sub(" ", re.sub(r"(?<=[a-z])\.(?=\d)", " ", norm(text)))
+    return _PARTS.sub(" ", re.sub(r"(?<=[a-z])\.(?=\d)|(?<=[a-z])(?=pozi[ct]s?i)", " ", norm(text)))
 
 
 def _find_alias(table, text: str):

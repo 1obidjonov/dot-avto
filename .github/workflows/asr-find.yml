@@ -1,0 +1,9 @@
+name: asr-find
+on: { push: { branches: [claude/loving-edison-ft1m8v], paths: [".github/workflows/asr-find.yml"] } }
+permissions: { contents: read }
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for q in "uzbek" "uzbek whisper" "uz stt" "navaistt" "rubaistt" "uzbek_stt"; do curl -s "https://huggingface.co/api/models?search=$(echo $q | sed 's/ /%20/g')&filter=automatic-speech-recognition&sort=downloads&direction=-1&limit=12" | jq -r '.[]|"\(.id) \(.downloads) \(.likes) \([.tags[]|select(startswith("license"))]|join(","))"'; echo; done

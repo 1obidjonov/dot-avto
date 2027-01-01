@@ -1,0 +1,93 @@
+# Круглые видео: разобрать накопившуюся очередь речи на нескольких машинах сразу. Запуск руками, обычный сбор (refresh-data) слушает новые сам.
+name: speech-backlog
+on: workflow_dispatch
+permissions: { contents: write }
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pg, POSTGRES_DB: dotavto }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:pg@localhost:5432/dotavto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache/restore@v4
+        id: db
+        with: { path: state/db.dump, key: "dotavto-db-${{ github.run_id }}", restore-keys: dotavto-db-, fail-on-cache-miss: true }
+      - name: restore db
+        if: steps.db.outputs.cache-matched-key != ''
+        run: docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres -d dotavto --no-owner < state/db.dump
+      - uses: actions/cache/restore@v4
+        id: speech
+        with: { fail-on-cache-miss: true, path: ~/.cache/dotavto, key: dotavto-speech-af460117 }
+      - name: listen
+        working-directory: workers
+        run: mkdir -p ../heard && uv run --group speech python -m dotavto.cli rounds --minutes 120 --part ${{ matrix.part }}/8 --save ../heard/${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4  # только маскированный текст и данные машины, то же, что и на сайте
+        if: always()
+        with: { name: "heard-${{ matrix.part }}", path: heard, retention-days: 3, if-no-files-found: ignore }
+
+  merge:
+    needs: listen
+    if: always()
+    runs-on: ubuntu-latest
+    concurrency: dotavto-telegram  # базу меняет кто-то один: ждём, если идёт сбор
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pg, POSTGRES_DB: dotavto }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:pg@localhost:5432/dotavto
+      PHONE_HMAC_KEY: ${{ secrets.PHONE_HMAC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache/restore@v4
+        id: db
+        with: { path: state/db.dump, key: "dotavto-db-${{ github.run_id }}", restore-keys: dotavto-db-, fail-on-cache-miss: true }
+      - name: restore db
+        if: steps.db.outputs.cache-matched-key != ''
+        run: docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres -d dotavto --no-owner < state/db.dump
+      - uses: actions/download-artifact@v4
+        with: { pattern: "heard-*", path: heard }
+      - name: apply
+        if: steps.db.outputs.cache-matched-key != ''
+        working-directory: workers
+        run: |
+          uv run python -m dotavto.cli rounds-apply ../heard
+          uv run python -m dotavto.cli export --out ../apps/web
+      - name: dump db
+        run: mkdir -p state && docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc dotavto > state/db.dump && ls -lh state
+      - uses: actions/cache/save@v4
+        with: { path: state/db.dump, key: "dotavto-db-${{ github.run_id }}" }
+      - name: commit
+        run: |
+          git config user.name "dot.avto bot"
+          git config user.email "noreply@anthropic.com"
+          git add apps/web/full.json apps/web/public/data/listings.json apps/web/public/data/search.json
+          mkdir -p apps/web/public/rv && git add -A apps/web/public/rv  # обложки круглых видео: проданные уходят
+          # пока шёл сбор, в main могли попасть данные прошлого запуска — при конфликте берём свежие (наши)
+          git diff --cached --quiet || { git commit -qm "data: обновление объявлений" && for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push && break; sleep 5; done; }
+      # сайт обновляется пару минут: ждём свежие данные, потом бот dot пишет тем, кто сохранил поиск или ждёт снижения цены
+      - name: telegram alerts
+        continue-on-error: true
+        run: |
+          want=$(python3 -c "import json; print(json.load(open('apps/web/public/data/listings.json'))['updated'])")
+          for i in $(seq 30); do
+            got=$(curl -fsS -m 30 https://dotavto.vercel.app/data/listings.json | python3 -c "import json,sys; print(json.load(sys.stdin)['updated'])" || true)
+            [ "$got" = "$want" ] && break; sleep 15
+          done
+          curl -sS -m 280 -X POST https://dot-avto-admin.vercel.app/pub/alerts/

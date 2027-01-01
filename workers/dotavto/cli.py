@@ -7,6 +7,7 @@
   stats                            короткая сводка по базе
 """
 import argparse
+import json
 import re
 import time
 from pathlib import Path
@@ -530,7 +531,7 @@ def _rv_file(channel: str, pid) -> str:
     return f"{channel.lower()}-{pid}.webp"
 
 
-def cmd_rounds(conn, out: str, minutes: float = 35):
+def cmd_rounds(conn, out: str, minutes: float = 35, part: str = "", save: str = ""):
     """Круглые видео: сначала всем обложки (секунды на штуку), потом речь (полминуты-минута на штуку), пока не выйдет время. Новые первыми."""
     from pathlib import Path
     from concurrent.futures import ThreadPoolExecutor
@@ -541,7 +542,17 @@ def cmd_rounds(conn, out: str, minutes: float = 35):
                            FROM listings l JOIN sources s ON s.id = l.source_id
                            WHERE l.status = 'active' AND s.enabled AND jsonb_array_length(l.extra->'rv') > 0 AND l.published_at > now() - interval '90 days'
                            ORDER BY l.published_at DESC""").fetchall()
-    put = lambda lid, x: (conn.execute("UPDATE listings SET extra = extra || %s WHERE id = %s", (Jsonb(x), lid)), conn.commit())  # noqa: E731
+    heard: dict[int, dict] = {}
+
+    def put(lid, x):
+        conn.execute("UPDATE listings SET extra = extra || %s WHERE id = %s", (Jsonb(x), lid))
+        conn.commit()
+        if save:  # после каждого видео: оборвётся машина — сделанное останется
+            heard[lid] = x
+            Path(save).write_text(json.dumps(heard, ensure_ascii=False))
+    if part:  # очередь делят несколько машин: «2/8» — те, чей номер даёт остаток 2; обложки не трогаем
+        k, n = map(int, part.split("/"))
+        rows = [r for r in rows if not r[3] and r[0] % n == k]
     c = Counter()
     with tg.client() as http:
         def video(ch, pid):
@@ -563,7 +574,7 @@ def cmd_rounds(conn, out: str, minutes: float = 35):
                 print(f"  обложка {ch}/{rv[0][0]}: {type(e).__name__}: {e}")
                 return row, None, True
 
-        todo = [r for r in rows if not r[5] and not (folder / _rv_file(r[1], r[2][0][0])).exists()]
+        todo = [] if part else [r for r in rows if not r[5] and not (folder / _rv_file(r[1], r[2][0][0])).exists()]
         if todo:
             rd.warm()
         with ThreadPoolExecutor(4) as ex:
@@ -589,6 +600,18 @@ def cmd_rounds(conn, out: str, minutes: float = 35):
                 c["расшифровано"] += bool(say)
                 c["с данными"] += bool(rd.heard(say, year))
     print(f"круглые видео: {len(rows)} объявлений, {dict(c)}")
+
+
+def cmd_rounds_apply(conn, folder: str):
+    """Сложить в базу то, что расслышали несколько машин (rounds --part --save)."""
+    from pathlib import Path
+    n = 0
+    for f in sorted(Path(folder).rglob("*.json")):
+        for lid, x in json.loads(f.read_text()).items():
+            n += conn.execute("UPDATE listings SET extra = extra || %s WHERE id = %s AND NOT extra ? 'say'",
+                              (Jsonb({k: x[k] for k in ("say", "heard") if k in x}), int(lid))).rowcount
+    conn.commit()
+    print(f"речь из очереди: {n} объявлений")
 
 
 def _hear(it: dict, h: dict | None) -> None:
@@ -658,6 +681,9 @@ def main():
     p = sub.add_parser("rounds")
     p.add_argument("--out", default="../apps/web")
     p.add_argument("--minutes", type=float, default=35)
+    p.add_argument("--part", default="")
+    p.add_argument("--save", default="")
+    sub.add_parser("rounds-apply").add_argument("folder")
     sub.add_parser("frames")
     sub.add_parser("dedup")
     p = sub.add_parser("discover")
@@ -679,7 +705,9 @@ def main():
     elif a.cmd == "photos":
         cmd_photos(conn, sites=a.sites)
     elif a.cmd == "rounds":
-        cmd_rounds(conn, a.out, a.minutes)
+        cmd_rounds(conn, a.out, a.minutes, a.part, a.save)
+    elif a.cmd == "rounds-apply":
+        cmd_rounds_apply(conn, a.folder)
     elif a.cmd == "embeds":
         cmd_embeds(conn)
     elif a.cmd == "frames":

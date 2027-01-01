@@ -80,6 +80,12 @@ export async function contact(posts: string[]): Promise<Contact | null> {
 export function parsePhotos(html: string): string[] {
   const get = (k: string) => [...html.matchAll(new RegExp(`tgme_widget_message_${k}[^>]*?background-image:url\\('([^']+)'\\)`, "g"))].map((m) => m[1]);
   const wrap = get("photo_wrap");
-  return [...new Set(wrap.length ? wrap : get("video_thumb"))].slice(0, 10);
+  return [...new Set(wrap.length ? wrap : get("(?:round)?video_thumb"))].slice(0, 10);
 }
+/** Круглое видео поста: файл и обложка. Ссылка живёт около суток, поэтому спрашиваем её в момент показа. */
+export function parseRound(html: string): { src: string; th?: string } | null {
+  const v = html.match(/<video[^>]*tgme_widget_message_roundvideo[^>]*?\ssrc="(https:\/\/[^"]+)"/);
+  return v ? { src: v[1].replace(/&amp;/g, "&"), th: parsePhotos(html)[0] } : null;
+}
+export async function round(p: string) { const h = await post(p); return h == null ? undefined : parseRound(h); }
 export async function photos(p: string): Promise<string[] | null> { const h = await post(p); return h == null ? null : parsePhotos(h); }

@@ -13,6 +13,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+# круглые видео: обложка и расшифровка речи (dotavto/rounds.py)
+speech = ["av>=14,<16", "faster-whisper>=1.1", "onnxruntime>=1.20"]
 
 [tool.uv]
 package = false

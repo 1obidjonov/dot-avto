@@ -14,7 +14,7 @@ import { CarScene } from "./scene";
 import { CarCard, CardSkeleton } from "./ui";
 
 type Stats = ReturnType<typeof homeStats>;
-const QUICK: [string, string][] = [["Ниже рынка", "low=1&sort=deal"], ["Новые за сутки", "age=1"], ["До 10 000 $", "pTo=10000"], ["Автомат", "tr=automatic"], ["Газ", "f=gas"], ["Чистая краска", "pz=1"]];
+const QUICK: [string, string][] = [["Ниже рынка", "low=1&sort=deal"], ["Новые за сутки", "age=1"], ["До 10 000 $", "pTo=10000"], ["С видео", "vid=1"], ["Автомат", "tr=automatic"], ["Газ", "f=gas"], ["Чистая краска", "pz=1"]];
 const mq = (m: ModelStat) => `/cars/?mk=${encodeURIComponent(m.mk)}&md=${encodeURIComponent(m.md)}`;
 const n = (v: number, one: string, few: string, many: string) => `${fmt(v)} ${plural(v, one, few, many)}`;
 

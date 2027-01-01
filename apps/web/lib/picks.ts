@@ -104,6 +104,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   const models = modelStats(items);
   const day = pool.filter((c) => ageDays(c.d) <= 1).length;
   rail("fresh", t("Свежие"), q({ age: 1 }), () => true, "new", day ? t("за сутки — {n}", { n: day }) : undefined);
+  rail("video", t("С видео"), q({ vid: 1 }), (c) => !!c.rv && month(c), "new", t("продавец показывает машину и рассказывает о ней"));
   banner("market");
   rail("deals", t("Дешевле рынка"), q({ low: 1, sort: "deal" }), (c) => deal(c) && week(c), "deal", t("на 10% и больше ниже похожих"));
   out.push({ kind: "cols", key: "cols", title: t("Иномарки"), cols: colStats(items) });

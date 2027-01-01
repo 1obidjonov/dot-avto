@@ -33,6 +33,16 @@ jobs:
       - name: restore db
         if: steps.db.outputs.cache-matched-key != ''
         run: docker exec -i ${{ job.services.postgres.id }} pg_restore -U postgres -d dotavto --no-owner < state/db.dump
+      # круглые видео: модель узбекской речи переводим в быстрый формат один раз, дальше берём из кэша
+      - uses: actions/cache@v4
+        id: speech
+        with: { path: ~/.cache/dotavto, key: dotavto-speech-af460117 }
+      - name: speech model
+        if: steps.speech.outputs.cache-hit != 'true'
+        run: |
+          uv run --no-project --with ctranslate2 --with "transformers<5" --with torch --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
+            ct2-transformers-converter --model islomov/rubaistt_v2_medium --revision af4601176140501f8ffbced420f6e2e23c9bb071 \
+            --output_dir ~/.cache/dotavto/rubaistt --quantization int8 --copy_files preprocessor_config.json --force || echo "речь в этот раз без модели"
       - name: collect
         working-directory: workers
         run: |
@@ -51,6 +61,7 @@ jobs:
           uv run python -m dotavto.cli embeds   # фото постов из групп — через публичный виджет
           uv run python -m dotavto.cli photos   # хэши фото для склейки дублей
           uv run python -m dotavto.cli frames   # коллажи -> отдельные кадры
+          uv run --group speech python -m dotavto.cli rounds --minutes 35 || echo "круглые видео не удались — продолжаем"  # обложки и расшифровка речи
           uv run python -m dotavto.cli export --out ../apps/web  # внутри — склейка (dedup)
       - name: dump db
         run: mkdir -p state && docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc dotavto > state/db.dump && ls -lh state
@@ -61,5 +72,6 @@ jobs:
           git config user.name "dot.avto bot"
           git config user.email "noreply@anthropic.com"
           git add apps/web/full.json apps/web/public/data/listings.json apps/web/public/data/search.json
+          mkdir -p apps/web/public/rv && git add -A apps/web/public/rv  # обложки круглых видео: проданные уходят
           # пока шёл сбор, в main могли попасть данные прошлого запуска — при конфликте берём свежие (наши)
           git diff --cached --quiet || { git commit -qm "data: обновление объявлений" && for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push && break; sleep 5; done; }

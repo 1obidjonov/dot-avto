@@ -6,6 +6,8 @@ import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
 import { useContact } from "@/lib/contact";
+import { Round, Said } from "./round";
+import { photoOf } from "@/lib/photo";
 import { Actions, Back, BuyBar, Call, Gallery, Phones, Viewed } from "./parts";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}\u{20E3}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{E0020}-\u{E007F}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{2934}\u{2935}\u{24C2}]/gu;
@@ -13,7 +15,7 @@ const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.repla
 /** Текст объявления как есть: убираем только эмодзи и лишние пустые строки. */
 const original = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/[ \t]{2,}/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 /** В ленту карточек «похожих» — облегчённая машина, как в listings.json. */
-const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefined, ph: x.ph.slice(0, 1), pc: x.ph.length,
+const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefined, ph: x.ph.slice(0, 1), pc: x.ph.length, rv: x.rvs?.length ? x.rvs[0][1] || 1 : undefined,
   cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "чистая" || x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, rs: x.x?.rs, dr: x.x?.drive });
 
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
@@ -25,10 +27,13 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   const yearNow = new Date().getFullYear();
   const age = c.y ? Math.max(1, yearNow - c.y) : null;
 
+  // своих фото нет, есть только круглое видео — оно и стоит на месте галереи
+  const vids = c.rvs ?? [], only = vids.length > 0 && (!c.ph.length || photoOf(c.ph[0]).round);
+  const ear = (k: "y" | "km" | "p") => c.hd?.includes(k);
   const tiles: Tile[] = [
-    c.y ? { g: "cal", k: "год", v: c.y, pix: true, sub: age && age > 1 ? `${age} ${plural(age, "год", "года", "лет")}` : t("почти новая") } : null,
+    c.y ? { g: "cal", k: "год", v: c.y, pix: true, sub: ear("y") ? t("сказано в видео") : age && age > 1 ? `${age} ${plural(age, "год", "года", "лет")}` : t("почти новая") } : null,
     c.km != null ? { g: "gauge", k: "пробег", v: c.km === 0 ? "0" : fmt(c.km), pix: true,
-      sub: c.km === 0 ? t("без пробега") : age && c.km > 0 ? t("км · ≈ {n} в год", { n: fmt(Math.round(c.km / age / 1000) * 1000) }) : t("км") } : null,
+      sub: ear("km") ? t("км, сказано в видео") : c.km === 0 ? t("без пробега") : age && c.km > 0 ? t("км · ≈ {n} в год", { n: fmt(Math.round(c.km / age / 1000) * 1000) }) : t("км") } : null,
     c.tr ? { g: "gear", k: "коробка", v: TRANS[c.tr] } : null,
     c.f ? { g: "fuel", k: "топливо", v: fuelLabel(c.f, x.gas) } : null,
     c.e ? { g: "engine", k: "двигатель", v: <>{c.e.toFixed(1)}<small>{t("л")}</small></> } : null,
@@ -67,7 +72,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
       <div className="crumbs"><Back /><span className="sm dim">{ago(c.d)}</span></div>
 
       <div className="cp">
-        <div className="c-gal"><Gallery photos={c.ph} alt={`${name} ${c.y ?? ""}`} /></div>
+        <div className="c-gal">{only ? <Round posts={vids} cover={c.ph[0]} alt={`${name} ${c.y ?? ""}`} />
+          : <><Gallery photos={c.ph} alt={`${name} ${c.y ?? ""}`} />{vids.length > 0 && <Round posts={vids} alt={`${name} ${c.y ?? ""}`} />}</>}</div>
 
           <section className={`panel pc c-price ${m && m.diff <= HOT && !isRs(c) ? "glow once lit" : ""}`} id="price-card">
             <div className="hd">
@@ -75,6 +81,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               <span className="sm dim">{[c.y, fmtKm(c.km), place(c)].filter(Boolean).join(" · ")}</span>
             </div>
             <Price p={c.p} rate={rate} big />
+            {ear("p") && <p className="sm dim" style={{ margin: "-8px 0 0" }}>{t("Цену назвали в видео, уточните её у продавца.")}</p>}
             {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это не вся цена: остальное платят частями. Сроки и платежи — в описании продавца.")}</p>}
             {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url} />} />
@@ -117,12 +124,18 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               </div>
             </section></Reveal>)}
 
-          <Reveal><section>
+          {!(c.say && full.length < 40) && <Reveal><section>
             <div className="sec-h"><h2 className="h2">{t("Описание продавца")}</h2></div>
             <div className="panel">
               {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>{t("Продавец не добавил описания.")}</p>}
             </div>
-          </section></Reveal>
+          </section></Reveal>}
+
+          {c.say && (
+            <Reveal><section>
+              <div className="sec-h"><h2 className="h2">{t("Что говорят в видео")}</h2></div>
+              <Said text={c.say} />
+            </section></Reveal>)}
 
           {m && c.p && (
             <Reveal><section className="mk-sec">

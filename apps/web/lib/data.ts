@@ -17,6 +17,8 @@ export type Car = {
   x?: Details;
   // короткие поля ленты для фильтров
   cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1; tg?: 1; ob?: 1; kr?: 1; dr?: string;
+  // круглое видео: в ленте — секунды, на странице машины — посты с видео, расшифровка и что взято на слух
+  rv?: number; rvs?: [post: string, sec: number][]; say?: string; hd?: ("y" | "km" | "p" | "f" | "tr")[];
   // машины из Китая (id отрицательный, чтобы не совпасть с местными; цена — под ключ)
   b?: string; pl?: 1; top?: boolean; m?: Market;
 };

@@ -71,23 +71,26 @@ def cmd_tg(conn, channels: list[str], pages: int):
             sid = db.source_id(conn, f"tg:{ch.lower()}", "telegram", ch)
 
             def pages_of(ch=ch, sid=sid):
-                before, idle = None, 0
+                before, idle, got = None, 0, []
                 top = conn.execute("SELECT max(external_id::bigint) FROM listings WHERE source_id=%s", (sid,)).fetchone()[0] or 0
                 for _ in range(pages):
                     try:
-                        posts = tg.parse_page(tg.fetch_page(http, ch, before), ch)
+                        posts = tg.parse_page(tg.fetch_page(http, ch, before), ch, rounds=True)
                     except Exception as e:  # noqa: BLE001 — сеть: идём к следующему каналу
                         print(f"  {ch}: {e}")
-                        return
+                        break
                     if not posts:
-                        return
-                    yield posts
+                        break
+                    got += posts
                     # две страницы подряд без новых постов — дальше уже виденное, хватит
                     idle = idle + 1 if max(p.id for p in posts) <= top else 0
                     if idle >= 2:
-                        return
+                        break
                     before = min(p.id for p in posts)
                     time.sleep(1.0)  # вежливо
+                # видео и его текст могут попасть на разные страницы — связываем весь канал сразу
+                if got:
+                    yield tg.pair_rounds(got)
             _ingest(conn, sid, ch, pages_of(), usd_rate)
 
 
@@ -218,7 +221,9 @@ def _typos(items: list[dict]) -> None:
     n = 0
     for it in items:
         m = mid.get(key(it))
-        if m and it["p"] and not it["x"].get("rs") and not m * 0.3 <= it["p"] <= m * 4:
+        lo, hi = (0.55, 1.8) if "p" in it.get("hd", []) else (0.3, 4)  # цену на слух проверяем строже
+        if m and it["p"] and not it["x"].get("rs") and not m * lo <= it["p"] <= m * hi:
+            it["hd"] = [k for k in it.get("hd", []) if k != "p"]
             it["p"], n = None, n + 1
             for a in it["also"]:
                 a["p"] = a["p"] if a["p"] and m * 0.3 <= a["p"] <= m * 4 else None
@@ -265,7 +270,8 @@ def cmd_export(conn, out: str):
     print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
         SELECT l.vehicle_id, s.code, l.url, l.title, mk.name, md.name, l.year, l.mileage_km, l.price_usd, l.price_note,
-               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames', l.extra->'eids', l.extra->'x', l.extra->'th'
+               l.fuel, l.transmission, l.engine_l, l.paint, l.region, l.city, l.photos, l.published_at, l.description, l.extra->'frames', l.extra->'eids', l.extra->'x', l.extra->'th',
+               l.extra->'rv', l.extra->'say', l.extra->'heard'
         FROM listings l JOIN sources s ON s.id = l.source_id JOIN vehicles v ON v.id = l.vehicle_id
         LEFT JOIN catalog_makes mk ON mk.id = l.make_id LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status = 'active' AND v.status = 'active' AND s.enabled
@@ -275,10 +281,23 @@ def cmd_export(conn, out: str):
     usd = lambda x: float(x) if x and 300 <= float(x) <= 500_000 else None  # noqa: E731
     src = lambda code: code.removeprefix("tg:")  # noqa: E731
     by_v: dict = {}
+    covers = Path(out) / "public/rv"
+    used: set[str] = set()
+
+    def rounds_of(r):
+        """Круглые видео объявления: откуда взять и сколько длится. Обложку ставим свою, если машина в видео нашлась."""
+        ch = r[2].removeprefix("https://t.me/").partition("/")[0]
+        f = _rv_file(ch, r[23][0][0])
+        if (covers / f).exists():
+            used.add(f)
+        return [[f"{ch}/{i}", s] for i, s in r[23]], f"/rv/{f}#r@{ch}/{r[23][0][0]}:0" if f in used else None
+
     def cut(r):
         if not r[1].startswith("tg:"):
             return list(r[16])  # у сайтов фото отдельные и ссылки не умирают
         ch, _, ext = (r[2] or "").removeprefix("https://t.me/").partition("/")
+        if r[23] and r[20]:  # обложка круглого видео: «#r» — показать кружком
+            return [f"{u}#r@{ch}/{r[20][0]}:0" for u in r[16][:1]]
         return _cut(r[16], r[19], f"{ch}/{r[20][0] if r[20] else ext}" if ext.isdigit() else "")
 
     for r in rows:
@@ -292,6 +311,12 @@ def cmd_export(conn, out: str):
                           "km": r[7], "p": usd(r[8]), "pn": r[9], "f": r[10], "tr": r[11], "e": float(r[12]) if r[12] else None,
                           "pt": r[13], "rg": r[14], "ct": r[15], "ph": cut(r), "d": r[17].isoformat() if r[17] else None,
                           "fd": r[17].isoformat() if r[17] else None, "tx": r[18] or "", "n": 1, "also": [], "sx": r[21], "th": (r[22] or [None])[0]}
+            if r[23]:
+                it = by_v[r[0]]
+                it["rvs"], own = rounds_of(r)
+                it["say"], it["h"] = r[24], r[25]
+                if own and r[20]:  # своих фото нет, стояла обложка Telegram
+                    it["ph"] = [own]
             continue
         # то же объявление в другом канале: дополняем пробелы, запоминаем ссылку и цену
         it["also"].append({"src": src(r[1]), "url": r[2], "p": usd(r[8]), "d": r[17].isoformat() if r[17] else None})
@@ -300,6 +325,10 @@ def cmd_export(conn, out: str):
             it[k] = it[k] if it[k] is not None else v
         if not it["ph"] and r[16]:
             it["ph"], it["th"] = cut(r), (r[22] or [None])[0]
+        if r[23] and not it.get("rvs"):
+            (it["rvs"], own), it["say"], it["h"] = rounds_of(r), r[24], r[25]
+            if own and (not it["ph"] or r[20] and it["ph"] == cut(r)):
+                it["ph"] = [own]
         if not it["tx"]:
             it["tx"] = r[18] or ""
         it["sx"] = it["sx"] or r[21]
@@ -307,6 +336,7 @@ def cmd_export(conn, out: str):
             it["p"] = usd(r[8])
     items = list(by_v.values())
     from dotavto.details import details, partial, seller_text
+    from dotavto.rounds import clean_paint as _clean
     for it in items:
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
         it["x"] = details(it["tx"], it["t"] or "") | (it.pop("sx") or {})  # поля, которые продавец выбрал на сайте, точнее разбора текста
@@ -314,8 +344,15 @@ def cmd_export(conn, out: str):
         # рассрочка: цена объявления — это первый взнос (совпадает с суммой у «бошига / puli borga / взнос»)
         if it["p"] and any(abs(it["p"] - a) <= a * 0.03 for a in it["x"].pop("dp", [])):
             it["x"]["rs"] = 1
+        _hear(it, it.pop("h", None))
+        if (it.get("say") or "") and "paint" not in it["x"] and _clean(it["say"]):
+            it["x"]["paint"] = "чистая"
+        it["rv"] = it["rvs"][0][1] or 1 if it.get("rvs") else None
     partial(items)
     _typos(items)
+    for f in covers.glob("*.webp") if covers.exists() else []:
+        if f.name not in used:
+            f.unlink()  # машина продана или снята — обложка не нужна
     # в ленту — только то, что нужно фильтрам и карточке
     lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") in ("чистая", "без окраса") else None,  # noqa: E731
                                         "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"), "rs": x.get("rs"),
@@ -327,7 +364,7 @@ def cmd_export(conn, out: str):
                             Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7} | o, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", {"pre": PRE, "items": [{k: v for k, v in it.items() if v not in (None, "", [], {})} | {"ph": [_short(u) for u in it["ph"]]} for it in items]})
     dump(Path(out) / "public/data/listings.json", _pack(
-        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "fd", "pn")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
+        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "fd", "pn", "rvs", "say", "hd")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
          for it in items]))
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
@@ -374,7 +411,7 @@ def cmd_photos(conn, days: int = 120, sites: int = 4000, part: int = 1000):
     У сайтов — одна миниатюра и не больше `sites` за запуск (их сервер медленный): сначала те, у кого в Telegram есть похожая машина."""
     from dotavto import photos
     todo = """status IN ('active','sold') AND photo_hashes IS NULL AND jsonb_array_length(photos) > 0 AND published_at > now() - make_interval(days => %s)"""
-    jobs = conn.execute(f"SELECT id, photos FROM listings WHERE {todo} AND url LIKE 'https://t.me/%%'", (days,)).fetchall()
+    jobs = conn.execute(f"SELECT id, photos FROM listings WHERE {todo} AND url LIKE 'https://t.me/%%' AND NOT (extra ? 'rv' AND extra ? 'eids')", (days,)).fetchall()
     jobs += conn.execute(f"""
         WITH a AS (SELECT * FROM listings WHERE {todo} AND extra ? 'th' AND status = 'active')
         SELECT a.id, jsonb_build_array(a.extra->'th'->0) FROM a
@@ -475,7 +512,7 @@ def cmd_frames(conn, limit: int = 30000):
     from psycopg.types.json import Jsonb
     from dotavto import photos
     jobs = conn.execute("""SELECT id, photos FROM listings WHERE status = 'active' AND jsonb_array_length(photos) > 0 AND url LIKE 'https://t.me/%%'
-                           AND COALESCE(extra->>'fv', '') <> '4' AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '90 days'
+                           AND COALESCE(extra->>'fv', '') <> '4' AND NOT (extra ? 'rv' AND extra ? 'eids') AND photos->>0 NOT LIKE 'embed:%%' AND published_at > now() - interval '90 days'
                            ORDER BY published_at DESC LIMIT %s""", (limit,)).fetchall()
     res = photos.fetch_frames([(i, list(p)) for i, p in jobs])
     for lid, (fr, hs) in res.items():
@@ -489,23 +526,100 @@ def cmd_frames(conn, limit: int = 30000):
           f"ширина коллажей: медиана {ws[len(ws) // 2] if ws else 0} px")
 
 
+def _rv_file(channel: str, pid) -> str:
+    return f"{channel.lower()}-{pid}.webp"
+
+
+def cmd_rounds(conn, out: str, minutes: float = 35):
+    """Круглые видео: сначала всем обложки (секунды на штуку), потом речь (полминуты-минута на штуку), пока не выйдет время. Новые первыми."""
+    from pathlib import Path
+    from concurrent.futures import ThreadPoolExecutor
+    from dotavto import rounds as rd
+    folder, stop = Path(out) / "public/rv", time.time() + minutes * 60
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = conn.execute("""SELECT l.id, s.title, l.extra->'rv', l.extra ? 'say', l.year, l.extra ? 'nocov', l.published_at > now() - interval '1 day'
+                           FROM listings l JOIN sources s ON s.id = l.source_id
+                           WHERE l.status = 'active' AND s.enabled AND jsonb_array_length(l.extra->'rv') > 0 AND l.published_at > now() - interval '90 days'
+                           ORDER BY l.published_at DESC""").fetchall()
+    put = lambda lid, x: (conn.execute("UPDATE listings SET extra = extra || %s WHERE id = %s", (Jsonb(x), lid)), conn.commit())  # noqa: E731
+    c = Counter()
+    with tg.client() as http:
+        def video(ch, pid):
+            for pause in (2, 0):
+                try:
+                    return rd.fetch(http, ch, pid)
+                except Exception as e:  # noqa: BLE001 — сеть
+                    print(f"  {ch}/{pid}: {type(e).__name__}")
+                    time.sleep(pause)
+            return None
+
+        def best(row):
+            _, ch, rv, *_ = row
+            if time.time() > stop:
+                return row, None, False
+            try:
+                return row, next((w for pid, _ in rv if (b := video(ch, pid)) and (w := rd.cover(b))), None), True
+            except Exception as e:  # noqa: BLE001 — битый файл не валит прогон
+                print(f"  обложка {ch}/{rv[0][0]}: {type(e).__name__}: {e}")
+                return row, None, True
+
+        todo = [r for r in rows if not r[5] and not (folder / _rv_file(r[1], r[2][0][0])).exists()]
+        if todo:
+            rd.warm()
+        with ThreadPoolExecutor(4) as ex:
+            for (lid, ch, rv, *_, fresh), got, done in ex.map(best, todo):
+                if got:
+                    (folder / _rv_file(ch, rv[0][0])).write_bytes(got)
+                    c["обложек"] += 1
+                elif done and not fresh:
+                    put(lid, {"nocov": 1})
+        ready = (rd.CACHE / "rubaistt/model.bin").exists()
+        for lid, ch, rv, said, year, _, fresh in rows if ready else []:
+            if said or time.time() > stop:
+                c["ждут речи"] += not said
+                continue
+            try:
+                got = [b for pid, _ in rv if (b := video(ch, pid))]
+                say = " ".join(rd.listen(b) for b in got)
+            except Exception as e:  # noqa: BLE001
+                print(f"  речь {ch}/{rv[0][0]}: {type(e).__name__}: {e}")
+                continue
+            if got or not fresh:
+                put(lid, {"say": rd.mask(say), "heard": rd.heard(say, year)})
+                c["расшифровано"] += bool(say)
+                c["с данными"] += bool(rd.heard(say, year))
+    print(f"круглые видео: {len(rows)} объявлений, {dict(c)}")
+
+
+def _hear(it: dict, h: dict | None) -> None:
+    """Пустые поля карточки — со слов из видео. Написанному в тексте верим больше; что взято на слух, помечаем (hd)."""
+    got = [k for k in ("y", "km", "p", "f", "tr") if h and it[k] is None and h.get(k) is not None]
+    for k in got:
+        it[k] = h[k]
+    if "y" in got and it["t"] and not it["t"].endswith(str(h["y"])):
+        it["t"] = f"{it['t']} {h['y']}"
+    if got:
+        it["hd"] = got
+
+
 def cmd_reparse(conn):
     """Перепарсить сохранённые тексты текущей версией парсера (без сети). Хэш телефона сохраняем:
     вне UZ текст хранится маскированным, и телефона в нём уже нет."""
     from dotavto.sources import telegram as tg
     # только то, что разобрано старой версией парсера: запуск без изменений почти мгновенный
-    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash, l.status
+    rows = conn.execute("""SELECT l.id, l.source_id, s.code, l.external_id, l.published_at, l.description, l.photos, l.phone_hash, l.status, l.extra->'rv'
                            FROM listings l JOIN sources s ON s.id = l.source_id
                            WHERE s.kind = 'telegram' AND COALESCE(l.parser_version, 0) < %s""", (tg.PARSER_VERSION,)).fetchall()
     usd_rate = fx.usd_rate(conn)
     c = {"created": 0, "updated": 0, "same": 0, "dropped": 0}
-    for lid, sid, code, ext, date, text, photos, ph, st in rows:
-        d = tg.extract(tg.Post(code.removeprefix("tg:"), int(ext), date, text or "", photos or []))
+    for lid, sid, code, ext, date, text, photos, ph, st, rv in rows:
+        d = tg.extract(tg.Post(code.removeprefix("tg:"), int(ext), date, text or "", photos or [], rounds=[{"id": i, "s": n} for i, n in rv or []]))
         if d is None:
             conn.execute("UPDATE listings SET status='removed', removed_at=COALESCE(removed_at, now()), parser_version=%s, "
                          "extra = extra || '{\"removed_reason\": \"not_listing\"}' WHERE id=%s", (tg.PARSER_VERSION, lid))
             c["dropped"] += 1
             continue
+        d.pop("extra")  # видео уже связаны при сборе
         if st == "removed":  # скрытое раньше (нет контакта и т.п.) не возвращаем
             conn.execute("UPDATE listings SET parser_version=%s WHERE id=%s", (tg.PARSER_VERSION, lid))
             continue
@@ -541,6 +655,9 @@ def main():
     p = sub.add_parser("photos")
     p.add_argument("--sites", type=int, default=4000)
     sub.add_parser("embeds")
+    p = sub.add_parser("rounds")
+    p.add_argument("--out", default="../apps/web")
+    p.add_argument("--minutes", type=float, default=35)
     sub.add_parser("frames")
     sub.add_parser("dedup")
     p = sub.add_parser("discover")
@@ -561,6 +678,8 @@ def main():
         cmd_site(conn, a.full)
     elif a.cmd == "photos":
         cmd_photos(conn, sites=a.sites)
+    elif a.cmd == "rounds":
+        cmd_rounds(conn, a.out, a.minutes)
     elif a.cmd == "embeds":
         cmd_embeds(conn)
     elif a.cmd == "frames":

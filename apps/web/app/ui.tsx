@@ -15,12 +15,13 @@ export function Photo({ src, alt, eager = false, fit = "cover", onFail }: { src?
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => { if (st === "err" || !src) onFail?.(); }, [st, src]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!src || st === "err") return <NoPhoto />;
-  const { box } = photoOf(src), u = url ?? known(src);
+  const { box, round } = photoOf(src), u = url ?? known(src);
   const fail = () => { if (url) setSt("err"); else heal(src).then((x) => (x ? setUrl(x) : setSt("err"))); };
   const img = (style?: React.CSSProperties) => (
     <img src={u} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" style={style}
       className={st === "ok" ? "ok" : ""} onLoad={() => setSt("ok")} onError={fail}
       ref={(el) => { if (el?.complete && el.naturalWidth && st === "load") setSt("ok"); }} />);
+  if (round) return <span className="rnd">{img()}</span>;
   if (!box) return img();
   const [x, y, w, h, ar] = box;
   return (
@@ -79,6 +80,9 @@ export function FavButton({ c, className = "fav" }: { c: Car; className?: string
   );
 }
 
+/** 47 -> «0:47» */
+export const secFmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
 /** Ярлыки из текста объявления — самое полезное для выбора, не больше трёх. */
 export function carTags(c: Car): string[] {
   const out: string[] = [];
@@ -121,7 +125,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
       <div className="ph">
         <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} onFail={onNoPhoto} />
         <div className="top-l">{fresh && !(seen && isOwn(c.id)) && <span className="tag new">{t("новое")}</span>}{isOwn(c.id) && <span className="tag">{t("от продавца")}</span>}{seen && <span className="tag">{t("просмотрено")}</span>}</div>
-        {pc > 1 && <div className="bot-l"><span className="tag">{t("{n} фото", { n: pc })}</span></div>}
+        {(pc > 1 || !!c.rv) && <div className="bot-l">{!!c.rv && <span className="tag vid"><Glyph name="play" s="xs" />{c.rv > 1 ? secFmt(c.rv) : t("видео")}</span>}{pc > 1 && <span className="tag">{t("{n} фото", { n: pc })}</span>}</div>}
       </div>
       <FavButton c={c} />
       <div className="body">

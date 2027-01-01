@@ -84,7 +84,7 @@ EMBED_RE = r"tgme_widget_message_{}[^>]*?background-image:url\('([^']+)'\)"
 def embed_photos(html: str) -> list[str]:
     """Ссылки на фото из виджета поста; обложка видео — только если фото нет. То же правило у сайта: apps/admin/lib/contact.ts."""
     import re
-    got = re.findall(EMBED_RE.format("photo_wrap"), html) or re.findall(EMBED_RE.format("video_thumb"), html)
+    got = re.findall(EMBED_RE.format("photo_wrap"), html) or re.findall(EMBED_RE.format("(?:round)?video_thumb"), html)
     return list(dict.fromkeys(got))[:10]
 
 

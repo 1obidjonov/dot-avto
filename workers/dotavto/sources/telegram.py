@@ -15,7 +15,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 from dotavto import catalog
 from dotavto.text import norm, to_int
 
-PARSER_VERSION = 8
+PARSER_VERSION = 9
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -32,23 +32,41 @@ class Post:
     reply_to: int | None = None  # ответ на пост этого канала (так каналы пишут «сотилди» под объявлением)
     struck: bool = False         # в тексте есть зачёркивание — так часто помечают проданное
     photo_hashes: list[int] | None = None  # группы через аккаунт: хэш миниатюры (ссылок на фото там нет)
+    round: dict | None = None    # круглое видео: {"id": пост, "s": секунд, "th": обложка, "src": файл}
+    rounds: list[dict] = field(default_factory=list)  # круглые видео, которые относятся к этому объявлению (pair_rounds)
 
 
-def parse_page(html: str, channel: str) -> list[Post]:
+_BG = re.compile(r"background-image:url\('([^']+)'\)")
+
+
+def _round(msg, pid: int) -> dict | None:
+    v = msg.css_first("video.tgme_widget_message_roundvideo")
+    if v is None or not v.attributes.get("src"):
+        return None
+    th, du = msg.css_first(".tgme_widget_message_roundvideo_thumb"), msg.css_first(".tgme_widget_message_roundvideo_duration, .message_video_duration")
+    t = re.search(r"(\d+):(\d\d)", du.text()) if du else None
+    bg = _BG.search(th.attributes.get("style") or "") if th else None
+    return {"id": pid, "s": int(t[1]) * 60 + int(t[2]) if t else 0, "th": bg[1] if bg else None, "src": v.attributes["src"]}
+
+
+def parse_page(html: str, channel: str, rounds: bool = False) -> list[Post]:
+    """rounds — отдавать и круглые видео (посты без текста)."""
     tree = HTMLParser(html)
     posts = []
     for msg in tree.css("div.tgme_widget_message[data-post]"):
         pid = int(msg.attributes["data-post"].rsplit("/", 1)[1])
+        t = msg.css_first("time[datetime]")
+        date = datetime.fromisoformat(t.attributes["datetime"]) if t else None
         tnode = msg.css_first(".tgme_widget_message_text")
         if tnode is None:
+            if rounds and (rv := _round(msg, pid)):
+                posts.append(Post(channel, pid, date, "", round=rv))
             continue
         # <br> -> перенос строки, остальное — текст
         raw = tnode.html or ""
         struck = bool(re.search(r"<(s|del|strike)>", raw))
         raw = re.sub(r"<br\s*/?>", "\n", raw)
         text = HTMLParser(raw).text(separator="").strip()
-        t = msg.css_first("time[datetime]")
-        date = datetime.fromisoformat(t.attributes["datetime"]) if t else None
         photos = re.findall(r"background-image:url\('([^']+)'\)",
                             " ".join(p.attributes.get("style", "") for p in msg.css(".tgme_widget_message_photo_wrap")))
         v = msg.css_first(".tgme_widget_message_views")
@@ -56,6 +74,58 @@ def parse_page(html: str, channel: str) -> list[Post]:
         m = re.search(rf"t\.me/{re.escape(channel)}/(\d+)", r.attributes.get("href") or "", re.I) if r else None
         posts.append(Post(channel, pid, date, text, photos, v.text() if v else None, int(m.group(1)) if m else None, struck))
     return posts
+
+
+NEAR = 15 * 60  # видео и текст одного объявления выкладывают подряд
+
+
+def pair_rounds(posts: list[Post]) -> list[Post]:
+    """Круглые видео -> к своим объявлениям. Каналы выкладывают их парой: видео, за ним текст с ценой и номером
+    (часто ответом на видео), реже наоборот. Ответ — точная связь; без него берём соседний текст,
+    а сторону (до или после видео) канал выбирает сам: где тексты ближе по времени. -> только посты с текстом."""
+    seq = sorted({p.id: p for p in posts}.values(), key=lambda p: p.id)
+    vids, by_id = {p.id: p for p in seq if p.round}, {p.id: p for p in seq}
+    ads = {p.id for p in seq if not p.round and len(p.text) >= 12 and not SOLD_NOTE_RE.search(p.text)}
+    used: set[int] = set()
+
+    def give(ad: Post, run: list[Post]):
+        ad.rounds = [v.round for v in run][-3:]
+        used.update(v.id for v in run)
+
+    def side(i: int, step: int) -> tuple[Post, float] | None:
+        """Ближайший текст объявления с этой стороны видео: между ними могут быть только другие круглешки и посты без текста."""
+        j = i + step
+        while 0 <= j < len(seq) and (seq[j].round or seq[j].id not in ads):
+            j += step
+        if not 0 <= j < len(seq) or not seq[j].date or not seq[i].date:
+            return None
+        gap = abs((seq[j].date - seq[i].date).total_seconds())
+        return (seq[j], gap) if gap <= NEAR else None
+
+    def back(v: Post) -> list[Post]:
+        """Видео, снятые подряд для одной машины: предыдущее — в ту же минуту-другую и тоже без своего текста."""
+        run, i = [v], seq.index(v)
+        while i and seq[i - 1].round and seq[i - 1].id not in used and seq[i - 1].date and (run[0].date - seq[i - 1].date).total_seconds() <= 90:
+            i -= 1
+            run.insert(0, seq[i])
+        return run
+
+    replied = {p.reply_to for p in seq if p.id in ads and p.reply_to in vids}
+    for p in seq:
+        if p.id in ads and p.reply_to in vids:
+            give(p, [v for v in back(vids[p.reply_to]) if v.id == p.reply_to or v.id not in replied])
+    free = [i for i, p in enumerate(seq) if p.round and p.id not in used]
+    near = [(side(i, 1), side(i, -1)) for i in free]
+    after = sum(1 for a, b in near if a and (not b or a[1] <= b[1]))
+    step = 1 if after * 2 >= sum(1 for a, b in near if a or b) else 0
+    for i, (a, b) in zip(free, near):
+        hit, other = (a, b) if step else (b, a)
+        if not hit and other and other[1] <= 120 and not other[0].rounds:
+            hit = other  # против привычки канала — только вплотную
+        if hit and seq[i].id not in used and not (hit[0].rounds and hit[0].reply_to in vids):
+            hit[0].rounds = [*hit[0].rounds, seq[i].round][-3:]
+            used.add(seq[i].id)
+    return [p for p in posts if not by_id[p.id].round]
 
 
 def fetch_page(client: httpx.Client, channel: str, before: int | None = None) -> str:
@@ -111,7 +181,7 @@ def _field(text: str, keys: str) -> str | None:
 def _year(text: str) -> int | None:
     v = _field(text, r"йили|yili|год|года|йил|yil")
     for src in filter(None, [v, text[:120]]):
-        m = re.search(r"\b(19[5-9]\d|20[0-2]\d)\b", src)
+        m = re.search(r"\b(19[5-9]\d|20[0-2]\d)(?!\d)", src)  # «2008YIL» без пробела
         if m and int(m.group(1)) <= __import__("datetime").date.today().year + 1:
             return int(m.group(1))
     return None
@@ -152,8 +222,11 @@ _ASK = re.compile(r"(нарх|narx|цена|price|kelish|келиш|торг|tor
 _AMT = r"(\d{1,3}(?:[\s,.]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)"
 
 
+_MONEY = re.compile(r"(?<=\d)\s*(?:[💸🍋💵💰]|dol+[oa]r\w*|дол+[оа]р\w*|бакс\w*)", re.I)  # «4150💸», «9.450 🍋», «7800 dollor»
+
+
 def _usd(line: str):
-    n = line.lower()
+    n = _MONEY.sub("$", line.lower())
     m = re.search(_AMT + r"\.?\s*(\$|у\.?е|y\.?e|usd|долл)", n) or re.search(r"\$\s*" + _AMT, n)
     if not m:
         return None
@@ -169,7 +242,7 @@ def _price(text: str):
     """-> (amount, currency, note). Из всех сумм в долларах выбираем цену машины, а не стоимость доработок."""
     v = _field(text, r"нархи|narxi|нарх|narx|цена|price") or ""
     best = None
-    lines = ([v] if v else []) + [ln for ln in text.splitlines() if "$" in ln or "у.е" in ln.lower() or "y.e" in ln.lower()]
+    lines = ([v] if v else []) + [ln for ln in text.splitlines() if "$" in ln or _MONEY.search(ln) or "у.е" in ln.lower() or "y.e" in ln.lower()]
     for i, line in enumerate(lines):
         amt = _usd(line)
         if amt is None:
@@ -182,6 +255,9 @@ def _price(text: str):
             best = (score, amt, note)
     if best:
         return best[1], "USD", best[2]
+    if v and not _SPENT.search(v) and (m := re.fullmatch(r"\D{0,6}(\d{1,3}[., ]?\d{3})\D{0,12}", v)) and not re.search(r"млн|mln|million|сум|сўм|so.?m|sum", v, re.I):
+        if 1000 <= (amt := int(re.sub(r"\D", "", m.group(1)))) <= 150_000:
+            return float(amt), "USD", None  # «NARXI 21.950» — у цены в поле валюту часто не пишут, и это доллары
     for line in lines:
         m = re.search(r"(\d[\d\s,.]*)\s*(млн|mln|million)", line.lower())
         if m:
@@ -284,7 +360,7 @@ def has_contact(text: str) -> bool:
 def extract(post: Post) -> dict | None:
     """Объявление о ПРОДАЖЕ -> dict для listings; иначе None."""
     text = post.text
-    if len(text) < 30 or SOLD_NOTE_RE.search(text):
+    if len(text) < (12 if post.rounds else 30) or SOLD_NOTE_RE.search(text):
         return None
     head = "\n".join(text.splitlines()[:2])
     if BUY_RE.search(head) and not SELL_RE.search(head) or SKIP_RE.search(head):
@@ -298,13 +374,17 @@ def extract(post: Post) -> dict | None:
         mk = catalog.match_make(mline) or catalog.match_make(head)
         if mk:
             mm, model_name = mk[:2], mk[2]
+        elif post.rounds and (m := re.search(r"(?<!\d)21[01]\d(?![\d$])", head)):
+            mm = catalog.match_model(f"ваз {m[0]}")  # «#легковой 2107» — про «жигули» марку не пишут
     amount, cur, note = _price(text)
     year = _year(text)
     if not mm and amount is None:
         return None
     mileage, fuel, trans, engine = _mileage(text, year), _fuel(text), _transmission(text), _engine(text)
     ev = car_evidence(text, year, mileage, fuel, trans, engine)
-    if ev == 0 or (ev < 2 and NOT_CAR_RE.search(text)):
+    # под круглым видео пишут только модель и номер, остальное говорят вслух
+    spoken = bool(post.rounds and mm and has_contact(text) and not re.search(r"#\s*недвиж|#\s*uy", text, re.I))
+    if ev == 0 and not spoken or (ev < 2 and NOT_CAR_RE.search(text)):
         return None  # реклама, техника, недвижимость: ни года, ни пробега, ни топлива
     region, city = _location(text)
     phones = PHONE_RE.findall(text)
@@ -338,8 +418,10 @@ def extract(post: Post) -> dict | None:
         "region": region,
         "city": city,
         "phone_hash": phone_hash(phones[0]) if phones else None,
-        "photos": post.photos,
+        "photos": post.photos or [v["th"] for v in post.rounds if v.get("th")][:1],
         "photo_hashes": post.photo_hashes,
         "parser_version": PARSER_VERSION,
         "parse_confidence": round(filled / 3, 2),
+        # eids — откуда брать свежую ссылку на обложку, когда своих фото у объявления нет
+        "extra": {"rv": [[v["id"], v["s"]] for v in post.rounds]} | ({} if post.photos else {"eids": [str(post.rounds[0]["id"])]}) if post.rounds else {},
     }

@@ -67,10 +67,10 @@ def _sold_event(conn, lid: int, price, reason: str | None):
 
 
 def mark_sold(conn, src_id: int, external_id: str, reason: str, status: str = "sold") -> bool:
-    """Пометить объявление проданным (архив) или просто скрытым (removed). -> True, если было активным."""
+    """Пометить объявление проданным (архив) или просто скрытым (removed). Ответить «сотилди» могли и на круглое видео объявления. -> True, если было активным."""
     row = conn.execute("UPDATE listings SET status=%s, removed_at=COALESCE(removed_at, now()) "
-                       "WHERE source_id=%s AND external_id=%s AND status='active' RETURNING id, price_amount",
-                       (status, src_id, external_id)).fetchone()
+                       "WHERE source_id=%s AND (external_id=%s OR extra->'rv' @> %s) AND status='active' RETURNING id, price_amount",
+                       (status, src_id, external_id, Jsonb([[int(external_id)]] if external_id.isdigit() else [["-"]]))).fetchone()
     if row and status == "sold":
         _sold_event(conn, row[0], row[1], reason)
     elif row:

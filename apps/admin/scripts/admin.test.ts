@@ -7,7 +7,7 @@ import { evRange } from "../../web/lib/import/ev-range.ts";
 import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/types.ts";
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
-import { parse, parseAbozor, parsePhotos, postOk } from "../lib/contact.ts";
+import { parse, parseAbozor, parsePhotos, parseRound, postOk } from "../lib/contact.ts";
 import { kind } from "../lib/ads.ts";
 import { opOk } from "../lib/mine.ts";
 import { check, recheck, tidy } from "../../web/lib/ad.ts";
@@ -121,6 +121,11 @@ test("свежие фото: снимки поста по порядку, обл
   assert.deepEqual(parsePhotos(a("video_thumb", "v.jpg") + a("photo_wrap", "1.jpg") + a("photo_wrap", "2.jpg") + a("photo_wrap", "1.jpg")), ["1.jpg", "2.jpg"]);
   assert.deepEqual(parsePhotos(a("video_thumb", "v.jpg")), ["v.jpg"]);
   assert.deepEqual(parsePhotos("<div>Post not found</div>"), []);
+});
+test("круглое видео: файл и обложка", () => {
+  const html = `<i class="tgme_widget_message_roundvideo_thumb" style="background-image:url('t.jpg')"></i><video class="tgme_widget_message_roundvideo js-x" src="https://cdn4.telesco.pe/file/a.mp4?token=x&amp;y=1" width="1">`;
+  assert.deepEqual(parseRound(html), { src: "https://cdn4.telesco.pe/file/a.mp4?token=x&y=1", th: "t.jpg" });
+  assert.equal(parseRound('<video class="tgme_widget_message_video" src="https://x/a.mp4">'), null);
 });
 test("A-bozor: номер берём только из описания продавца этой машины", () => {
   const page = (...cars: [number, string | null][]) => cars.map(([id, d]) => `<script>self.__next_f.push([1,${JSON.stringify(`{"id":${id},"is_top":false,"core_car":{"description":${JSON.stringify(d)},"photos":[]}}`)}])</script>`).join("");

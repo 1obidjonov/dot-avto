@@ -1,7 +1,7 @@
 """Временная проба распознавания речи в круглешках. Номера в вывод не попадают."""
 import re, subprocess, sys, time, urllib.request as u
 M = sys.argv[1]
-POSTS = ["avtobozor_chirciq/248", "avtobozor_chirciq/253", "avtobozor_chirciq/255", "avtobozor_chirciq/260", "avtobozor_life/16697"]
+POSTS = ["amir_avto_savdo1/21576", "amir_avto_savdo1/21581", "amir_avto_savdo1/21583", "avtobozor_chirciq/260", "milliy_avto_savdo/1385", "insofavtosavdo/1315"]
 NUM = r"(?:\d[\d\s.,\-]*|nol|bir|ikki|uch|to.?rt|besh|olti|yetti|sakkiz|to.?qqiz|o.?n|yigirma|o.?ttiz|qirq|ellik|oltmish|yetmish|sakson|to.?qson|yuz|ming)\w{0,4}"
 mask = lambda s: re.sub(r"(?:\+?\d[\s\-.,]*){7,}", " [номер] ", re.sub(rf"(?:\b{NUM}[\s,.\-]*){{6,}}", " [номер] ", s, flags=re.I))
 def get(url): return u.urlopen(u.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read()

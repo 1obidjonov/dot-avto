@@ -10,4 +10,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run --no-project --with faster-whisper --with "transformers<5" --with torch --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match python workers/tools/asr_probe.py "${{ matrix.model }}"
+      - run: uv run --no-project --with faster-whisper --with "av<16" --with "transformers<5" --with torch --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match python workers/tools/asr_probe.py "${{ matrix.model }}"

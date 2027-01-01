@@ -23,6 +23,7 @@ export const pl = (v: number, a: string, b: string, c: string) => { const x = Ma
 /** Сколько прошло: «5 мин», «3 ч», «2 дня». */
 export const since = (d: Date | string | number, now = Date.now()) => { const m = Math.max(0, Math.round((now - +new Date(d)) / 6e4)); return m < 1 ? "только что" : m < 60 ? `${m} мин` : m < 1440 ? `${Math.floor(m / 60)} ч` : `${Math.floor(m / 1440)} ${pl(Math.floor(m / 1440), "день", "дня", "дней")}`; };
 export const waits = (d: Date | string) => { const s = since(d); return s === "только что" ? s : `ждёт ${s}`; };
-export const nick = (email?: string | null) => email?.split("@")[0] ?? "";
+/** Как зовём человека: имя из dot ID, а пока его нет — почта целиком. Из почты имя не делаем. */
+export const nameOf = (u?: { name?: string | null; email?: string | null } | null) => u?.name || u?.email || "";
 /** Как на сайте: «ниже рынка» — от 10%. */
 export const LOW = -0.1;

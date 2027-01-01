@@ -7,7 +7,7 @@ import { codeHash, newCodes, newSecret, seal, sha, token, totpStep, unseal } fro
 import { log, sql } from "./db.ts";
 
 export type Role = "owner" | "manager";
-export type Me = { id: number; email: string; role: Role; open: boolean; totp_on: boolean };
+export type Me = { id: number; email: string; role: Role; open: boolean; totp_on: boolean; name: string | null; photo: string | null };
 const DOT = (process.env.DOT_ID_URL || process.env.NEXT_PUBLIC_DOT_ID || "https://dot-id.vercel.app").replace(/\/$/, "");
 const OWNERS = () => (process.env.OWNER_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 const PROD = process.env.NODE_ENV === "production" && !process.env.INSECURE_COOKIE;
@@ -19,6 +19,13 @@ export async function dot(body: object): Promise<Record<string, unknown> | null>
     return r.status >= 500 ? null : await r.json();
   } catch { return null; }
 }
+
+/** Имя, ник и фото из ответа dot ID. Чего человек не указал — null; чужую ссылку вместо фото не берём. */
+export const face = (w: Record<string, unknown>) => ({
+  name: typeof w.name === "string" && w.name.trim() ? w.name.trim().slice(0, 60) : null,
+  nick: typeof w.nick === "string" && /^[a-z][a-z0-9_]{2,19}$/.test(w.nick) ? w.nick : null,
+  photo: typeof w.photo === "string" && w.photo.startsWith(`${DOT}/api/face/`) && /\/[\w-]{22}$/.test(w.photo) ? w.photo : null,
+});
 
 /** Код от dot ID → сеанс, который ещё ждёт второго шага. */
 export async function signIn(code: string, verifier: string): Promise<"ok" | "code" | "verify" | "dot" | "denied"> {
@@ -34,6 +41,8 @@ export async function signIn(code: string, verifier: string): Promise<"ok" | "co
     on conflict (email) do update set dot_id = excluded.dot_id, role = 'owner' where admin_users.dot_id is null returning id, blocked`;
   if (!u) [u] = await sql`update admin_users set dot_id = ${id} where email = ${email} and dot_id is null returning id, blocked`;
   if (!u || u.blocked) { await log(null, "login_denied"); return "denied"; }
+  const f = face(who);
+  await sql`update admin_users set name = ${f.name}, photo = ${f.photo} where id = ${u.id}`;
   const tok = token();
   await sql`delete from admin_sessions where created_at < now() - interval '12 hours'`;
   await sql`insert into admin_sessions (token_hash, user_id, sess) values (${sha(tok)}, ${u.id}, ${typeof who.sess === "string" ? seal(who.sess) : null})`;
@@ -45,16 +54,18 @@ export const current = cache(async (): Promise<Me | null> => {
   const tok = (await cookies()).get(COOKIE)?.value;
   if (!tok) return null;
   const h = sha(tok);
-  const [s] = await sql`select s.sess, s.open, s.checked_at < now() - interval '1 minute' as stale, u.id, u.email, u.role, u.totp_on
+  const [s] = await sql`select s.sess, s.open, s.checked_at < now() - interval '1 minute' as stale, u.id, u.email, u.role, u.totp_on, u.name, u.photo
     from admin_sessions s join admin_users u on u.id = s.user_id
     where s.token_hash = ${h} and not u.blocked and s.created_at > now() - interval '12 hours' and s.last_seen_at > now() - interval '2 hours'`;
   if (!s) return null;
   if (s.stale) {
-    if (s.sess && (await dot({ action: "alive", sess: unseal(s.sess) }))?.alive === false) { await sql`delete from admin_sessions where token_hash = ${h}`; return null; }
+    const w = s.sess ? await dot({ action: "alive", sess: unseal(s.sess) }) : null;
+    if (w?.alive === false) { await sql`delete from admin_sessions where token_hash = ${h}`; return null; }
+    if (w?.alive) { const { name, photo } = face(w); Object.assign(s, { name, photo }); await sql`update admin_users set name = ${name}, photo = ${photo} where id = ${s.id}`; }
     await sql`update admin_sessions set checked_at = now(), last_seen_at = now() where token_hash = ${h}`;
     await sql`update admin_users set last_seen_at = now() where id = ${s.id}`;
   }
-  return { id: s.id, email: s.email, role: s.role, open: s.open, totp_on: s.totp_on };
+  return { id: s.id, email: s.email, role: s.role, open: s.open, totp_on: s.totp_on, name: s.name, photo: s.photo };
 });
 
 /** Стоит в начале каждой страницы и каждого действия админки. */

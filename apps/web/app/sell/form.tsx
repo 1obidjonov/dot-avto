@@ -65,10 +65,14 @@ export function Sell({ id, go }: { id?: number; go: boolean }) {
   }, [src, was]);
   // уже подавали — имя, телефон и место подставляем из последнего объявления
   const last = mine.ads?.[0];
-  useEffect(() => { if (!id && ready && last) setA((x) => (x.name || x.phone.replace(/\D/g, "").length > 3 || x.rg ? x : { ...x, name: last.name, phone: telFmt(last.phone), tg: last.tg, rg: last.rg, ct: last.ct })); }, [id, ready, last]);
+  const call = me.acct?.user.name?.slice(0, 40) ?? "";
+  useEffect(() => { if (!id && ready && last) setA((x) => ((x.name && x.name !== call) || x.phone.replace(/\D/g, "").length > 3 || x.rg ? x : { ...x, name: last.name, phone: telFmt(last.phone), tg: last.tg, rg: last.rg, ct: last.ct })); }, [id, ready, last, call]);
+
+  // первое объявление: имя берём из dot ID, его можно поправить прямо здесь
+  useEffect(() => { if (!id && ready && call) setA((x) => (x.name ? x : { ...x, name: call })); }, [id, ready, call]);
 
   const clean = useMemo(() => tidy({ ...a, ph: list.map((s) => s.k) }), [a, list]);
-  useEffect(() => { if (id || !ready || done) return; if (same(clean, { ...EMPTY_AD, phone: clean.phone }) && !list.length) writeDraft(null); else writeDraft({ a: { ...a, ph: list.filter((s) => !s.busy).map((s) => s.k) }, up: up.current }); }, [a, list, ready, id, done, clean]);
+  useEffect(() => { if (id || !ready || done) return; if (same(clean, { ...EMPTY_AD, phone: clean.phone, name: clean.name === call ? call : "" }) && !list.length) writeDraft(null); else writeDraft({ a: { ...a, ph: list.filter((s) => !s.busy).map((s) => s.k) }, up: up.current }); }, [a, list, ready, id, done, clean, call]);
 
   const bad = useMemo(() => check(clean), [clean]), errs = new Map([...bad.filter(([k]) => show || touched.has(k)), ...back]);
   const err = (k: AdKey) => { const s = errs.get(k); return s && t(s); };

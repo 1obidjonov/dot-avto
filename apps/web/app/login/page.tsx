@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type User, ApiError, accountsOn, api, startLogin, takeLogin } from "@/lib/account";
+import { type User, ApiError, accountsOn, api, callOf, startLogin, takeLogin } from "@/lib/account";
 import { plural } from "@/lib/data";
 import { deviceData, store, useStore } from "@/lib/store";
 import { Glyph } from "../dots";
@@ -86,7 +86,7 @@ export default function Login() {
       <main className="wrap" style={{ maxWidth: 560 }}>
         {head("Вы вошли")}
         <section className="blank">
-          <span className="lbl">{step.user.email}</span>
+          <span className="lbl">{callOf(step.user) || step.user.email}</span>
           <p className="title" style={{ margin: 0 }}>{t("Перенести в аккаунт то, что на этом устройстве?")}</p>
           <p className="sm dim" style={{ margin: 0 }}>{parts.join(", ")}. {t("После переноса они будут на всех устройствах, где вы вошли.")}</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -103,7 +103,7 @@ export default function Login() {
     <main className="wrap" style={{ maxWidth: 560 }}>
       {head("Вход")}
       <section className="blank">
-        <p className="title" style={{ margin: 0 }}>{t("Вы уже вошли как {e}", { e: me.acct.user.email })}</p>
+        <p className="title" style={{ margin: 0 }}>{t("Вы уже вошли как {e}", { e: callOf(me.acct.user) || me.acct.user.email })}</p>
         <Link href="/me/" className="btn">{t("Открыть профиль")}</Link>
       </section>
     </main>
@@ -115,7 +115,7 @@ export default function Login() {
       {head("Вход")}
       <section className="blank">
         <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? t("Входим…") : t("Войти с dot ID")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для notes, browser, avto и forms. dot.avto узнает только вашу почту. После входа можно подать объявление, а избранное и поиски будут на всех ваших устройствах.")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для notes, browser, avto и forms. dot.avto увидит вашу почту, а также имя, ник и фото, если вы их добавите. После входа можно подать объявление, а избранное и поиски будут на всех ваших устройствах.")}</p>
         {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{t(step.why)}</p>}
         <button className="btn" disabled={busy} onClick={() => go()}>{busy ? t("Открываю dot ID…") : t("Войти с dot ID")}</button>
       </section>

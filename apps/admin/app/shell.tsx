@@ -4,14 +4,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Glyph, type GlyphName } from "@/app/dots";
 import { Brand, Sheet, Tips, Toaster } from "@/app/ui";
-import { ROLE, nick } from "../lib/labels";
+import { ROLE, nameOf } from "../lib/labels";
 import { type Hit, find, leave } from "./actions";
 import { Face, Wait } from "./ui";
 
 type Item = { href: string; label: string; g: GlyphName; n?: number };
 const isOn = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-export function Shell({ me, fresh, ads, open, site, children }: { me: { email: string; role: string }; fresh: number; ads: number; open: boolean; site: string; children: React.ReactNode }) {
+export function Shell({ me, fresh, ads, open, site, children }: { me: { email: string; role: string; name: string | null; photo: string | null }; fresh: number; ads: number; open: boolean; site: string; children: React.ReactNode }) {
   const path = usePathname(), [find, setFind] = useState(false), [more, setMore] = useState(false);
   const main: Item[] = [{ href: "/", label: "Обзор", g: "bars" }, { href: "/leads/", label: "Заявки", g: "tray", n: fresh }, { href: "/ads/", label: "Объявления", g: "doc", n: ads }, { href: "/cars/", label: "Машины", g: "car" }];
   const rest: Item[] = me.role === "owner" ? [{ href: "/price/", label: "Наценка", g: "percent" }, { href: "/settings/", label: "Настройки", g: "sliders" }, { href: "/team/", label: "Команда", g: "team" }, { href: "/log/", label: "Журнал", g: "clock" }] : [];
@@ -28,7 +28,7 @@ export function Shell({ me, fresh, ads, open, site, children }: { me: { email: s
   }, []);
   const link = (x: Item) => <Link key={x.href} href={x.href} className={isOn(path, x.href) ? "on" : ""} aria-current={isOn(path, x.href) ? "page" : undefined}><Glyph name={x.g} s="md" />{x.label}{!!x.n && <span className="n">{x.n}</span>}<Wait /></Link>;
   const state = <a className="a-site" href={site} target="_blank" rel="noopener"><i className={open ? "live" : "off"} /><span>{open ? "Раздел открыт" : "Раздел закрыт"}<small>Смотреть как клиент</small></span><Glyph name="ext" s="xs" /></a>;
-  const who = <div className="a-who"><Face of={me.email} /><span>{nick(me.email)}<small>{ROLE[me.role]}</small></span><form action={leave}><button className="link">Выйти</button></form></div>;
+  const who = <div className="a-who"><Face of={me.email} photo={me.photo} /><span>{nameOf(me)}<small>{ROLE[me.role]}</small></span><form action={leave}><button className="link">Выйти</button></form></div>;
   return (
     <div className="adm">
       <aside className="a-rail">

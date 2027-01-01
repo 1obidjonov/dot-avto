@@ -9,5 +9,5 @@ export const maxDuration = 300; // «Обновить машины» работ�
 export default async function Panel({ children }: { children: React.ReactNode }) {
   const me = await need();
   const [[{ n, ads }], { s }] = await Promise.all([sql`select (select count(*)::int from leads where status = 'new') as n, (select count(*)::int from ads where status = 'review') as ads`, load()]);
-  return <Shell me={{ email: me.email, role: me.role }} fresh={n} ads={ads} open={s.open} site={siteUrl("/import/", s.open)}>{children}</Shell>;
+  return <Shell me={{ email: me.email, role: me.role, name: me.name, photo: me.photo }} fresh={n} ads={ads} open={s.open} site={siteUrl("/import/", s.open)}>{children}</Shell>;
 }

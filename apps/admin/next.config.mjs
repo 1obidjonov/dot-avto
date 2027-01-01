@@ -1,4 +1,6 @@
-const csp = "default-src 'self'; img-src 'self' data: https://c1.xinstatic.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'") + "; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+// фото людей отдаёт dot ID
+const dot = new URL(process.env.DOT_ID_URL || process.env.NEXT_PUBLIC_DOT_ID || "https://dot-id.vercel.app").origin;
+const csp = "default-src 'self'; img-src 'self' data: https://c1.xinstatic.com " + dot + "; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'") + "; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 /** Расчёт цены, словари и дизайн общие с сайтом: apps/web (alias @). */
 export default {
   htmlLimitedBots: /.*/, // заголовок страницы сразу в ответе, без досылки

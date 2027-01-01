@@ -16,7 +16,7 @@
 
 ## Вход через dot ID
 
-dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один вход для notes, browser, avto и forms. Продукт получает только почту и id в dot.
+dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `lib/connect.ts`) — один вход для notes, browser, avto и forms. dot.avto получает почту, id в dot, а также имя, ник и фото, если человек их указал.
 
 1. Сайт создаёт `verifier` (32 случайных байта, base64url) и `challenge = base64url(sha256(verifier))` (43 символа), `state` — 16 случайных байт.
    Запоминает их на устройстве и открывает
@@ -32,20 +32,23 @@ dot ID (`https://dot-id.vercel.app`, репозиторий `1obidjonov/dot`, `l
 ```
 
 Сервер сам обменивает код в dot: `POST <dot>/api/connect`
-`{ "action": "redeem", "app": "avto", "code": "…", "verifier": "…" }` → `{ "id": "…", "email": "…", "verified": true, "sess": "…" }`
+`{ "action": "redeem", "app": "avto", "code": "…", "verifier": "…" }` → `{ "id": "…", "email": "…", "verified": true, "sess": "…", "name": "…", "nick": "…", "photo": "https://dot-id.vercel.app/api/face/…" }`
 (или `400 {"error":"code"}`). Затем находит пользователя по `dot_id` или создаёт, обновляет почту и выдаёт сеанс.
+
+`name`, `nick`, `photo` приходят, если человек их указал; меняет он их только в dot ID, у нас копия. Из почты имя не делаем.
+`GET /v1/me` → `{ "user": … }` сразу спрашивает dot ID (профиль зовёт его при открытии и возврате на вкладку), `/v1/sync` отдаёт `user` с каждым ответом.
 
 Искать только по `dot_id`, никогда по почте: почту в dot ID можно сменить, и её может занять другой человек.
 
 **Выход из dot ID.** `sess` — ключ этого входа, сервер хранит его рядом с сеансом (зашифрованным) и никому не отдаёт. Не чаще раза в минуту
-на сеанс, при обычных запросах: `POST <dot>/api/connect` `{ "action": "alive", "sess": "…" }` → `{ "alive": true, "id": "…", "email": "…" }`
+на сеанс, при обычных запросах: `POST <dot>/api/connect` `{ "action": "alive", "sess": "…" }` → `{ "alive": true, "id": "…", "email": "…", "name", "nick", "photo" }`
 или `{ "alive": false }`. Прямое `false` — удалить сеанс и ответить `401 auth`; dot не ответил — сеанс не трогать.
 При `/v1/auth/logout` — `{ "action": "leave", "sess": "…" }`.
 
 Ответ `200`:
 
 ```json
-{ "token": "…", "user": { "id": "17", "email": "name@mail.uz" }, "created": true }
+{ "token": "…", "user": { "id": "17", "email": "name@mail.uz", "name": "Азиз", "nick": "aziz", "photo": null }, "created": true }
 ```
 
 `created` — аккаунт dot.avto создан этим входом. Ошибки: `400 code` — код неверный, истёк или уже использован;

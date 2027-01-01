@@ -9,8 +9,13 @@ export const accountsOn = API !== "";
 export type Kind = "fav" | "recent" | "search" | "set";
 /** Изменение одной записи: v = null — удалить, t — время изменения на устройстве. */
 export type Op = { k: Kind; id: string; v: unknown; t: number };
-export type User = { id: string; email: string };
-export type SyncRes = { cursor: string; changes: Op[]; more: boolean; reset?: boolean };
+/** name, nick и photo человек ведёт в dot ID; пусто — не указал. Из почты имя не делаем. */
+export type User = { id: string; email: string; name?: string | null; nick?: string | null; photo?: string | null };
+/** Как обращаемся к человеку: имя, нет имени — ник. Пусто — ни того, ни другого. */
+export const callOf = (u: User) => u.name || (u.nick ? `@${u.nick}` : "");
+/** Разделы страницы аккаунта dot ID. */
+export const ID_PAGE = { home: `${DOT}/`, profile: `${DOT}/#profile`, signin: `${DOT}/#signin`, where: `${DOT}/#where` };
+export type SyncRes = { cursor: string; changes: Op[]; more: boolean; reset?: boolean; user?: User };
 
 /** status 0 — нет сети или сервер не ответил. */
 export class ApiError extends Error {
@@ -37,6 +42,7 @@ export const api = {
   redeem: (code: string, verifier: string) =>
     call<{ token: string; user: User; created: boolean }>("/v1/auth/dot", { body: { code, verifier } }),
   logout: (token: string) => call<object>("/v1/auth/logout", { token, body: {} }),
+  me: (token: string) => call<{ user: User }>("/v1/me", { method: "GET", token }),
   sync: (token: string, cursor: string | null, ops: Op[]) => call<SyncRes>("/v1/sync", { token, body: { cursor, ops } }),
   ads: (token: string) => call<{ ads: MyAd[]; blocked: boolean }>("/v1/ads", { method: "GET", token }),
   /** Подать (id нет) или исправить своё объявление. */

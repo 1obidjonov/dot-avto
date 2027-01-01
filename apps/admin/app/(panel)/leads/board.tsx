@@ -4,11 +4,11 @@ import { useOptimistic, useState, useTransition } from "react";
 import { Glyph } from "@/app/dots";
 import { CarScene } from "@/app/scene";
 import { toast } from "@/app/ui";
-import { CONTACT, LEAD, n, nick, since, usd } from "../../../lib/labels";
+import { CONTACT, LEAD, n, nameOf, since, usd } from "../../../lib/labels";
 import { patchLead } from "../../actions";
 import { Face, safe, Wait } from "../../ui";
 
-export type L = { id: number; name: string; car: string | null; price: number | null; contact: string; msg: string | null; status: string; at: number; up: number; who: string | null; noted: boolean; ph: string | null };
+export type L = { id: number; name: string; car: string | null; price: number | null; contact: string; msg: string | null; status: string; at: number; up: number; who: { email: string; name: string | null; photo: string | null } | null; noted: boolean; ph: string | null };
 const NEXT: Record<string, [string, string][]> = { new: [["work", "Взять в работу"]], work: [["won", "Продано"], ["lost", "Отказ"]], won: [], lost: [["work", "Вернуть в работу"]] };
 const EMPTY: Record<string, string> = { new: "Все разобраны", work: "Перетащите сюда заявку, которой занимаетесь", won: "Здесь будут продажи", lost: "Отказов нет" };
 
@@ -29,7 +29,7 @@ export function Board({ items, site }: { items: L[]; site: string }) {
             <span className="ph">{l.ph ? <img src={l.ph} alt="" className="ok" referrerPolicy="no-referrer" draggable={false} /> : <Glyph name="car" s="md" />}</span>
             <span className="w"><b>{l.name}</b><small>{l.car ?? "Без машины"}</small></span>
             {l.msg && <q>{l.msg}</q>}
-            <span className="f"><span>{CONTACT[l.contact]}</span>{l.price && <span className="tnum">{usd(l.price)}</span>}<span className={k === "new" ? "hot" : ""}>{k === "new" ? `ждёт ${since(l.at)}` : since(l.up)}</span>{l.who && <span className="who" data-tip={nick(l.who)}><Face of={l.who} s={22} /></span>}</span></Link>
+            <span className="f"><span>{CONTACT[l.contact]}</span>{l.price && <span className="tnum">{usd(l.price)}</span>}<span className={k === "new" ? "hot" : ""}>{k === "new" ? `ждёт ${since(l.at)}` : since(l.up)}</span>{l.who && <span className="who" data-tip={nameOf(l.who)}><Face of={l.who.email} photo={l.who.photo} s={22} /></span>}</span></Link>
           {NEXT[k].length > 0 && <div className="act">{NEXT[k].map(([s, t]) => <button key={s} onClick={() => to(l.id, s)}>{t}</button>)}</div>}</article>)}
         {!col.length && <p className="nil">{EMPTY[k]}</p>}</section>; })}</div></>;
 }

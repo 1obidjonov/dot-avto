@@ -7,9 +7,9 @@ if (!process.env.DATABASE_URL) console.log("DATABASE_URL не задан: таб
 else {
   await sql.begin(async (t) => {
     await t`select pg_advisory_xact_lock(5005)`;
-    // таблица из файла есть — файл уже применён
-    for (const [table, file] of [["admin_users", "005_admin"], ["users", "004_accounts"], ["ads", "006_ads"]]) {
-      const [r] = await t`select to_regclass(${table}) as ok`;
+    // таблица или колонка из файла есть — файл уже применён
+    for (const [table, file, col = ""] of [["admin_users", "005_admin"], ["users", "004_accounts"], ["ads", "006_ads"], ["admin_users", "007_names", "photo"]]) {
+      const [r] = col ? await t`select exists(select 1 from pg_attribute where attrelid = to_regclass(${table}) and attname = ${col} and not attisdropped) as ok` : await t`select to_regclass(${table}) as ok`;
       if (r.ok) continue;
       await t.unsafe(readFileSync(new URL(`../../../db/migrations/${file}.sql`, import.meta.url), "utf8"));
       console.log("таблицы созданы:", file);

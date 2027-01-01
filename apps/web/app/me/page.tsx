@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { accountsOn } from "@/lib/account";
+import { useEffect, useState } from "react";
+import { ID_PAGE, type User, accountsOn, callOf } from "@/lib/account";
 import { carName, fmt } from "@/lib/data";
 import { type Lang, setLang, t, useLang } from "@/lib/i18n";
 import { adState, useMyAds } from "@/lib/myads";
@@ -53,6 +53,29 @@ function Tile({ href, name, n, shots, lines, none }: { href: string; name: strin
     </Link>);
 }
 
+/** Аккаунт dot ID: всё, что человек меняет о себе, меняется там. Вернулся на вкладку — показываем новое. */
+function DotId({ u }: { u: User }) {
+  useEffect(() => {
+    const go = () => { if (document.visibilityState === "visible") void store.whoami(); };
+    go();
+    document.addEventListener("visibilitychange", go);
+    return () => document.removeEventListener("visibilitychange", go);
+  }, []);
+  const rows: [string, string, string, string][] = [
+    [ID_PAGE.profile, "Имя и фото", u.name ?? "", u.name ? (u.photo ? "" : "Добавить фото") : "Добавить имя"],
+    [ID_PAGE.signin, "Ник", u.nick ? `@${u.nick}` : "", u.nick ? "" : "Придумать ник"],
+    [ID_PAGE.signin, "Почта и пароль", u.email, ""],
+    [ID_PAGE.where, "Где вы вошли", t("Устройства"), ""],
+  ];
+  return (
+    <section className="panel me-id">
+      <div className="me-id-t"><svg viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="9" /><circle cx="20" cy="20" r="12" /></svg>
+        <div><h2 className="h2">{t("Аккаунт dot ID")}</h2><p className="sm">{t("Один для goals, notes, browser, avto и forms. Имя и фото меняются сразу во всех.")}</p></div>
+        <a className="btn" href={ID_PAGE.home} target="_blank" rel="noopener">{t("Управлять аккаунтом")}</a></div>
+      <div className="me-id-l">{rows.map(([href, name, val, add]) => <a key={name} href={href} target="_blank" rel="noopener"><span>{t(name)}</span>{val && <b>{val}</b>}{add && <em>{t(add)}</em>}<Glyph name="ext" s="xs" /></a>)}</div>
+    </section>);
+}
+
 const plain = (s: string) => s.trim().toLowerCase().replace(/[ʻʼ'’‘`"«»]/g, "").replace(/ö/g, "o").replace(/ç/g, "ch").replace(/ş/g, "sh");
 /** Удаление всего навсегда: показываем, что именно пропадёт, и просим написать слово. Случайным нажатием не сделать. */
 function Wipe({ a, ads, onClose }: { a: Acct; ads: number; onClose: () => void }) {
@@ -81,8 +104,8 @@ export default function Me() {
   return (
     <main className="wrap me">
       <header className="me-top">
-        {a ? <Face of={a.user.email} s={104} /> : <span className="me-no"><Glyph name="user" s="lg" /></span>}
-        <div>{a ? <><h1 className="display">{a.user.email.split("@")[0]}</h1><p className="dim">{a.user.email}</p><State a={a} /></>
+        {a ? <a className="me-f" href={ID_PAGE.profile} target="_blank" rel="noopener" aria-label={t("Имя и фото")} data-tip={t(a.user.photo ? "Сменить фото" : "Добавить фото")}><Face of={a.user.email} photo={a.user.photo} s={128} /></a> : <span className="me-no"><Glyph name="user" s="lg" /></span>}
+        <div>{a ? <><h1 className="display">{callOf(a.user) || t("Профиль")}</h1>{a.user.name && a.user.nick && <p className="dim">@{a.user.nick}</p>}{!a.user.name && !a.expired && <p><a className="link u" href={ID_PAGE.profile} target="_blank" rel="noopener">{t("Добавить имя")}</a></p>}<State a={a} /></>
           : <><h1 className="display">{t("Профиль")}</h1><p className="dim">{accountsOn ? t("Войдите, и избранное с поисками будут на всех ваших устройствах. Сейчас они только на этом.") : t("Вход появится скоро")}</p></>}</div>
         {a ? <button className="btn ghost sm" disabled={out} onClick={() => { setOut(true); void store.signOut().finally(() => setOut(false)); }}>{t("Выйти")}</button>
           : accountsOn && <Link href="/login/?back=/me/" className="btn">{t("Войти с dot ID")}</Link>}
@@ -93,6 +116,7 @@ export default function Me() {
         <Tile href="/searches/" name="Поиски" n={me.searches.length} lines={me.searches.map((x) => x.name)} none="Сохраните поиск, и мы покажем новые машины." />
         <Tile href="/saved/?v=recent" name="Просмотренные" n={me.recent.length} shots={me.recent} none="Здесь появятся машины, которые вы открывали." />
       </div>
+      {a && !a.expired && <DotId u={a.user} />}
       <section className="me-set"><h2 className="h2">{t("Настройки")}</h2>
         <Row<Lang> name="Язык" value={lang} opts={[["ru", "Русский"], ["uz", "Özbekça"]]} onPick={(l) => setLang(l)} />
         <Row name="Цены" value={s.cur} opts={[["usd", "в долларах"], ["uzs", "в сумах"]]} onPick={(cur) => store.setSettings({ cur })} />

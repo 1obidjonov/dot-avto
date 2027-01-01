@@ -134,6 +134,7 @@ const hasMine = (s: Mine) => s.fav.length + s.recent.length + s.searches.length 
 // ——— синхронизация ———
 let running: Promise<void> | null = null;
 let again = false;
+let asked = 0; // сколько раз уже пришёл ответ whoami: синхронизация, начатая раньше него, несёт старое имя
 let timer: ReturnType<typeof setTimeout> | undefined;
 const soon = (ms = 800) => { clearTimeout(timer); timer = setTimeout(() => void sync(), ms); };
 const setAcct = (p: Partial<Acct>) => { const s = get(); if (s.acct) commit({ ...s, acct: { ...s.acct, ...p } }); };
@@ -149,6 +150,7 @@ export function sync(): Promise<void> {
         const cur = get().acct;
         if (!cur || cur.token !== a.token || cur.expired) return;
         const sent = cur.ops.slice(0, BATCH);
+        const was = asked;
         const r = await api.sync(cur.token, cur.cursor, sent);
         const s = get();
         if (!s.acct || s.acct.token !== a.token) return; // вышли, пока запрос был в пути
@@ -156,7 +158,7 @@ export function sync(): Promise<void> {
         const rest = s.acct.ops.filter((o) => !sent.some((x) => opKey(x) === opKey(o) && x.t === o.t));
         const base = cur.cursor === null || r.reset ? { ...s, ...EMPTY } : s;
         const next = applyOps(applyOps(base, r.changes), rest);
-        commit({ ...next, acct: { ...s.acct, cursor: r.cursor, ops: rest, synced: Date.now(), err: null } }, dupSearches(next));
+        commit({ ...next, acct: { ...s.acct, user: r.user && was === asked ? r.user : s.acct.user, cursor: r.cursor, ops: rest, synced: Date.now(), err: null } }, dupSearches(next));
         if (!r.more && !get().acct?.ops.length) break;
       }
     } catch (e) {
@@ -236,7 +238,7 @@ export const store = {
     const acct: Acct = { token, user, cursor: null, ops: [], synced: 0, err: null, expired: false };
     if (s.acct?.user.id === user.id) {
       // Тот же человек после истёкшего сеанса: всё накопленное остаётся и уходит на сервер.
-      commit({ ...s, acct: { ...s.acct, token, expired: false, err: null } });
+      commit({ ...s, acct: { ...s.acct, token, user, expired: false, err: null } });
     } else if (s.acct) {
       // Другой аккаунт на этом устройстве: личное прежнего не смешиваем.
       commit({ ...s, ...EMPTY, acct });
@@ -266,6 +268,13 @@ export const store = {
     if (!a) return;
     await api.wipe(a.token);
     store.forget();
+  },
+
+  /** Забрать из dot ID свежие имя, ник и фото. Нет сети — остаётся прежнее. */
+  async whoami() {
+    const a = get().acct;
+    if (!accountsOn || !a || a.expired) return;
+    try { const { user } = await api.me(a.token); if (get().acct?.token === a.token) { asked++; setAcct({ user }); } } catch (e) { if (e instanceof ApiError && e.status === 401 && get().acct?.token === a.token) store.expire(); }
   },
 
   /** Сервер ответил, что сеанс закончился. */

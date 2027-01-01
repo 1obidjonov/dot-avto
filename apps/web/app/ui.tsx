@@ -202,8 +202,10 @@ export function Tips() {
   return tip?.s ? createPortal(<div className={`tip ${tip.up ? "up" : ""}`} style={{ left: tip.x, top: tip.y }} aria-hidden>{tip.s}</div>, document.body) : null;
 }
 
-/** Лицо аккаунта: симметричный узор из точек, у каждой почты свой. */
-export function Face({ of, s = 36 }: { of: string; s?: number }) {
+/** Лицо аккаунта: фото из dot ID, а без него — симметричный узор из точек, у каждой почты свой. */
+export function Face({ of, photo, s = 36 }: { of: string; photo?: string | null; s?: number }) {
+  const [bad, setBad] = useState("");
+  if (photo && bad !== photo) return <img className="face" src={photo} width={s} height={s} alt="" referrerPolicy="no-referrer" onError={() => setBad(photo)} />;
   let h = 2166136261;
   for (const c of of) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   const on = (x: number, y: number) => (h >>> ((y * 3 + (x > 2 ? 4 - x : x)) % 31)) & 1;

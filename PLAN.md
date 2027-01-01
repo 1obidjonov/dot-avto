@@ -256,7 +256,7 @@ fetch ──► raw_fetches + R2 ──► parse(source, parser_version) ──�
 
 | Источник | Правила | Что делаем |
 |---|---|---|
-| Telegram-каналы и группы | общий запрет на использование контента вне Telegram ([content-licensing](https://telegram.org/tos/content-licensing)); исключение — боты | работает; переходить на согласие владельцев каналов и своего бота |
+| Telegram-каналы и группы | общий запрет на использование контента вне Telegram ([content-licensing](https://telegram.org/tos/content-licensing)); исключение — боты | работает; переходить на согласие владельцев каналов и своего бота. Решение владельца (01.01.2027): сбор из Telegram не трогать, это основной источник на старте |
 | A-bozor (~23 тыс.) | запрет, [п. 5.3, 5.5](https://a-bozor.uz/agreement) | пас; сборщик написан и выключен (`ABOZOR`) |
 | Avtoelon (~42 тыс.) | запрет, тот же текст ([соглашение](https://avtoelon.uz/content/articles/agreement/)) | только по договорённости |
 | OLX | самый жёсткий запрет, [п. 2.3](https://help.olx.uz/ru/knowledge_base/art/47/cat/17/pravila-servisa-olxuz): парсинг, боты, конкурирующие сервисы | только по договорённости |

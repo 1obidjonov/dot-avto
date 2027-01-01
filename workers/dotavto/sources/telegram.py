@@ -219,7 +219,7 @@ _SPENT = re.compile(r"(қўй(ил|ган)|qo.?y(il|gan)|қуй(ил|ган)|quy
                     r"купил|брал|oyiga|ойига|в месяц|ежемес|oylik|ойлик|\d\s*(oy|ой)\b|boshiga|бошига|bowga|bosh\s*to.?lov|"
                     r"взнос|vznos|puli\s*bor|пули\s*бор|boriga|борига|nasiya|насия|залог|zalog|аренд|arend|\d\s*\$?\s*arzon|\d\s*\$?\s*арзон)", re.I)
 _ASK = re.compile(r"(нарх|narx|цена|price|kelish|келиш|торг|torg|окончат|final|sotiladi|сотилади|срочно|srochno|ками\s*бор|kami\s*bor)", re.I)
-_AMT = r"(\d{1,3}(?:[\s,.]\d{3})+(?!\d)|\d+(?:[.,]\d+)?)"
+_AMT = r"(\d{1,3}(?:(?:[,.] |[\s,.])\d{3})+(?!\d)|\d+(?:[.,]\d+)?)"
 
 
 _MONEY = re.compile(r"(?<=\d)\s*(?:[💸🍋💵💰]|dol+[oa]r\w*|дол+[оа]р\w*|бакс\w*)", re.I)  # «4150💸», «9.450 🍋», «7800 dollor»
@@ -230,12 +230,17 @@ def _usd(line: str):
     m = re.search(_AMT + r"\.?\s*(\$|у\.?е|y\.?e|usd|долл)", n) or re.search(r"\$\s*" + _AMT, n)
     if not m:
         return None
-    raw = re.sub(r"[\s,.](?=\d{3}\b)", "", m.group(1))  # 8,000 / 12.500 / 13 500 -> тысячи
+    raw = re.sub(r"[\s,.]+(?=\d{3}\b)", "", m.group(1))  # 8,000 / 12.500 / 13 500 -> тысячи
     try:
         amt = float(raw.replace(",", "."))
     except ValueError:
         return None
     return amt * 1000 if amt < 300 else amt  # «12.5k$», «8 минг $»
+
+
+_SOM = re.compile(r"(?<![\d.,+])(\d{1,3}(?:[ .,]\d{3}){2,3})(?![\d]|[.,]\d)")  # «30.000.000 so'm»
+_BARE = re.compile(r"(?:нарх\w*|narx\w*|цена|price)\W{0,5}(\d{1,3}[., ]?\d{3})(?!\d|[.,]\s?\d)(?!\s*(?:so|сў|су|sum|min|мин|mln|млн|mil|мил|km|км|yil|йил))", re.I)
+_KAMI = re.compile(r"(?im)^\W*(\d{1,3}[., ]?\d{3})\W*(?:oxiri\W*|охири\W*)?(?:ками|kami|келиш|kelish)")  # «6100 ками бор» отдельной строкой
 
 
 def _price(text: str):
@@ -255,17 +260,26 @@ def _price(text: str):
             best = (score, amt, note)
     if best:
         return best[1], "USD", best[2]
-    if v and not _SPENT.search(v) and (m := re.fullmatch(r"\D{0,6}(\d{1,3}[., ]?\d{3})\D{0,12}", v)) and not re.search(r"млн|mln|million|сум|сўм|so.?m|sum", v, re.I):
+    if v and not _SPENT.search(v) and (m := re.fullmatch(r"\D{0,6}(\d{1,3}[., ]?\d{3})\D{0,12}", v)) and not re.search(r"млн|mln|million|сум|сўм|so.?m|sum|yil|йил", v, re.I):
         if 1000 <= (amt := int(re.sub(r"\D", "", m.group(1)))) <= 150_000:
             return float(amt), "USD", None  # «NARXI 21.950» — у цены в поле валюту часто не пишут, и это доллары
-    for line in lines:
-        m = re.search(r"(\d[\d\s,.]*)\s*(млн|mln|million)", line.lower())
+    for line in ([v] if v else []) + [ln for ln in text.splitlines() if re.search(r"нарх|narx|цена|so.?m\b|сўм|сум|\bкел|\bkel", ln, re.I)]:
+        for m in _SOM.finditer(line):  # сумы целиком: платёж в месяц и первый взнос — не цена
+            if not _SPENT.search(line) and 5_000_000 <= (amt := int(re.sub(r"\D", "", m.group(1)))) <= 5_000_000_000:
+                return float(amt), "UZS", None
+    if (m := _BARE.search(text) or _KAMI.search(text)) and not _SPENT.search(text[m.start():m.end() + 12]):  # «…янги аккумулятор, нархи 11500 савдоси бор»
+        raw = m.group(1)
+        if 1000 <= (amt := int(re.sub(r"\D", "", raw))) <= 150_000:
+            return float(amt), "USD", None
+    for line in lines + [ln for ln in text.splitlines() if _ASK.search(ln) and not _SPENT.search(ln)]:
+        m = re.search(r"(\d[\d\s,.]*)\s*(млн|mln|mil+i?on|мил+и?он)", line.lower())
         if m:
             raw = m.group(1).strip().replace(" ", "")
-            if re.fullmatch(r"\d{1,3}([.,]\d{3})+", raw):  # «150.000.000 млн» — уже в сумах
+            if re.fullmatch(r"\d{1,3}([.,]\d{3}){2,}", raw):  # «150.000.000 млн» — уже в сумах
                 return float(re.sub(r"\D", "", raw)), "UZS", None
             try:
-                return float(raw.replace(",", ".")) * 1_000_000, "UZS", None
+                n = float(raw.replace(",", "."))
+                return (n * 1000 if n < 5 and re.fullmatch(r"\d[.,]\d{3}", raw) else n) * 1_000_000, "UZS", None  # «1.280 млн» — миллиард с лишним
             except ValueError:
                 continue
     return None, None, None

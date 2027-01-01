@@ -78,3 +78,17 @@ def test_money():
     assert tg._price("narxi 7800 dollor")[:2] == (7800, "USD")
     assert tg._price("NARXI 21.950")[:2] == (21950, "USD")
     assert tg._price("Narxi: 85 mln")[:2] == (85_000_000, "UZS")
+
+
+def test_greeting_is_not_about_a_car_and_debt_is_heard():
+    hello = ("assalomu alaykum azizlarim. mashinalarni almashtirib bo'ldingizmi? eski yilni o'tkazib olib, yangi yil muborak bo'lsin. "
+             "mashina, narxlari chiqyapti deb siqilib o'tirman. gazini bosib mazza qilib yuring. sog' salomat bo'linglar")
+    assert R.about_car(hello) is False and R.about_car("musiqa") is None
+    say = ("onix sotuvda, kraska toza, yangi balon, salon zo'r, qirq ikki ming kilometr. to'qqiz ming yuz dollar. "
+           "to'lovi necha oy qolgan dedingiz? xohlasanglar davom ettirib ketasizlar")
+    assert R.about_car(say) and "9100 dollar" in R.digits(say)
+    from dotavto.details import details, partial
+    from dotavto.text import norm
+    c = {"mk": "a", "md": "b", "y": 2024, "p": 9100.0, "x": details("Onix") | {"_say": norm(R.digits(say))}}
+    partial([c])
+    assert c["x"]["rs"] == 2 and "_say" not in c["x"]

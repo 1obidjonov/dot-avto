@@ -117,14 +117,83 @@ _INSTALL = re.compile(
 _NUM = re.compile(r"\d{1,3}(?:[ .,]\d{3})+|\d{3,6}")
 
 
-# цена — не вся: покупатель ещё доплачивает по чужому кредиту. «7500$ қолган тўлови бор», «+ 23 ой × 2,095,000», «тайёр банки бор»
-_M = r"\d+\s?(?:oy|oylik|oyga|oyi)\b"
-_REST = re.compile(  # остался чужой долг — цена точно не вся
-    rf"\b[qk]ol?gan\w*\b.{{0,30}}?(?:{_M}|\btolov|\btolash|\bkredit|\bbank)|{_M}.{{0,12}}\b(?:tolovi?\s+bor|bank\w*|kredit\w*|kridit\w*)"
-    r"|\btolovi\s+bor\b|\b(?:bank\w*|kredit\w*|kridit\w*|rassrochka\w*)\s+(?:bor|tay+or|[qk]olgan)\b|\btay+or\s+(?:bank|kredit|kridit)\w*|\btolash sharti", re.S)
+# Цена — не вся: машина в кредите или рассрочке, и покупатель платит остаток сам. «8500$, 20 ой тулови бор 4.300.000 сумдан»,
+# «+ 23 ой × 2,095,000», «тайёр банки бор», «рассрочкага олинган». «krediti» (его кредит) — долг, «kredit bor» — может быть и услуга.
+_OY = r"\d+(?:[.,]5)?\s?(?:oy|oylik|oyga|oyi|oyda|oydan)\b"
+_MLN = r"\d{1,3}(?:[ .,]\d{3}){2}|\d+(?:[.,]\d+)?\s?(?:mln|million)"
+_BANK = r"(?:bank|kredit|avtokredit|rassrochka|lizing)"
+_DEBT = re.compile(
+    rf"(?<!ruxsati )(?<!tonirovka ){_OY}.{{0,25}}?\btolov(?:i|lari)?\s+(?:bor|brr|qol\w*)|{_OY}\s+{_BANK}s?i\b"
+    rf"|\btolovi\s+(?:bor|qol\w*)|\b{_BANK}s?i(?:ga)?\s+(?:ham\s+)?(?:bor|qol\w*)|\btay+or\s+{_BANK}(?:s?i)?\b(?!\s+(?:qil|emas))"
+    rf"|\b(?:rassrochka|kredit|lizing|bank)(?:ga|dan)\s+olingan|\b[qg]arz(?:i|dorlik|dorligi)?\b.{{0,15}}?\d"
+    rf"|\+\s*(?:qolgan\s*)?(?:(?:{_MLN})\s*som\w*\s+{_OY}|{_OY}\s*x?\s*(?:{_MLN}))|\btolash sharti|\btolovi?\s+(?:necha\s+)?\w*\s*(?:oy\w*\s+)?qolgan|\bdavom\s+et+ir\w*"
+    rf"|(?<!kelib )(?<!bolib )\bqolgan\w*\s(?:(?!joy|tomon|hamma)[\w.+]+\s){{0,4}}?(?:{_OY}|tolov|tolash|kredit|bank)", re.S)
 _LOAN = re.compile(  # просто разговор о рассрочке: цена может быть и полной
-    rf"\b(?:kredit|kridit|avtokredit|nasiya|bank|rassroch|muddatli|lizing|vznos|tolov)\w*+(?!\s+(?:yoq|emas))|{_M}\s+\d"
+    rf"\b(?:kredit|avtokredit|nasiya|bank|rassroch|muddatli|lizing|vznos|tolov)\w*+(?!\s+(?:yoq|emas))|{_OY}\s+\d"
     r"|\bpuli\s+bor|\b(?:boshiga|bowiga|bowga|boshga|oldindan|boshlangich)\b|\bvariantga|\btani\s+\d")
+_CLOSED = re.compile(r"\s*\w*\s*(?:yoq|emas)\b|.{0,70}?\b(?:yop|yep|ep)i[bl]\w*|.{0,40}?\b(?:tugat\w+|uz[iu]ladi)", re.S)  # «кредити бор, ёпиб берилади» — платить не придётся
+_PART = re.compile(r"(\d{1,3}(?:[ .,]\d{3})+|\d{3,6})\s*(?:\w+\s+)?(?:puli\s*bor|pul\s*bor|puli\s*bn|pul\s*bilan|bersa|berganga|berib|beril|boshiga|bowiga|boshlangich|qolgan)"
+                   r"|(?:boshiga|bowiga|boshlangich(?:\s+tolov\w*)?|oldindan|bosh tolov)\s+(\d{1,3}(?:[ .,]\d{3})+|\d{3,6})")
+_FULL = re.compile(r"\b(?:naqdga|naqd|naktga|naxtga|naxt|umumiy\s+(?:narxi|summa|qiymati))\b")
+
+
+def _same(t: str) -> str:
+    """Одни и те же слова пишут по-разному: тулов / тўлов, колган / қолган, кридит / кредит."""
+    t = re.sub(r"\bt[ou]l([ao])(v|n|sh)", r"tol\1\2", t)
+    t = re.sub(r"\bqolagan|\bkolgan|\bqogan", "qolgan", re.sub(r"\bkolib", "qolib", t))
+    return re.sub(r"\bras+roch?ka", "rassrochka", re.sub(r"\b(avto)?kridit", r"\1kredit", re.sub(r"\bsum(dan)?\b", r"som\1", t)))
+
+
+def _n(s: str) -> int:
+    return int(re.sub(r"\D", "", s) or 0)
+
+
+def _schedule(t: str, at: int = 0) -> list | None:
+    """Сколько ещё платить: [месяцев, в месяц, «s» сум или «$»]. Берём первый график после места, где назван взнос или долг."""
+    mon = lambda w: float(re.match(r"\d+(?:[.,]\d+)?", w).group(0).replace(",", "."))  # noqa: E731
+    som = lambda w: int(float(re.match(r"[\d.,]+", w).group(0).strip(".,").replace(",", ".")) * 1e6) if re.search(r"mln|million", w) else _n(w)  # noqa: E731
+    got = []
+    t = t[:at] + re.sub(r"\b([1-7])\s?yil(?:ga|lik)?\b(?=\s*(?:\d{1,3}[ .,]\d{3}[ .,]\d{3}|\d+(?:[.,]\d+)?\s?mln))", lambda m: f"{int(m.group(1)) * 12} oy", t[at:])
+    for rx, k, flip in ((rf"({_OY})[^\d+]{{0,40}}?({_MLN})", "s", 0), (rf"({_MLN})\s*(?:som\w*|dan)?\s*(?:\w+\s+)?({_OY})", "s", 1),
+                        (rf"({_OY})\s*(?:x\s*|davomida\s*|har oy\s*)?(\d[ .,]?\d{{3}}|\d{{2,3}})(?![\d.,])(?!\s?\d{{3}})\s*(?:dan)?", "$", 0),
+                        (rf"(?:oyiga|har oyi?)\s+(\d[ .,]?\d{{3}}|\d{{2,3}})(?![\d.,])\s*(?:dan)?\s+({_OY})", "$", 1)):
+        for m in re.finditer(rx, t[at:], re.S):
+            a, b = (m.group(2), m.group(1)) if flip else (m.group(1), m.group(2))
+            n, v = mon(a), som(b) if k == "s" else _n(b)
+            if 1 <= n <= 84 and (300_000 <= v <= 60_000_000 if k == "s" else 50 <= v <= 6000):
+                got.append((m.start(), [round(n), v, k]))
+    return min(got, key=lambda g: g[0])[1] if got else None
+
+
+def _lump(t: str, m: re.Match) -> list | None:
+    """Долг одной суммой: «қарз 25 млн сўм», «33 млн сум кредити бор» -> [0, 25000000, «s»]."""
+    near = [(0 if x.start() < m.end() and x.end() > m.start() else min(abs(x.start() - m.end()), abs(m.start() - x.end())), x.group(0))
+            for x in re.finditer(_MLN, t[:m.end() + 30]) if x.end() > m.start() - 12]
+    if not near:
+        return None
+    w = min(near)[1]
+    v = int(float(re.match(r"[\d.,]+", w).group(0).strip(".,").replace(",", ".")) * 1e6) if re.search(r"mln|million", w) else _n(w)
+    return [0, v, "s"] if 3_000_000 <= v <= 900_000_000 else None
+
+
+def debt(t: str, price: float | None) -> dict:
+    """Что в тексте сказано о неполной цене -> {lv: 2 долг | 1 просто разговор о рассрочке, pay}. {} — ничего."""
+    t = _same(t)
+    near = lambda v: price and abs(v - price) <= price * 0.03  # noqa: E731
+    parts = {_n(a or b) for a, b in _PART.findall(t)}
+    parts = {v for v in parts if 300 <= v <= 200_000}
+    own = [m for m in _DEBT.finditer(t) if not _CLOSED.match(t, m.end()) and not re.search(r"\byoq|\bemas", m.group(0))]
+    if own and not (price and (any(v < price * 0.93 for v in parts) and not any(near(v) for v in parts) or _full(t, near))):
+        return {"lv": 2, "pay": _schedule(t, max(0, own[0].start() - 40)) or _lump(t, own[0])}
+    return {"lv": 1, "pay": _schedule(t)} if own or _LOAN.search(t) else {}
+
+
+def _full(t: str, near) -> bool:
+    """Цена названа полной: «14 000 нақдга», «умумий нархи 11.000»."""
+    for m in _FULL.finditer(t):
+        if any(near(_n(x.group(0))) for x in _NUM.finditer(t, max(0, m.start() - 12), m.end() + 14)):
+            return True
+    return False
 
 
 def _down(t: str) -> list[float]:
@@ -140,21 +209,46 @@ def _down(t: str) -> list[float]:
     return sorted(out)
 
 
-def partial(items: list[dict]) -> None:
-    """Помечает x.rs, где цена не вся: в тексте долг или рассрочка, а цена сильно ниже обычной для модели и года ±1."""
+def _rest(pay: list | None, rate: float) -> float:
+    """График платежей -> сколько это в долларах."""
+    return 0 if not pay else (pay[0] or 1) * pay[1] / (rate if pay[2] == "s" else 1) if pay[2] == "$" or rate else 0
+
+
+def partial(items: list[dict], rate: float = 0) -> None:
+    """Помечает x.rs, где цена не вся: 1 — это первый взнос, 2 — к цене добавится чужой долг банку.
+    x.pay — [месяцев, в месяц, «s» | «$»], если продавец назвал. Такие цены не участвуют в ценах рынка и нигде не «выгодные»."""
     from collections import defaultdict
     from statistics import median
-    by = defaultdict(list)
+    by, got = defaultdict(list), []
     for it in items:
-        if it["p"] and it["y"] and not it["x"].get("rs") and it["x"].get("rest", 0) < 2:
-            by[it["mk"], it["md"], it["y"]].append(it["p"])
-    for it in items:
-        rest, x = it["x"].pop("rest", 0), it["x"]
-        if not rest or not it["p"] or x.get("rs"):
+        x, p = it["x"], it["p"]
+        t, dp = _same(x.pop("_t", "")), x.pop("dp", [])
+        down = p and any(abs(p - a) <= a * 0.03 for a in dp)
+        d = {"lv": 3, "pay": _schedule(t)} if down else debt(t, p) if p else {}
+        if p and d.get("lv", 0) < 2 and (s := _same(x.pop("_say", ""))):  # то же самое сказали в видео
+            if any(abs(p - a) <= a * 0.03 for a in _down(s)):
+                d = {"lv": 3, "pay": _schedule(s)}
+            elif (v := debt(s, p)).get("lv") == 2:
+                d = v
+        x.pop("_say", None)
+        got.append(d)
+        if p and it["y"] and not x.get("rs") and d.get("lv", 0) < 2:
+            by[it["mk"], it["md"], it["y"]].append(p)
+    for it, d in zip(items, got):
+        x, p = it["x"], it["p"]
+        if not d or x.get("rs"):
             continue
-        ps = [p for d in (-1, 0, 1) for p in by.get((it["mk"], it["md"], (it["y"] or 0) + d), ())]
-        if len(ps) >= 5 and it["p"] < median(ps) * (0.8 if rest == 2 else 0.6):
+        ps = [v for k in (-1, 0, 1) for v in by.get((it["mk"], it["md"], (it["y"] or 0) + k), ())]
+        med, rest = median(ps) if len(ps) >= 5 else 0, _rest(d["pay"], rate)
+        if d["lv"] == 3:
             x["rs"] = 1
+        elif d["lv"] == 2 and not (med and (p > med * 1.1 or p > med * 0.85 and p + rest > med * 1.6)):  # иначе цена полная, а платежи — один из вариантов
+            x["rs"] = 2
+        elif med and p < med * 0.6:
+            x["rs"] = 1
+        # сумму показываем, только если вместе с ценой выходит похоже на настоящую стоимость
+        if x.get("rs") and rest and (not med or med * 0.7 <= p + rest <= med * 2.2):
+            x["pay"] = d["pay"]
 
 
 _DECOR = re.compile(r"^[\W_#]*$|^(#\w+\s*)+$")
@@ -321,10 +415,9 @@ def details(text: str, title: str = "") -> dict:
         out["obmen"] = 1
     if _yes(t, r"\b(kredit\w*|rassrochk\w*|bolib tolash|bolib tolov|muddatli|nasiya\w*|lizing\w*)\b"):
         out["kredit"] = 1
-    if dp := _down(t):
+    out["_t"] = t  # для partial: там известна цена
+    if dp := _down(_same(t)):
         out["dp"] = dp  # суммы первого взноса; если цена объявления равна одной из них — это рассрочка
-    if _REST.search(t) or _LOAN.search(t):
-        out["rest"] = 2 if _REST.search(t) else 1  # решает cli.partial: вместе с ценой заметно ниже рынка — это рассрочка
     if m := re.search(r"\b(\d)\s*(?:-?\s*)?(?:chi\s*)?(?:xojayin\w*|xozyain\w*|hozyain\w*|egasi|egadan|qol\b|vladel\w*)", t):
         if 1 <= int(m.group(1)) <= 5:
             out["owners"] = int(m.group(1))

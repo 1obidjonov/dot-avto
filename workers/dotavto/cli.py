@@ -337,19 +337,26 @@ def cmd_export(conn, out: str):
             it["p"] = usd(r[8])
     items = list(by_v.values())
     from dotavto.details import details, partial, seller_text
-    from dotavto.rounds import clean_paint as _clean
+    from dotavto.rounds import about_car, clean_paint as _clean, digits
+    from dotavto.catalog import match_model
+    from dotavto.text import norm
+    off = 0
     for it in items:
+        if it.get("say") and about_car(it["say"], bool(match_model(it["say"]))) is False:
+            # поздравление, реклама канала: к машине не относится — ни видео, ни обложки, ни слов
+            off += 1
+            it["ph"] = [u for u in it["ph"] or [] if "#r@" not in u]
+            it.pop("rvs", None), it.pop("say"), it.pop("h", None)
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
         it["x"] = details(it["tx"], it["t"] or "") | (it.pop("sx") or {})  # поля, которые продавец выбрал на сайте, точнее разбора текста
         it["tx"] = seller_text(it["tx"])
-        # рассрочка: цена объявления — это первый взнос (совпадает с суммой у «бошига / puli borga / взнос»)
-        if it["p"] and any(abs(it["p"] - a) <= a * 0.03 for a in it["x"].pop("dp", [])):
-            it["x"]["rs"] = 1
         _hear(it, it.pop("h", None))
+        if it.get("say"):
+            it["x"]["_say"] = norm(digits(it["say"]))
         if (it.get("say") or "") and "paint" not in it["x"] and _clean(it["say"]):
             it["x"]["paint"] = "чистая"
         it["rv"] = it["rvs"][0][1] or 1 if it.get("rvs") else None
-    partial(items)
+    partial(items, fx.usd_rate(conn) or 0)
     _typos(items)
     for f in covers.glob("*.webp") if covers.exists() else []:
         if f.name not in used:

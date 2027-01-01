@@ -272,7 +272,7 @@ export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set:
           <Switch on={f.pz} label={t("Чистая краска")} count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
           <Switch on={f.tg} label={t("Торг уместен")} count={flags.tg} onToggle={() => tog("tg")} />
           <Switch on={f.kr} label={t("Возможен кредит")} count={flags.kr} onToggle={() => tog("kr")} />
-          <Switch on={f.rs} label={t("Только рассрочка")} count={flags.rs} onToggle={() => tog("rs")} />
+          <Switch on={f.rs} label={t("Первый взнос или кредит")} count={flags.rs} onToggle={() => tog("rs")} />
           <Switch on={f.ob} label={t("Обмен")} count={flags.ob} onToggle={() => tog("ob")} />
           <Switch on={f.dr} label={t("Полный привод")} count={flags.dr} onToggle={() => tog("dr")} />
           <Switch on={f.vid} label={t("С видео")} count={flags.vid} onToggle={() => tog("vid")} glyph="play" />

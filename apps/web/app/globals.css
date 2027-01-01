@@ -263,6 +263,12 @@ button.hcol { cursor: pointer; }
 .mk.odd { color: var(--fg); }
 .mk.odd i { background: none; box-shadow: inset 0 0 0 1.5px var(--acc); }
 .mk.rs { color: var(--fg); }
+.owed { display: grid; gap: 10px; padding: 16px; border-radius: var(--radius-ctl, 16px); background: var(--bg); }
+.owed p { margin: 0; }
+.owed dl { display: grid; gap: 6px; margin: 2px 0 0; }
+.owed dl div { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; }
+.owed dt { color: var(--dim); font-size: 14px; }
+.owed dd { margin: 0; white-space: nowrap; text-align: right; font: 14px/1.4 var(--font-mono); }
 .mk.rs i { background: none; box-shadow: inset 0 0 0 1.5px var(--fg); }
 
 .grid.rows .card { --pw: 300px; grid-template-columns: var(--pw) minmax(0, 1fr); grid-template-rows: none; }

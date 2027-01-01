@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Car, type Market, LOW, ODD, isLow, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
+import { type Car, type Market, LOW, ODD, isLow, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs, rsKind } from "@/lib/data";
 import { heal, known, photoOf } from "@/lib/photo";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
@@ -133,7 +133,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
         <div className="name"><h3>{carName(c)}</h3>{c.y && <span className="y">{c.y}</span>}</div>
         <Price p={c.p} rate={rate} />
         {/* все строки карточки — по одной линии и всегда на месте: карточки в сетке одной высоты */}
-        <div className="status">{isRs(c) ? <span className="mk rs"><i />{t("рассрочка · не вся цена")}</span> : <MarketMark m={m} />}</div>
+        <div className="status">{isRs(c) ? <span className="mk rs"><i />{t(rsKind(c) === 2 ? "плюс остаток кредита" : "это первый взнос")}</span> : <MarketMark m={m} />}</div>
         <div className="spec">{specLine(c).join(" · ") || "\u00a0"}</div>
         <div className="meta"><span>{isImp(c.id) ? t("под ключ в Ташкенте") : place(c, "Узбекистан")}</span><span>{c.sm ? t("может быть продана") : ago(c.d)}</span></div>
       </div>

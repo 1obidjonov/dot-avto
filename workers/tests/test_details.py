@@ -80,9 +80,35 @@ def test_partial_price_is_not_compared_with_market():
     car = lambda p, tx: {"mk": "Chevrolet", "md": "Onix", "y": 2026, "p": p, "x": details(tx)}  # noqa: E731
     full = [car(12800.0 + i, "Onix 2026 йили") for i in range(8)]
     owes = [car(7500.0, "бензин + пропан\n7,500$ ками бор, қолган тўлови бор"), car(5000.0, "5,000$ колгани 30 ой 3,887,000 сумдан тулови бор"),
-            car(3000.0, "Нархи- 3.000$\nтайор банки бор"), car(5500.0, "Narxi 85 mln bosh to'lov bilan nasiya savdo")]
-    fine = [car(12000.0, "12,000$\nқолган тўлови бор"), car(9500.0, "9,500$, 2,500$ puli borga nasiyaga kelishamiz"),
+            car(3000.0, "Нархи- 3.000$\nтайор банки бор"), car(5500.0, "Narxi 85 mln bosh to'lov bilan nasiya savdo"), car(12000.0, "12,000$\nқолган тўлови бор")]
+    fine = [car(9500.0, "9,500$, 2,500$ puli borga nasiyaga kelishamiz"),
             car(7000.0, "Narxi 7000$ bank yo'q"), car(9000.0, "тонировка 1 ой колган\n9,000$")]
     partial(full + owes + fine)
-    assert [c["x"].get("rs") for c in owes] == [1] * 4 and not any(c["x"].get("rs") for c in full + fine)
-    assert not any("rest" in c["x"] for c in full + owes + fine)
+    assert [c["x"].get("rs") for c in owes] == [2, 2, 2, 1, 2] and not any(c["x"].get("rs") for c in full + fine)
+    assert not any("_t" in c["x"] for c in full + owes + fine)
+
+
+def test_partial_kinds_and_schedule():
+    """1 — первый взнос, 2 — цена плюс чужой долг; полная цена с рассрочкой на выбор — не помечается."""
+    rows = [("8,500$ 20 ой тулови бор 4,300,000 сумдан", 8500, 2, [20, 4300000, "s"]),
+            ("нархи 8,000$ (ками бор) + 3,200,000 сўмдан 21 ой тулови брр", 8000, 2, [21, 3200000, "s"]),
+            ("Рассрочкага олинган, 26ой туланган, 10 ой 3,200,000 сумдан тулови колган 8,200$", 8200, 2, [10, 3200000, "s"]),
+            ("Bo'lib to'lashdan qolgan qarz - 25 mln so'm. Narxi: 10.000$", 10000, 2, [0, 25000000, "s"]),
+            ("boshiga 2 500$ 13 oy 750$, boshiga 3 000$ 13 oy 700$", 2500, 1, [13, 750, "$"]),
+            ("нархи 10,500$ 4,000$ пули борга тайёр банки бор ойига 2,900,000 сумдан", 10500, None, None),
+            ("10,700$ келишамиз кредити бор ёпиб берилади", 10700, None, None),
+            ("14,000$ нақдга, 9,500$ қолгани 15 ой 3,700,000 сумдан тулови бор", 14000, None, None),
+            ("тонировка 11 ой бор, нархи 9,800$, банк йўқ", 9800, None, None)]
+    full = [{"mk": "Chevrolet", "md": "Onix", "y": 2025, "p": 12000.0 + i, "x": details("Onix")} for i in range(8)]
+    cars = [{"mk": "Chevrolet", "md": "Onix", "y": 2025, "p": float(p), "x": details(t)} for t, p, *_ in rows]
+    partial(full + cars, 12000)
+    for c, (t, _, rs, pay) in zip(cars, rows):
+        assert (c["x"].get("rs"), c["x"].get("pay")) == (rs, pay), t
+
+
+def test_parts_of_other_cars_are_not_the_model():
+    from dotavto.catalog import match_model
+    assert match_model("#Spark 4-позиция сотилади, malibu руль, бар")[1] == "spark"
+    assert match_model("2020 NEXIA.3 AFTOMAT yumshoq balon malibu rul pokaleniya")[1] == "nexia"
+    assert match_model("Navarotlari: Start-stop pulti, Malibu rul") is None
+    assert match_model("#Lacetti Optra avtomat")[1] == "lacetti" and match_model("Malibu rul bar 2018")[1] == "malibu"

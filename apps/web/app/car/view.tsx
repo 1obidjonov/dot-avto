@@ -1,6 +1,6 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isOwn, isRs, isSite, marketIndex, place, plural } from "@/lib/data";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isOwn, isRs, rsKind, isSite, marketIndex, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
@@ -16,6 +16,22 @@ const clean = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.repla
 /** Текст объявления как есть: убираем только эмодзи и лишние пустые строки. */
 const original = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.replace(/[ \t]{2,}/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 /** В ленту карточек «похожих» — облегчённая машина, как в listings.json. */
+/** Цена не вся: что именно назвали, сколько ещё платить и сколько выйдет всего. */
+function Owed({ c, rate }: { c: Car; rate: number }) {
+  const debt = rsKind(c) === 2, [n, m, cur] = c.x?.pay ?? [0, 0, "s"], usd = cur === "s" ? (rate ? m / rate : 0) : m;
+  const sum = cur === "$" ? `${fmt(m)} $` : m >= 1e6 ? `${(m / 1e6).toFixed(2).replace(/0$/, "").replace(/\.0$/, "").replace(".", ",")} ${t("млн сум")}` : `${fmt(m)} ${t("сум")}`;
+  const all = c.p && usd ? Math.round((c.p + (n || 1) * usd) / 100) * 100 : 0;
+  return (
+    <div className="owed">
+      <span className="mk rs"><i />{t(debt ? "плюс остаток кредита" : "это первый взнос")}</span>
+      <p className="sm">{t(debt ? "Машина куплена в кредит: кроме этой суммы покупатель выплачивает остаток." : "Это не вся цена: остальное платят частями.")}{!m && <> {t("Сколько осталось, спросите у продавца.")}</>}</p>
+      {m > 0 && <dl>
+        {n > 0 ? <div><dt>{t("Осталось")}</dt><dd>{t("{n} мес. по {s}", { n, s: sum })}</dd></div> : <div><dt>{t("Остаток долга")}</dt><dd>{sum}</dd></div>}
+        {all > 0 && <div><dt>{t("Всего выйдет")}</dt><dd>≈ {fmt(all)} $</dd></div>}
+      </dl>}
+    </div>);
+}
+
 const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefined, ph: x.ph.slice(0, 1), pc: x.ph.length, rv: x.rvs?.length ? x.rvs[0][1] || 1 : undefined,
   cl: x.x?.cl, ps: x.x?.posn, pz: x.x?.paint === "чистая" || x.x?.paint === "без окраса" ? 1 : undefined, gs: x.x?.gas, tg: x.x?.torg, ob: x.x?.obmen, kr: x.x?.kredit, rs: x.x?.rs, dr: x.x?.drive });
 
@@ -83,8 +99,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             </div>
             <Price p={c.p} rate={rate} big />
             {ear("p") && <p className="sm dim" style={{ margin: "-8px 0 0" }}>{t("Цену назвали в видео, уточните её у продавца.")}</p>}
-            {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это не вся цена: остальное платят частями. Сроки и платежи — в описании продавца.")}</p>}
-            {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
+            {isRs(c) && <Owed c={c} rate={rate} />}
+            {(x.torg || note && !isRs(c)) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", isRs(c) ? "" : note].filter(Boolean).join(" · ")}</span>}
             <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url} />} />
             <Phones k={contact} site={sources.find((s) => isSite(s.src))?.src} />
             {m && (

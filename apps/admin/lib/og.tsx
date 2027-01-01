@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { type Car, carName, isOwn, isRs } from "@/lib/data";
+import { type Car, carName, isOwn, rsKind } from "@/lib/data";
 import { photoOf } from "@/lib/photo-src";
 import { photo } from "./ads";
 import { photos, round } from "./contact";
@@ -39,7 +39,8 @@ async function shot(c: Car): Promise<Shot> {
 
 /** «дешевле рынка на 8%»: только когда есть с чем сравнить. Намного дешевле — уже не выгода, а повод проверить. */
 export function verdictOf(L: Lang, c: Car, f: Feed) {
-  const m = isRs(c) ? null : f.market(c), n = m ? Math.round(Math.abs(m.diff) * 100) : 0;
+  if (rsKind(c)) return { low: false, text: say(L, rsKind(c) === 2 ? "плюс остаток кредита" : "это первый взнос") }; // цена не вся: сравнивать с рынком нельзя
+  const m = f.market(c), n = m ? Math.round(Math.abs(m.diff) * 100) : 0;
   if (!m) return null;
   return { low: m.diff <= -0.05 && m.diff > -0.4, text: m.diff <= -0.05 && m.diff > -0.4 ? say(L, "дешевле рынка на {n}%", { n }) : say(L, "обычно {p} $", { p: num(m.median) }) };
 }

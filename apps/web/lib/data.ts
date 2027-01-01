@@ -4,7 +4,7 @@ import { getLang, t, translated, tv } from "./i18n";
 /** Подробности из текста объявления (только в full.json — страница машины). */
 export type Details = {
   cl?: string; pos?: string; posn?: number; paint?: string; gas?: string; drive?: string; body?: string;
-  opts?: string[]; rs?: 1; torg?: 1; obmen?: 1; kredit?: 1; gen?: 1; owners?: number; cond?: string; note?: string;
+  opts?: string[]; rs?: 1 | 2; pay?: [number, number, "s" | "$"]; torg?: 1; obmen?: 1; kredit?: 1; gen?: 1; owners?: number; cond?: string; note?: string;
 };
 
 export type Car = {
@@ -16,7 +16,7 @@ export type Car = {
   also?: { src: string; url: string; p: number | null; d: string | null }[];  // та же машина в других каналах
   x?: Details;
   // короткие поля ленты для фильтров
-  cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1; tg?: 1; ob?: 1; kr?: 1; dr?: string;
+  cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1 | 2; tg?: 1; ob?: 1; kr?: 1; dr?: string;
   // круглое видео: в ленте — секунды, на странице машины — посты с видео, расшифровка и что взято на слух
   rv?: number; rvs?: [post: string, sec: number][]; say?: string; hd?: ("y" | "km" | "p" | "f" | "tr")[];
   sm?: 1;  // покупатели отметили «уже продана»
@@ -76,6 +76,8 @@ export const carName = (c: Pick<Car, "mk" | "md" | "t">) => (c.mk ? (c.md && c.m
 export const place = (c: Pick<Car, "ct" | "rg">, fallback = "") => tv(c.ct ?? c.rg ?? (fallback || null)) ?? "";
 
 /** Продаётся в рассрочку: указанная цена — первый взнос, а не стоимость машины. */
+/** Цена не вся: 1 — назван первый взнос, 2 — к цене добавится остаток чужого кредита. */
+export const rsKind = (c: Pick<Car, "rs" | "x">) => c.rs ?? c.x?.rs;
 export const isRs = (c: Pick<Car, "rs" | "x">) => !!(c.rs || c.x?.rs);
 
 export type Market = { median: number; diff: number; count: number; prices: number[] } | null;

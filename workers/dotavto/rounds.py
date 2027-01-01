@@ -173,6 +173,30 @@ def numbers(text: str) -> list[tuple[int, int, int, bool]]:
     return out
 
 
+def digits(text: str) -> str:
+    """«yigirma oy to'rt ming» -> «20 oy 4000»: тогда речь читают те же правила, что и текст объявления."""
+    ws = _WORD.findall(_norm(text))
+    for v, a, b, _ in reversed(numbers(text)):
+        ws[a:b] = [str(v)]
+    return " ".join(ws)
+
+
+# О чём говорят, когда показывают машину. «Mashina» и «narx» не считаем: их скажут и в поздравлении с праздником.
+_TALK = [re.compile(r) for r in (
+    r"\bkrask|\bpetno|\bpodkras", r"\bbal+on", r"\bsalon", r"\bmotor", r"\b[kq]arobka", r"\bprobeg|\byurgan|\bkm\b|\bkilometr", r"\bgaz(?:i|lar|i bor)\b|\bmetan|\bprop+an|\bparapan",
+    r"\bchexol|\bpolik|\bko[v']rik", r"\bpozitsiya", r"\bgen(?:i|eral\w*)?\b|\bdoveren", r"\bdis[kc]a", r"\blyuk", r"\bbenzin|\bdizel|\belektromobil|\bgibrid", r"\bmonitor|\bkamera",
+    r"\b[xh]ad[ao]voy|\bxodovoy", r"\btonirovka|\btanirovka", r"\bdol+ar", r"\bishlab chiqa", r"\bideal", r"\bavtomat|\bmexanika", r"\bsotuv|\bsotil", r"\bmedjika|\bpult", r"\bkuzov|\bdetal|\bkapot", r"\bhaydal")]
+_HOLIDAY = re.compile(r"muborak|bayram|tabrik|yangi yil")
+
+
+def about_car(say: str, known: bool = False) -> bool | None:
+    """Ролик про машину? None — речи почти нет (музыка, шум): решить нельзя. Поздравления и реклама канала -> False."""
+    t = _norm(say)
+    if len(t.split()) < 12:
+        return None
+    return sum(bool(rx.search(t)) for rx in _TALK) >= (3 if _HOLIDAY.search(t) else 2) - known
+
+
 def _norm(t: str) -> str:
     return re.sub(r"[ʻʼ’‘`´]", "'", t.lower())
 

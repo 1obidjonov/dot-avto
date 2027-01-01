@@ -301,12 +301,13 @@ def cmd_export(conn, out: str):
             return [f"{u}#r@{ch}/{r[20][0]}:0" for u in r[16][:1]]
         return _cut(r[16], r[19], f"{ch}/{r[20][0] if r[20] else ext}" if ext.isdigit() else "")
 
-    from dotavto.rounds import clean_paint as _clean, digits, on_topic
+    from dotavto.rounds import clean_paint as _clean, digits, heard, on_topic
     for r in rows:
         r = list(r)
         if not on_topic(r[24]):  # поздравление, реклама канала: к машине не относится ни видео, ни обложка, ни слова
             r[16] = [] if r[20] else r[16]
             r[20] = r[23] = r[24] = r[25] = None
+        r[25] = heard(r[24], r[6]) if r[24] else None  # из слов заново: правила понимания речи меняются, а слушать ещё раз не нужно
         md = clean_model(r[4], r[5])
         if md != r[5]:  # имя модели в базе — как написал продавец; на витрину идёт исправленное
             r[3], r[5] = (r[3] or "").replace(f" {r[5]}", "" if md == "другая модель" else f" {md}"), md

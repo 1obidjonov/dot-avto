@@ -177,12 +177,12 @@ def assign(conn, days: int = 120) -> dict:
         SELECT l.id, l.make_id, l.model_id, md.slug = 'other', l.year, l.price_usd, l.mileage_km, l.region, l.phone_hash,
                COALESCE(l.photo_hashes, '{}'), l.description, l.vehicle_id, l.status, l.published_at, l.removed_at,
                CASE WHEN l.extra->>'own' IS NOT NULL THEN l.source_id || ':' || (l.extra->>'own') || ':' || COALESCE(l.extra->'x'->>'cl', '') END,
-               l.extra->>'say', l.extra->'heard'
+               l.extra->>'say'
         FROM listings l LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status IN ('active', 'sold') AND l.model_id IS NOT NULL AND l.published_at > now() - make_interval(days => %s)
         ORDER BY l.id""", (days,)).fetchall()
-    from dotavto.rounds import on_topic
-    hs = [r[17] if r[17] and on_topic(r[16]) else {} for r in rows]  # год, цену и пробег могли назвать только в видео
+    from dotavto.rounds import heard, on_topic
+    hs = [heard(r[16], r[4]) if r[16] and on_topic(r[16]) else {} for r in rows]  # год, цену и пробег могли назвать только в видео
     items = [L(r[0], r[1], r[2], bool(r[3]), r[4] or h.get("y"), float(r[5] or h.get("p") or 0) or None, r[6] if r[6] is not None else h.get("km"), r[7], r[8], list(r[9]),
                words(r[10]), r[15]) for r, h in zip(rows, hs)]
     clusters, why = cluster(items)

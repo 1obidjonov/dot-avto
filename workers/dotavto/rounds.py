@@ -229,7 +229,7 @@ def heard(text: str, year: int | None = None, today: int | None = None) -> dict:
     from datetime import date
     today = today or date.today().year
     ws, out = _WORD.findall(_norm(text)), {}
-    ys, kms, ps = Counter(), Counter(), Counter()
+    ys, kms, ps, bare = Counter(), Counter(), Counter(), set()
     for v, a, b, _ in numbers(text):
         nxt, nx2 = (ws[b] if b < len(ws) else ""), (ws[b + 1] if b + 1 < len(ws) else "")
         if 1970 <= v <= today + 1 and re.fullmatch(r"yil(gi|da|i|lik)?", nxt) and not nx2.startswith("bosh"):
@@ -238,8 +238,10 @@ def heard(text: str, year: int | None = None, today: int | None = None) -> dict:
             kms[v] += 1
         elif nxt.startswith("dol") and 300 <= v <= 200_000:
             ps[v] += 1
+        elif 2001 <= v <= today + 1 and not re.match(r"dol|aqsh|ga$|dan$|km|kilo|ming|mln|million|so'm|sum|ta$|yil", nxt) and not (a and re.match(r"narx|pul", ws[a - 1])):
+            bare.add(v)  # «matiz, ikki ming to'rt, bir ming ellik dollarga» — год сказали без слова «yil»
     one = lambda c: c.most_common(1)[0][0] if c and (len(c) == 1 or c.most_common(2)[0][1] > c.most_common(2)[1][1]) else None  # noqa: E731
-    if y := one(ys):
+    if y := one(ys) or (bare.pop() if len(bare) == 1 and not ys else None):
         out["y"] = y
     y = year or y
     km = one(kms)

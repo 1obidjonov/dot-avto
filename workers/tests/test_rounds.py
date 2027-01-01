@@ -92,3 +92,10 @@ def test_greeting_is_not_about_a_car_and_debt_is_heard():
     c = {"mk": "a", "md": "b", "y": 2024, "p": 9100.0, "x": details("Onix") | {"_say": norm(R.digits(say))}}
     partial([c])
     assert c["x"]["rs"] == 2 and "_say" not in c["x"]
+
+
+def test_year_without_the_word_year():
+    say = "matiz sotuvga qo'yilyapti. uch yuz yetmish to'qqiz ming km. ikki ming to'rt, bir ming ellik dollarga bosib yuborsanglar bo'ladi"
+    got = R.heard(say, today=2027)
+    assert (got["y"], got["p"], got["km"]) == (2004, 1050, 379000)
+    assert "y" not in R.heard("narxi ikki ming o'n, kelishamiz", today=2027) and "y" not in R.heard("ikki ming besh dollar", today=2027)

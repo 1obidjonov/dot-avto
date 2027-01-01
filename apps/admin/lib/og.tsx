@@ -13,18 +13,23 @@ const file = (n: string) => readFile(join(process.cwd(), "og", n));
 let kit: Promise<[Buffer, Buffer, Buffer, string]> | null = null;
 const assets = () => (kit ??= Promise.all([file("sans.ttf"), file("bold.ttf"), file("pixel.ttf"), file("mark.png").then((b) => `data:image/png;base64,${b.toString("base64")}`)]));
 
+/** Рисовальщик картинок не понимает webp (обложки круглых видео, фото своих объявлений): переводим в jpeg. */
+const uri = async (type: string, b: Buffer) => {
+  if (/webp/.test(type)) { const sharp = (await import("sharp")).default; b = await sharp(b).jpeg({ quality: 86 }).toBuffer(); type = "image/jpeg"; }
+  return `data:${type};base64,${b.toString("base64")}`;
+};
 const grab = async (url: string): Promise<string | null> => {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(6000) }), type = r.headers.get("content-type") ?? "";
     if (!r.ok || !/^image\/(jpeg|png|webp)/.test(type)) return null;
     const b = Buffer.from(await r.arrayBuffer());
-    return b.length < 3_000_000 ? `data:${type};base64,${b.toString("base64")}` : null;
+    return b.length < 3_000_000 ? await uri(type, b) : null;
   } catch { return null; }
 };
 type Shot = { src: string; round: boolean; box?: ReturnType<typeof photoOf>["box"] } | null;
 /** Первое фото машины. Ссылки Telegram со временем умирают — тогда берём свежую из поста. */
 async function shot(c: Car): Promise<Shot> {
-  if (isOwn(c.id)) { const id = /\/ph\/([\w-]{22})/.exec(c.ph[0] ?? "")?.[1], x = id ? await photo(id, false) : null; return x ? { src: `data:${x.type};base64,${Buffer.from(x.b).toString("base64")}`, round: false } : null; }
+  if (isOwn(c.id)) { const id = /\/ph\/([\w-]{22})/.exec(c.ph[0] ?? "")?.[1], x = id ? await photo(id, false) : null; return x ? { src: await uri(x.type, Buffer.from(x.b)), round: false } : null; }
   if (!c.ph[0]) return null;
   const p = photoOf(c.ph[0]), now = await grab(p.u.startsWith("/") ? SITE + p.u : p.u);
   if (now) return { src: now, round: p.round, box: p.box };

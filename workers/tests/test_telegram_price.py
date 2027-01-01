@@ -10,3 +10,11 @@ def test_price_forms():
                        ("Бензин\n3500 ками бор\nНаманган", (3_500, "USD")), ("Narxi: 14, 900 $", (14_900, "USD")),
                        ("Ойига 4.500.000 сўмдан чиқади", (None, None)), ("Narxi kelishamiz, yili 2023", (None, None)), ("Narxi 2023 yil", (None, None))]:
         assert _price(text)[:2] == want, text
+
+
+def test_sold_written_with_gaps():
+    from dotavto.sources.telegram import SOLD_RE
+    for t in ("2023 onix 8050$\nС О Т И Л Д И", "S O T I L D I", "с.о.т.и.л.д.и", "П Р О Д А Н А", "sotildi"):
+        assert SOLD_RE.search(t), t
+    for t in ("Onix сотилади", "sotiladi, kami bor", "авто с отличным состоянием"):
+        assert not SOLD_RE.search(t), t

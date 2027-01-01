@@ -1,7 +1,7 @@
 """Склейка дублей: одна машина, выставленная в нескольких каналах и группах, — одна карточка (vehicle).
 
 Признаки одной машины (любой из четырёх, при совместимых характеристиках):
-  1. телефон: тот же phone_hash + тот же пробег (±5%) и цена в пределах 10% (без пробега — 3%; новые машины — нет);
+  1. телефон: тот же phone_hash + тот же пробег (±5%) и цена в пределах 10% (без пробега — та же цена до 3% и тот же год; новые машины — нет);
   2. фото: перцептивный хэш любой пары фото на расстоянии ≤ 6 бит (баннеры каналов отсеиваются);
   3. текст: та же модель и год, цена в пределах 3%, тот же пробег или регион и похожий текст (Жаккар ≥ 0.6).
   4. продавец: на сайте тот же аккаунт, тот же цвет, пробег ±5% и цена в пределах 10% — выложил машину ещё раз с другими фото.
@@ -79,8 +79,9 @@ def _phone_ok(a: L, b: L) -> bool:
     if a.km == 0 or b.km == 0:
         return False
     if a.km and b.km:
-        return _rel(a.km, b.km) <= 0.05 and _rel(a.price, b.price) <= 0.10
-    return _rel(a.price, b.price) <= 0.03
+        return bool(a.year and b.year or a.price and b.price) and _rel(a.km, b.km) <= 0.05 and _rel(a.price, b.price) <= 0.10
+    # «#Легковой MATIZ» с номером перекупщика — это любой его Matiz: чего не написали, то не совпало.
+    return bool(a.year and a.year == b.year and a.price and b.price) and _rel(a.price, b.price) <= 0.03
 
 
 def _exact(a: L, b: L) -> bool:
@@ -135,7 +136,7 @@ def cluster(items: list[L]) -> tuple[list[list[int]], Counter]:
             x = parent[x]
         return x
 
-    why = Counter()
+    why, years = Counter(), [it.year for it in items]  # год группы: пост без года не мостик между машинами разных лет
     # кандидаты: та же марка; внутри марки — блоки по году (год None сравниваем со всеми годами марки)
     by_make: dict[int, list[int]] = defaultdict(list)
     for i, it in enumerate(items):
@@ -155,11 +156,13 @@ def cluster(items: list[L]) -> tuple[list[list[int]], Counter]:
             other = by_model.pop(None, [])
             for h in [*by_model.values(), other]:
                 for i, j in chain(combinations(h, 2), product(h, () if h is other else other)):
-                    if find(i) == find(j):
+                    a, b = find(i), find(j)
+                    if a == b or years[a] and years[b] and years[a] != years[b]:
                         continue
                     r = same(items[i], items[j])
                     if r:
-                        parent[find(i)] = find(j)
+                        parent[a] = b
+                        years[b] = years[b] or years[a]
                         why[r] += 1
     out: dict[int, list[int]] = defaultdict(list)
     for i in range(len(items)):
@@ -173,12 +176,15 @@ def assign(conn, days: int = 120) -> dict:
     rows = conn.execute("""
         SELECT l.id, l.make_id, l.model_id, md.slug = 'other', l.year, l.price_usd, l.mileage_km, l.region, l.phone_hash,
                COALESCE(l.photo_hashes, '{}'), l.description, l.vehicle_id, l.status, l.published_at, l.removed_at,
-               CASE WHEN l.extra->>'own' IS NOT NULL THEN l.source_id || ':' || (l.extra->>'own') || ':' || COALESCE(l.extra->'x'->>'cl', '') END
+               CASE WHEN l.extra->>'own' IS NOT NULL THEN l.source_id || ':' || (l.extra->>'own') || ':' || COALESCE(l.extra->'x'->>'cl', '') END,
+               l.extra->>'say', l.extra->'heard'
         FROM listings l LEFT JOIN catalog_models md ON md.id = l.model_id
         WHERE l.status IN ('active', 'sold') AND l.model_id IS NOT NULL AND l.published_at > now() - make_interval(days => %s)
         ORDER BY l.id""", (days,)).fetchall()
-    items = [L(r[0], r[1], r[2], bool(r[3]), r[4], float(r[5]) if r[5] else None, r[6], r[7], r[8], list(r[9]),
-               words(r[10]), r[15]) for r in rows]
+    from dotavto.rounds import on_topic
+    hs = [r[17] if r[17] and on_topic(r[16]) else {} for r in rows]  # год, цену и пробег могли назвать только в видео
+    items = [L(r[0], r[1], r[2], bool(r[3]), r[4] or h.get("y"), float(r[5] or h.get("p") or 0) or None, r[6] if r[6] is not None else h.get("km"), r[7], r[8], list(r[9]),
+               words(r[10]), r[15]) for r, h in zip(rows, hs)]
     clusters, why = cluster(items)
     clusters.sort(key=len, reverse=True)  # большие кластеры первыми забирают прежние номера
     taken, stats = set(), Counter()

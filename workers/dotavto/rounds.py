@@ -197,6 +197,12 @@ def about_car(say: str, known: bool = False) -> bool | None:
     return sum(bool(rx.search(t)) for rx in _TALK) >= (3 if _HOLIDAY.search(t) else 2) - known
 
 
+def on_topic(say: str | None) -> bool:
+    """Верить ли ролику: нет, только если в нём явно говорят не о машине."""
+    from dotavto.catalog import match_model
+    return not say or about_car(say, bool(match_model(say))) is not False
+
+
 def _norm(t: str) -> str:
     return re.sub(r"[ʻʼ’‘`´]", "'", t.lower())
 

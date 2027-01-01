@@ -301,8 +301,12 @@ def cmd_export(conn, out: str):
             return [f"{u}#r@{ch}/{r[20][0]}:0" for u in r[16][:1]]
         return _cut(r[16], r[19], f"{ch}/{r[20][0] if r[20] else ext}" if ext.isdigit() else "")
 
+    from dotavto.rounds import clean_paint as _clean, digits, on_topic
     for r in rows:
         r = list(r)
+        if not on_topic(r[24]):  # поздравление, реклама канала: к машине не относится ни видео, ни обложка, ни слова
+            r[16] = [] if r[20] else r[16]
+            r[20] = r[23] = r[24] = r[25] = None
         md = clean_model(r[4], r[5])
         if md != r[5]:  # имя модели в базе — как написал продавец; на витрину идёт исправленное
             r[3], r[5] = (r[3] or "").replace(f" {r[5]}", "" if md == "другая модель" else f" {md}"), md
@@ -315,7 +319,8 @@ def cmd_export(conn, out: str):
             if r[23]:
                 it = by_v[r[0]]
                 it["rvs"], own = rounds_of(r)
-                it["say"], it["h"] = r[24], r[25]
+                it["say"] = r[24]
+                _hear(it, r[25])  # свои слова продавца раньше, чем данные из других каналов
                 if own and r[20]:  # своих фото нет, стояла обложка Telegram
                     it["ph"] = [own]
             continue
@@ -337,16 +342,8 @@ def cmd_export(conn, out: str):
             it["p"] = usd(r[8])
     items = list(by_v.values())
     from dotavto.details import details, partial, seller_text
-    from dotavto.rounds import about_car, clean_paint as _clean, digits
-    from dotavto.catalog import match_model
     from dotavto.text import norm
-    off = 0
     for it in items:
-        if it.get("say") and about_car(it["say"], bool(match_model(it["say"]))) is False:
-            # поздравление, реклама канала: к машине не относится — ни видео, ни обложки, ни слов
-            off += 1
-            it["ph"] = [u for u in it["ph"] or [] if "#r@" not in u]
-            it.pop("rvs", None), it.pop("say"), it.pop("h", None)
         it["n"] = len({it["src"], *(a["src"] for a in it["also"])})
         it["x"] = details(it["tx"], it["t"] or "") | (it.pop("sx") or {})  # поля, которые продавец выбрал на сайте, точнее разбора текста
         it["tx"] = seller_text(it["tx"])

@@ -46,12 +46,13 @@ export default function Saved() {
       <div className="page-h">
         <h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t("Избранное")}</h1>
         <p className="sm dim" style={{ margin: 0 }}>
-          {cheaper > 0 ? `${t("{n} из сохранённых подешевели с момента сохранения.", { n: cheaper })} ` : ""}{t("Хранится на этом устройстве — после входа в аккаунт будет на всех.")}
+          {cheaper > 0 ? `${t("{n} из сохранённых подешевели с момента сохранения.", { n: cheaper })} ` : ""}{me.acct ? "" : t("Хранится на этом устройстве — после входа в аккаунт будет на всех.")}
         </p>
         <div className="seg" role="tablist">
           <button role="tab" aria-selected={tab === "fav"} className={tab === "fav" ? "on" : ""} onClick={() => setTab("fav")}>{t("Сохранённые")} · {me.fav.length}</button>
           <button role="tab" aria-selected={tab === "recent"} className={tab === "recent" ? "on" : ""} onClick={() => setTab("recent")}>{t("Просмотренные")} · {me.recent.length}</button>
         </div>
+        <Link href="/searches/" className="link m-link">{t("Мои поиски")} · {me.searches.length}<Glyph name="right" s="xs" /></Link>
       </div>
       {list.length === 0 ? (
         <div className="blank">

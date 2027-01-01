@@ -8,7 +8,8 @@ import { log, sql, TEST } from "../lib/db";
 import { parseMarkup } from "../lib/markup";
 import { iName, tidyName } from "@/lib/import/names.ts";
 import { PHOTO } from "../lib/catalog";
-import { FUEL, LEAD1, n } from "../lib/labels";
+import { decide } from "../lib/ads";
+import { AD, FUEL, LEAD1, n } from "../lib/labels";
 import { type ImportSettings, load, save } from "../lib/settings";
 import { runSync } from "../lib/sync";
 export type Res = { ok?: string; error?: string };
@@ -121,17 +122,19 @@ export async function patchLead(id: number, x: { status?: string; who?: number |
 }
 
 export type Hit = { href: string; title: string; sub: string; ph?: string };
-/** Быстрый поиск по машинам и заявкам. */
-export async function find(q: string): Promise<{ cars: Hit[]; leads: Hit[] }> {
+/** Быстрый поиск по машинам, заявкам и объявлениям. */
+export async function find(q: string): Promise<{ cars: Hit[]; leads: Hit[]; ads: Hit[] }> {
   await need();
   const w = String(q).toLowerCase().slice(0, 60).split(/\s+/).filter(Boolean).slice(0, 5).map((x) => `%${x.replace(/[%_\\]/g, "\\$&")}%`), tel = String(q).replace(/\D/g, "");
-  if (!w.length) return { cars: [], leads: [] };
-  const [cs, ls] = await Promise.all([
+  if (!w.length) return { cars: [], leads: [], ads: [] };
+  const [cs, ls, as] = await Promise.all([
     sql`select id, mk, md, y, km, f, photos[1] as ph, gone_at from import_cars where ${w.reduce((a, x) => sql`${a} and concat_ws(' ', id, mk, md, tr, y) ilike ${x}`, sql`true`)} order by gone_at is not null, not (concat_ws(' ', mk, md) ilike ${w[0]}), photos = '{}', pinned desc, listed_at desc limit 7`,
     sql`select id, name, car_title, status, created_at from leads where (${w.reduce((a, x) => sql`${a} and concat_ws(' ', name, car_title) ilike ${x}`, sql`true`)}) ${tel.length > 3 ? sql`or regexp_replace(phone, '\\D', '', 'g') like ${`%${tel}%`}` : sql``} order by created_at desc limit 5`,
+    sql`select a.id, a.mk, a.md, a.y, a.status, a.name, (select p.id from ad_photos p where p.ad_id = a.id order by p.pos limit 1) as ph from ads a where (${w.reduce((a, x) => sql`${a} and concat_ws(' ', a.id, a.mk, a.md, a.y, a.name) ilike ${x}`, sql`true`)}) ${tel.length > 3 ? sql`or a.phone like ${`%${tel}%`}` : sql``} order by a.created_at desc limit 5`,
   ]);
   return { cars: cs.map((c) => { const t = tidyName(c.mk, c.md); return { href: `/cars/${c.id}/`, title: `${iName(t)} ${c.y}`, sub: c.gone_at ? "уже продана" : `${n(c.km)} км, ${FUEL[c.f]}`, ph: c.ph ? PHOTO + c.ph : undefined }; }),
-    leads: ls.map((l) => ({ href: `/leads/${l.id}/`, title: l.name, sub: `${l.car_title ?? "без машины"}, ${LEAD1[l.status].toLowerCase()}` })) };
+    leads: ls.map((l) => ({ href: `/leads/${l.id}/`, title: l.name, sub: `${l.car_title ?? "без машины"}, ${LEAD1[l.status].toLowerCase()}` })),
+    ads: as.map((a) => ({ href: `/ads/${a.id}/`, title: `${a.mk} ${a.md} ${a.y}`, sub: `${a.name}, ${AD[a.status].toLowerCase()}`, ph: a.ph ? `/pub/ph/${a.ph}/s/` : undefined })) };
 }
 
 export async function deleteLead(id: number): Promise<Res> {
@@ -161,4 +164,22 @@ export async function memberAct(id: number, act: "block" | "unblock" | "reset"):
   if (act !== "unblock") await sql`delete from admin_sessions where user_id = ${uid}`;
   await log(me.id, `member_${act}`, `user:${uid}`);
   return done(act === "block" ? "Доступ закрыт" : act === "unblock" ? "Доступ возвращён" : "Коды сброшены");
+}
+
+/** Объявление продавца: на сайт или обратно с причиной. next — следующее на проверке, чтобы идти по очереди. */
+export async function decideAd(id: number, ok: boolean, reason = ""): Promise<Res & { next?: number }> {
+  const me = await need(), why = String(reason).trim().slice(0, 300);
+  if (!ok && !why) return { error: "Напишите причину: её увидит продавец" };
+  if (!(await decide(Number(id), ok, why))) return { error: "Объявление уже изменилось. Обновите страницу" };
+  await log(me.id, ok ? "ad_ok" : "ad_no", `ad:${Number(id)}`, ok ? {} : { reason: why });
+  const [x] = await sql`select id from ads where status = 'review' order by created_at limit 1`;
+  return { ...done(ok ? "Опубликовано" : "Отклонено, продавец увидит причину"), next: x?.id };
+}
+/** Закрыть продавцу подачу: его объявления пропадают с сайта. */
+export async function blockUser(id: number, on: boolean): Promise<Res> {
+  const me = await need();
+  const r = await sql`update users set blocked = ${on === true} where id = ${Number(id)}`;
+  if (!r.count) return { error: "Продавец уже удалил аккаунт" };
+  await log(me.id, on ? "user_block" : "user_unblock", `seller:${Number(id)}`);
+  return done(on ? "Заблокирован, его объявлений на сайте нет" : "Разблокирован");
 }

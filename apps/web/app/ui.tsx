@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Car, type Market, LOW, place, TRANS, ago, ageDays, carHref, carName, isImp, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
+import { type Car, type Market, LOW, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs } from "@/lib/data";
 import { heal, known, photoOf } from "@/lib/photo";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
@@ -120,7 +120,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
       className={`card ${seen ? "seen" : ""} ${hot ? "glow once" : ""}`} style={{ ["--i" as string]: i % 12 }}>
       <div className="ph">
         <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} onFail={onNoPhoto} />
-        <div className="top-l">{fresh && <span className="tag new">{t("новое")}</span>}{seen && <span className="tag">{t("просмотрено")}</span>}</div>
+        <div className="top-l">{fresh && !(seen && isOwn(c.id)) && <span className="tag new">{t("новое")}</span>}{isOwn(c.id) && <span className="tag">{t("от продавца")}</span>}{seen && <span className="tag">{t("просмотрено")}</span>}</div>
         {pc > 1 && <div className="bot-l"><span className="tag">{t("{n} фото", { n: pc })}</span></div>}
       </div>
       <FavButton c={c} />

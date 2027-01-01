@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { fmtTel } from "@/app/import/parts";
+import { fmtTel } from "@/lib/contact";
 import { n, pl } from "../../../lib/labels";
 import { type SettingsIn, saveSettings } from "../../actions";
 import { SaveBar, Switch, toNum, useSend } from "../../ui";

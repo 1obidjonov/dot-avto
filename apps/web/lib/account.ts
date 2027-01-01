@@ -1,7 +1,8 @@
-// Аккаунт dot.avto: вход через dot ID и запросы к API на сервере в Узбекистане. Контракт: docs/api/account.md.
-// Адреса задаются при сборке: NEXT_PUBLIC_API — API dot.avto (пусто — вход ещё не включён), NEXT_PUBLIC_DOT_ID — общий вход dot ID.
+// Аккаунт dot.avto: вход через dot ID и запросы к API (сервер — apps/admin). Контракт: docs/api/account.md.
+// Адреса задаются при сборке: NEXT_PUBLIC_API — API, если он не там же, где админка (пусто — вход выключен), NEXT_PUBLIC_DOT_ID — общий вход dot ID.
+import type { AdIn, MyAd } from "./ad";
 
-export const API = (process.env.NEXT_PUBLIC_API ?? "").replace(/\/$/, "");
+export const API = (process.env.NEXT_PUBLIC_API ?? process.env.NEXT_PUBLIC_IMPORT_API ?? "").replace(/\/$/, "");
 export const DOT = (process.env.NEXT_PUBLIC_DOT_ID || "https://dot-id.vercel.app").replace(/\/$/, "");
 export const accountsOn = API !== "";
 
@@ -13,21 +14,22 @@ export type SyncRes = { cursor: string; changes: Op[]; more: boolean; reset?: bo
 
 /** status 0 — нет сети или сервер не ответил. */
 export class ApiError extends Error {
-  constructor(public status: number, public code: string) { super(code); }
+  constructor(public status: number, public code: string, public fields?: [string, string][]) { super(code); }
 }
 
 async function call<T>(path: string, { method = "POST", body, token }: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["content-type"] = "application/json";
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["content-type"] = "application/json";
   if (token) headers.authorization = `Bearer ${token}`;
   let r: Response;
   try {
-    r = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    r = await fetch(`${API}${path}/`, { method, headers, body: form ? body : body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "net");
   }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, typeof j?.error === "string" ? j.error : "bad");
+  if (!r.ok) throw new ApiError(r.status, typeof j?.error === "string" ? j.error : "bad", Array.isArray(j?.fields) ? j.fields : undefined);
   return j as T;
 }
 
@@ -36,6 +38,12 @@ export const api = {
     call<{ token: string; user: User; created: boolean }>("/v1/auth/dot", { body: { code, verifier } }),
   logout: (token: string) => call<object>("/v1/auth/logout", { token, body: {} }),
   sync: (token: string, cursor: string | null, ops: Op[]) => call<SyncRes>("/v1/sync", { token, body: { cursor, ops } }),
+  ads: (token: string) => call<{ ads: MyAd[]; blocked: boolean }>("/v1/ads", { method: "GET", token }),
+  /** Подать (id нет) или исправить своё объявление. */
+  putAd: (token: string, ad: AdIn, id?: number) => call<{ ad: MyAd }>(id ? `/v1/ads/${id}` : "/v1/ads", { method: id ? "PATCH" : "POST", token, body: ad }),
+  actAd: (token: string, id: number, act: "sold" | "hide" | "show" | "renew") => call<{ ad: MyAd }>(`/v1/ads/${id}`, { method: "PATCH", token, body: { act } }),
+  delAd: (token: string, id: number) => call<object>(`/v1/ads/${id}`, { method: "DELETE", token }),
+  photo: (token: string, big: Blob, small: Blob) => { const f = new FormData(); f.append("big", big); f.append("small", small); return call<{ id: string }>("/v1/photos", { token, body: f }); },
   wipe: (token: string) => call<object>("/v1/me", { method: "DELETE", token }),
 };
 

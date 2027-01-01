@@ -1,7 +1,8 @@
 // Главная: подборки из ленты. Чистые функции — без React, всё считается на устройстве из listings.json.
-import { type Car, LOW, OTHER_MODEL, ageDays, fmt, isRs, marketIndex } from "./data";
+import { type Car, LOW, OTHER_MODEL, ageDays, fmt, isOwn, isRs, marketIndex } from "./data";
 import { COLS, colFilter, colTest } from "./collections";
 import { t } from "./i18n";
+import { accountsOn } from "./account";
 import { sorter } from "./filters";
 
 type Mkt = ReturnType<typeof marketIndex>;
@@ -14,7 +15,7 @@ export type Pick =
   | { kind: "pulse"; key: string }
   | { kind: "banner"; key: string; id: BannerId };
 export type ColStat = { key: string; title: string; n: number; med: number; top: [string, number][]; href: string };
-export type BannerId = "market" | "save" | "one" | "account";
+export type BannerId = "market" | "save" | "one" | "account" | "sell";
 
 export const BUDGETS: { label: string; from?: number; to?: number }[] = [
   { label: "до 5 000", to: 5000 }, { label: "5–10 тыс.", from: 5000, to: 10000 }, { label: "10–15 тыс.", from: 10000, to: 15000 },
@@ -57,7 +58,7 @@ export function homeStats(items: Car[], market: Mkt) {
     total: items.length,
     day: items.filter((c) => ageDays(c.d) <= 1).length,
     low: live.filter((c) => (market(c)?.diff ?? 0) <= LOW).length,
-    sources: new Set(items.map((c) => c.src)).size,
+    sources: new Set(items.filter((c) => !isOwn(c.id)).map((c) => c.src)).size,
     budgets: BUDGETS.map((b) => live.filter((c) => inBudget(c, b)).length),
   };
 }
@@ -108,6 +109,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   out.push({ kind: "cols", key: "cols", title: t("Иномарки"), cols: colStats(items) });
   rail("clean", t("Чистая краска"), q({ pz: 1 }), (c) => !!c.pz && week(c), "new", t("без окрашенных деталей — со слов продавца"));
   out.push({ kind: "models", key: "models", title: t("Популярные модели"), models: models.slice(0, 12) });
+  if (accountsOn) banner("sell");
   rail("nearnew", t("Почти новые"), q({ yFrom: 2023, kmTo: 30000 }), (c) => (c.y ?? 0) >= 2023 && c.km != null && c.km <= 30000 && week(c), "deal", t("2023 и новее, до 30 000 км"));
   out.push({ kind: "pulse", key: "pulse" });
   colRail("jp");

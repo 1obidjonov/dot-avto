@@ -11,13 +11,13 @@ import { Face, Wait } from "./ui";
 type Item = { href: string; label: string; g: GlyphName; n?: number };
 const isOn = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
-export function Shell({ me, fresh, open, site, children }: { me: { email: string; role: string }; fresh: number; open: boolean; site: string; children: React.ReactNode }) {
+export function Shell({ me, fresh, ads, open, site, children }: { me: { email: string; role: string }; fresh: number; ads: number; open: boolean; site: string; children: React.ReactNode }) {
   const path = usePathname(), [find, setFind] = useState(false), [more, setMore] = useState(false);
-  const main: Item[] = [{ href: "/", label: "Обзор", g: "bars" }, { href: "/leads/", label: "Заявки", g: "tray", n: fresh }, { href: "/cars/", label: "Машины", g: "car" }];
+  const main: Item[] = [{ href: "/", label: "Обзор", g: "bars" }, { href: "/leads/", label: "Заявки", g: "tray", n: fresh }, { href: "/ads/", label: "Объявления", g: "doc", n: ads }, { href: "/cars/", label: "Машины", g: "car" }];
   const rest: Item[] = me.role === "owner" ? [{ href: "/price/", label: "Наценка", g: "percent" }, { href: "/settings/", label: "Настройки", g: "sliders" }, { href: "/team/", label: "Команда", g: "team" }, { href: "/log/", label: "Журнал", g: "clock" }] : [];
   const all = [...main, ...rest];
   useEffect(() => { setMore(false); }, [path]);
-  useEffect(() => { document.title = `${fresh ? `(${fresh}) ` : ""}${all.find((x) => isOn(path, x.href) && (x.href !== "/" || path === "/"))?.label ?? "Админка"} · dot.avto`; });
+  useEffect(() => { document.title = `${fresh + ads ? `(${fresh + ads}) ` : ""}${all.find((x) => isOn(path, x.href) && (x.href !== "/" || path === "/"))?.label ?? "Админка"} · dot.avto`; });
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       const typing = /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName);
@@ -49,15 +49,15 @@ export function Shell({ me, fresh, open, site, children }: { me: { email: string
 
 /** ⌘K: машины, заявки и разделы в одной строке поиска. */
 function Palette({ pages, onClose }: { pages: Item[]; onClose: () => void }) {
-  const r = useRouter(), [q, setQ] = useState(""), [res, setRes] = useState<{ q: string; cars: Hit[]; leads: Hit[] }>({ q: "", cars: [], leads: [] }), [i, setI] = useState(0), seq = useRef(0), box = useRef<HTMLDivElement>(null);
+  const r = useRouter(), [q, setQ] = useState(""), [res, setRes] = useState<{ q: string; cars: Hit[]; leads: Hit[]; ads: Hit[] }>({ q: "", cars: [], leads: [], ads: [] }), [i, setI] = useState(0), seq = useRef(0), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const s = q.trim(), k = ++seq.current;
-    if (!s) { setRes({ q: "", cars: [], leads: [] }); return; }
+    if (!s) { setRes({ q: "", cars: [], leads: [], ads: [] }); return; }
     const x = setTimeout(() => find(s).then((d) => { if (k === seq.current) setRes({ q: s, ...d }); }, () => {}), 140);
     return () => clearTimeout(x);
   }, [q]);
   const near = pages.filter((p) => p.label.toLowerCase().includes(q.trim().toLowerCase()));
-  const list: (Hit & { g?: GlyphName; h: string })[] = [...res.leads.map((x) => ({ ...x, h: "Заявки", g: "tray" as const })), ...res.cars.map((x) => ({ ...x, h: "Машины" })), ...near.map((p) => ({ href: p.href, title: p.label, sub: "", g: p.g, h: "Разделы" }))];
+  const list: (Hit & { g?: GlyphName; h: string })[] = [...res.leads.map((x) => ({ ...x, h: "Заявки", g: "tray" as const })), ...res.ads.map((x) => ({ ...x, h: "Объявления" })), ...res.cars.map((x) => ({ ...x, h: "Машины" })), ...near.map((p) => ({ href: p.href, title: p.label, sub: "", g: p.g, h: "Разделы" }))];
   useEffect(() => setI(0), [q, res]);
   useEffect(() => { box.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" }); }, [i]);
   const go = (h?: { href: string }) => { if (!h) return; onClose(); r.push(h.href); };

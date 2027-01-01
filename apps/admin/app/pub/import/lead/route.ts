@@ -2,24 +2,17 @@ import { iName } from "@/lib/import/names.ts";
 import { after } from "next/server";
 import { cars } from "../../../../lib/catalog";
 import { log, sql } from "../../../../lib/db";
-import { allow, canView, cors, siteOk } from "../../../../lib/pub";
+import { notify } from "../../../../lib/notify";
+import { allow, canView, cors, ipOf, siteOk } from "../../../../lib/pub";
 import { load } from "../../../../lib/settings";
 
 export const dynamic = "force-dynamic";
 export const OPTIONS = (req: Request) => new Response(null, { status: 204, headers: cors(req) });
 
-/** О заявке в Telegram: только машина и ссылка. Имя и телефон остаются в админке. */
-async function notify(id: number, title: string, chat: string) {
-  const tok = process.env.TG_BOT_TOKEN;
-  if (!tok || !chat) return;
-  await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({ chat_id: chat, text: `Новая заявка № ${id}\n${title}\n${(process.env.ADMIN_URL ?? "").replace(/\/$/, "")}/leads/${id}/`, link_preview_options: { is_disabled: true } }) }).catch(() => {});
-}
 export async function POST(req: Request) {
   const no = (status: number, error: string) => Response.json({ error }, { status, headers: cors(req) });
   if (!siteOk(req)) return no(403, "origin");
-  // адрес берём последним: его дописывает наш nginx, а начало заголовка может прислать кто угодно
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",").pop()!.trim() || "?";
+  const ip = ipOf(req);
   if (!allow(`lead:${ip}`, 5, 3600_000) || !allow("lead", 200, 3600_000)) return no(429, "slow");
   const raw = await req.text();
   if (raw.length > 4000) return no(400, "bad");
@@ -36,6 +29,6 @@ export async function POST(req: Request) {
   const title = `${iName(car)} ${car.y}`;
   const [l] = await sql`insert into leads (car_id, car_title, price_usd, name, phone, contact, message, lang) values (${car.id}, ${title}, ${Math.round(car.k.total)}, ${name}, ${phone}, ${contact}, ${s("message", 500) || null}, ${b.lang === "uz" ? "uz" : "ru"}) returning id`;
   await log(null, "lead_new", `lead:${l.id}`);
-  after(() => notify(l.id, title, set.chat));
+  after(() => notify(set.chat, `Новая заявка № ${l.id}\n${title}`, `/leads/${l.id}/`));
   return Response.json({}, { headers: cors(req) });
 }

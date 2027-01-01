@@ -5,6 +5,7 @@ import { useState } from "react";
 import { accountsOn } from "@/lib/account";
 import { ago } from "@/lib/data";
 import { type Acct, type Settings, store, sync, useStore } from "@/lib/store";
+import { useMyAds } from "@/lib/myads";
 import { Glyph } from "../dots";
 
 function Seg<T extends string>({ value, opts, onPick, label }: { value: T; opts: [T, string][]; onPick: (v: T) => void; label: string }) {
@@ -47,7 +48,7 @@ function Account({ a }: { a: Acct }) {
         <button className="link" style={{ justifySelf: "start" }} onClick={() => setAsk(true)}>{t("Удалить мои данные в dot.avto")}</button>
       ) : (
         <div style={{ display: "grid", gap: 12 }}>
-          <p className="sm" style={{ margin: 0 }}>{t("Удалим избранное, поиски, историю просмотров и настройки на всех устройствах. Аккаунт dot останется.")}</p>
+          <p className="sm" style={{ margin: 0 }}>{t("Удалим ваши объявления с фото, избранное, поиски, историю просмотров и настройки на всех устройствах. Аккаунт dot останется.")}</p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button className="btn sm" disabled={busy || a.expired} onClick={wipe}>{t("Удалить")}</button>
             <button className="btn ghost sm" onClick={() => setAsk(false)}>{t("Отмена")}</button>
@@ -61,7 +62,7 @@ function Account({ a }: { a: Acct }) {
 
 export default function Me() {
   const me = useStore();
-  const s = me.settings;
+  const s = me.settings, mine = useMyAds(accountsOn);
   return (
     <main className="wrap" style={{ maxWidth: 760 }}>
       <div className="page-h"><h1 className="display" style={{ fontSize: "clamp(34px, 5vw, 52px)" }}>{t("Профиль")}</h1></div>
@@ -70,10 +71,11 @@ export default function Me() {
           <section className="blank">
             <Glyph name="user" s="xl" />
             <p className="title" style={{ margin: 0 }}>{accountsOn ? t("Войдите с dot ID") : t("Вход появится скоро")}</p>
-            <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>{t("Один dot ID для notes, browser, avto и forms. После входа избранное, поиски и история просмотров будут на всех ваших устройствах. Сейчас всё хранится на этом устройстве.")}</p>
+            <p className="sm dim" style={{ margin: 0, maxWidth: 480 }}>{t("Один dot ID для notes, browser, avto и forms. После входа можно подать объявление, а избранное и поиски будут на всех ваших устройствах. Сейчас всё хранится на этом устройстве.")}</p>
             {accountsOn && <Link href="/login/" className="btn">{t("Войти с dot ID")}</Link>}
           </section>
         )}
+        {accountsOn && <Link href={me.acct ? "/my/" : "/sell/"} className="panel me-sell"><Glyph name="car" s="lg" /><span><b>{me.acct ? t("Мои объявления") : t("Продать машину")}</b><small>{me.acct ? (mine.ads?.length ? t("Сейчас: {n}", { n: mine.ads.filter((a) => a.status !== "sold").length }) : t("Подать и следить, что с ними")) : t("Подать объявление бесплатно")}</small></span><Glyph name="right" s="sm" /></Link>}
         <section className="panel" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
           <Link href="/saved/" className="link">{t("Избранное")} · {me.fav.length}</Link>
           <Link href="/searches/" className="link">{t("Поиски")} · {me.searches.length}</Link>
@@ -86,7 +88,7 @@ export default function Me() {
         </section>
         <section className="panel" style={{ display: "grid", gap: 10 }}>
           <span className="lbl">{t("о сервисе")}</span>
-          <p className="sm" style={{ margin: 0 }}>{t("dot.avto собирает объявления о продаже машин из Telegram-каналов и групп Узбекистана, склеивает дубли одной машины и сравнивает цену с рынком. Мы не продаём машины: номер продавца берём из его объявления. Удалит объявление — номер пропадёт и у нас.")}</p>
+          <p className="sm" style={{ margin: 0 }}>{t("dot.avto собирает объявления о продаже машин из Telegram-каналов и групп Узбекистана и принимает их от самих продавцов, склеивает дубли одной машины и сравнивает цену с рынком. Мы не продаём машины: номер продавца берём из его объявления. Удалит объявление — номер пропадёт и у нас.")}</p>
         </section>
       </div>
     </main>

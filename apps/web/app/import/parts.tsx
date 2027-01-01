@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { fmt } from "@/lib/data";
+import { fmtTel, telOk } from "@/lib/contact";
 import { getLang, t, useLang } from "@/lib/i18n";
 import { type IRow, type Lead, sendLead } from "@/lib/import/feed";
 import { AGE_L, iName, rangeOf } from "@/lib/import/labels";
@@ -39,15 +40,6 @@ export function Breakdown({ k, rates }: { k: Turnkey; rates: Rates }) {
       <div className="row tot"><b>{t("Под ключ в Ташкенте")}</b><b className="num-s">{fmt(k.total)} $</b></div>
     </div>);
 }
-
-/** «+998 90 123 45 67»: номер сам встаёт по группам; чужой код страны не трогаем. */
-export function fmtTel(v: string) {
-  const d = v.replace(/\D/g, "").slice(0, 15);
-  if (!d || d === "99") return v.startsWith("+") || !d ? "+998 " : `+${d}`;
-  if (!d.startsWith("998")) return d.length <= 3 && "998".startsWith(d) ? "+998 " : `+${d}`;
-  return ["+998", d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(" ") + (d.length === 3 ? " " : "");
-}
-const telOk = (v: string) => { const d = v.replace(/\D/g, ""); return d.startsWith("998") ? d.length === 12 : d.length >= 9; };
 
 const ERR = { slow: "Слишком много заявок подряд. Попробуйте через час.", bad: "Проверьте имя и телефон.", net: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз." } as Record<string, string>;
 /** Заявка на машину: уходит в админку. Рядом — телефон и Telegram, если заданы там же. */

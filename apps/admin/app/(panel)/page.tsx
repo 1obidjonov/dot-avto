@@ -2,7 +2,7 @@ import Link from "next/link";
 import { need } from "../../lib/auth";
 import { PHOTO, cars, onSale } from "../../lib/catalog";
 import { sql } from "../../lib/db";
-import { CONTACT, LEAD1, LOW, day, n, pl, since, usd, when } from "../../lib/labels";
+import { CONTACT, LEAD1, LOW, day, n, pl, since, waits, usd, when } from "../../lib/labels";
 import { load } from "../../lib/settings";
 import { iName } from "@/lib/import/names.ts";
 import { Glyph } from "@/app/dots";
@@ -12,11 +12,12 @@ import { type Dot, Stock } from "./stock";
 
 export default async function Home() {
   const me = await need();
-  const [{ s, markup, rates, usdCny, ready }, all, [run], leads, [c], [team]] = await Promise.all([
+  const [{ s, markup, rates, usdCny, ready }, all, [run], leads, [c], [team], [ads]] = await Promise.all([
     load(), cars({ live: true }), sql`select * from import_runs order by id desc limit 1`,
     sql`select l.id, l.car_title, l.name, l.status, l.contact, l.price_usd, l.created_at, i.photos[1] as ph from leads l left join import_cars i on i.id = l.car_id where l.status in ('new', 'work') order by (l.status = 'new') desc, l.created_at desc limit 5`,
     sql`select count(*) filter (where status = 'new')::int as fresh, count(*) filter (where status = 'work')::int as work, count(*) filter (where status = 'won' and updated_at > now() - interval '30 days')::int as won, min(created_at) filter (where status = 'new') as oldest from leads`,
     sql`select count(*) filter (where role <> 'owner' and not blocked)::int as n from admin_users`,
+    sql`select count(*)::int as n, min(updated_at) as oldest from ads where status = 'review'`,
   ]);
   const show = all.filter(onSale), week = Date.now() - 7 * 864e5, first = Math.min(...show.map((x) => +x.first_seen));
   const dots: Dot[] = show.map((x) => ({ id: x.id, t: `${iName(x)} ${x.y}`, p: x.k.total, e: x.p - x.cost, d: x.diff, ph: x.photos[0], f: x.f, low: x.diff != null && x.diff <= LOW, pin: x.pinned, fresh: +x.first_seen > week && +x.first_seen > first + 6 * 36e5 }));
@@ -34,6 +35,7 @@ export default async function Home() {
     <header className="a-hero"><div><p className="dim">{day(new Date()).replace(/^./, (x) => x.toUpperCase())}</p><h1 className="display">{h}</h1></div>
       {c.fresh > 0 ? <Link className="btn" href="/leads/">Ответить<span className="wait">ждёт {since(c.oldest)}</span></Link> : c.work > 0 ? <Link className="btn soft" href="/leads/">В работе {n(c.work)}</Link> : null}</header>
 
+    {ads.n > 0 && <section className="a-queue"><Link href="/ads/"><Wait /><span className="ph"><Glyph name="doc" s="md" /></span><span className="w"><b>{n(ads.n)} {pl(ads.n, "объявление", "объявления", "объявлений")} на проверке</b><small>Продавцы подали на сайте</small></span><span className="s new">{waits(ads.oldest)}</span></Link></section>}
     {leads.length > 0 && <section className="a-queue">{leads.map((l) => <Link key={l.id} href={`/leads/${l.id}/`}><Wait />
       <span className="ph">{l.ph ? <img src={PHOTO + l.ph} alt="" referrerPolicy="no-referrer" className="ok" /> : <Glyph name="car" s="md" />}</span>
       <span className="w"><b>{l.name}</b><small>{l.car_title ?? "Без машины"}</small></span>

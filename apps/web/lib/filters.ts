@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 // Фильтры ленты: состояние, применение, счётчики по вариантам (фасеты), подписи активных фильтров.
-import { type Car, LOW, TRANS, ageDays, fmt, isRs } from "./data";
+import { type Car, LOW, TRANS, ageDays, fmt, isOwn, isRs } from "./data";
 import type { marketIndex } from "./data";
 
 export type F = {
@@ -64,7 +64,8 @@ export function matcher(f: F, market: ReturnType<typeof marketIndex>, skip?: FKe
 
 export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
   const by: Record<string, (a: Car, b: Car) => number> = {
-    new: (a, b) => (b.d ?? "").localeCompare(a.d ?? ""),
+    // поданные у нас — выше собранных (решение владельца), внутри каждой группы — по дате
+    new: (a, b) => Number(isOwn(b.id)) - Number(isOwn(a.id)) || (b.d ?? "").localeCompare(a.d ?? ""),
     cheap: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9),
     dear: (a, b) => (b.p ?? 0) - (a.p ?? 0),
     year: (a, b) => (b.y ?? 0) - (a.y ?? 0) || (b.d ?? "").localeCompare(a.d ?? ""),

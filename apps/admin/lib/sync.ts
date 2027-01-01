@@ -1,11 +1,11 @@
 // Каталог Uxin (export.xin.com) и курсы ЦБ → import_cars, app_settings.fx. Запуск: npm run sync, кнопка в админке или таймер на сервере.
 import { randomInt } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { engineOf } from "../../web/lib/import/customs.ts";
 import { canImport } from "../../web/lib/import/types.ts";
 import { bodyOf, canonicalBrand, canonicalColor, canonicalModel, cleanTrim, modelByZh, tidyName, translateTrim } from "../../web/lib/import/names.ts";
 import { sql, TEST } from "./db.ts";
 import { PHOTO } from "./catalog.ts";
+import { listings } from "./local.ts";
 import { load, save } from "./settings.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,8 +63,7 @@ function trimOf(c: Any, brand: string, model: string) {
 
 /** Сколько просят за такую же машину в Узбекистане: медиана по году ±1, не меньше трёх объявлений. */
 async function market() {
-  const src = process.env.MARKET_JSON || "../web/public/data/listings.json";
-  const items: Any[] = (/^https?:/.test(src) ? await get(src) : JSON.parse(await readFile(src, "utf8"))).items;
+  const items: Any[] = await listings();
   const norm = (s?: string) => (s ?? "").toLowerCase().replace(/[^a-z0-9а-я]/g, "");
   // гибриды продавцы не различают, газ — это тот же бензин
   const kind = (f: string) => (({ electric: "ev", ev: "ev", hybrid: "h", phev: "h", erev: "h", diesel: "d", petrol: "p", gas_petrol: "p", methane_petrol: "p" }) as Record<string, string>)[f];

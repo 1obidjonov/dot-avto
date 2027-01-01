@@ -1,4 +1,4 @@
-// Сборка на Vercel: создаёт таблицы админки в пустой базе. На сервере в Узбекистане таблицы ставит dotavto.cli migrate.
+// Таблицы аккаунтов, объявлений и админки. Сборка на Vercel запускает это сама, на своём сервере — руками перед запуском.
 import { readFileSync } from "node:fs";
 import { sql } from "../lib/db.ts";
 import { runSync } from "../lib/sync.ts";
@@ -7,10 +7,13 @@ if (!process.env.DATABASE_URL) console.log("DATABASE_URL не задан: таб
 else {
   await sql.begin(async (t) => {
     await t`select pg_advisory_xact_lock(5005)`;
-    const [r] = await t`select to_regclass('admin_users') as ok`;
-    if (r.ok) return console.log("таблицы уже есть");
-    await t.unsafe(readFileSync(new URL("../../../db/migrations/005_admin.sql", import.meta.url), "utf8"));
-    console.log("таблицы созданы");
+    // таблица из файла есть — файл уже применён
+    for (const [table, file] of [["admin_users", "005_admin"], ["users", "004_accounts"], ["ads", "006_ads"]]) {
+      const [r] = await t`select to_regclass(${table}) as ok`;
+      if (r.ok) continue;
+      await t.unsafe(readFileSync(new URL(`../../../db/migrations/${file}.sql`, import.meta.url), "utf8"));
+      console.log("таблицы созданы:", file);
+    }
   });
   // первая загрузка: каталог и наценка, с которой владелец начинает; дальше всё меняется в админке
   const [{ n }] = await sql`select count(*)::int as n from import_cars where photos <> '{}'`;

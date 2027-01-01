@@ -10,6 +10,7 @@ import { probe } from "@/lib/photo";
 import { BUDGETS, type BannerId, type ColStat, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
 import { DotHisto, Glyph } from "./dots";
 import { Count, DotField, Strip, useInView } from "./field";
+import { CarScene } from "./scene";
 import { CarCard, CardSkeleton } from "./ui";
 
 type Stats = ReturnType<typeof homeStats>;
@@ -227,6 +228,16 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
         <Glyph name="right" s="md" />
         <span className="one"><i /></span>
       </div>
+    </section>
+  );
+  if (id === "sell") return (
+    <section className="ban">
+      <div className="ban-t">
+        <p className="ban-h">{t("Продаёте машину?")}</p>
+        <p className="sm ban-p">{t("Подайте объявление бесплатно. Сразу видно, за сколько продают такие же, а ваше стоит выше собранных из каналов.")}</p>
+        <Link href="/sell/" className="btn">{t("Подать объявление")}</Link>
+      </div>
+      <CarScene className="ban-sc" mode="lit" />
     </section>
   );
   return (

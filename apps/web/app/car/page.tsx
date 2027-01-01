@@ -3,8 +3,9 @@ import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { type Car, carName, fmt } from "@/lib/data";
-import { useFeed } from "@/lib/feed";
+import { type Car, carName, fmt, isOwn } from "@/lib/data";
+import { loadFeed, useFeed } from "@/lib/feed";
+import { ownCar } from "@/lib/own";
 import { Glyph } from "../dots";
 import { CarSkeleton } from "./skeleton";
 import { CarView } from "./view";
@@ -27,7 +28,8 @@ function Car_() {
     setC(undefined);
     if (!Number.isFinite(id) || id <= 0) { setC(null); return; }
     let live = true;
-    shard(id).then((m) => { if (live) setC(m.get(id) ?? null); });
+    if (isOwn(id)) loadFeed().then((f) => ownCar(id, f.rate)).then((x) => { if (live) setC(x); }).catch(() => { if (live) setC(null); });
+    else shard(id).then((m) => { if (live) setC(m.get(id) ?? null); });
     return () => { live = false; };
   }, [id]);
   useEffect(() => {

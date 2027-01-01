@@ -262,6 +262,9 @@ export const store = {
     store.forget();
   },
 
+  /** Сервер ответил, что сеанс закончился. */
+  expire() { setAcct({ expired: true, err: null }); },
+
   /** Убрать аккаунт с устройства без запросов к серверу. */
   forget() {
     const kept = readKept();

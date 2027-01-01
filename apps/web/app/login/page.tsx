@@ -48,11 +48,12 @@ export default function Login() {
     if (!p) { setStep({ s: "err", why: ERR.state }); return; }
     setStep({ s: "busy" });
     api.redeem(code, p.verifier).then(
-      ({ token, user }) => {
+      ({ token, user, created }) => {
         const n = deviceData();
         const known = me.acct && me.acct.user.id === user.id;
-        if (n && !known) { setStep({ s: "ask", token, user, back: p.back, n }); return; }
-        void store.signIn(token, user, false);
+        // новый аккаунт пуст: переносим без вопросов
+        if (n && !known && !created) { setStep({ s: "ask", token, user, back: p.back, n }); return; }
+        void store.signIn(token, user, created);
         router.replace(p.back);
       },
       (e) => setStep({ s: "err", why: ERR[e instanceof ApiError ? (e.status === 0 ? "net" : e.code) : "net"] ?? "Не получилось войти. Попробуйте ещё раз." }),
@@ -114,7 +115,7 @@ export default function Login() {
       {head("Вход")}
       <section className="blank">
         <p className="title" style={{ margin: 0 }}>{step.s === "busy" ? t("Входим…") : t("Войти с dot ID")}</p>
-        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для notes, browser, avto и forms. dot.avto узнает только вашу почту. После входа избранное, поиски и история просмотров будут на всех ваших устройствах.")}</p>
+        <p className="sm dim" style={{ margin: 0 }}>{t("Один dot ID для notes, browser, avto и forms. dot.avto узнает только вашу почту. После входа можно подать объявление, а избранное и поиски будут на всех ваших устройствах.")}</p>
         {step.s === "err" && <p className="sm" style={{ margin: 0, color: "var(--acc)" }}>{t(step.why)}</p>}
         <button className="btn" disabled={busy} onClick={() => go()}>{busy ? t("Открываю dot ID…") : t("Войти с dot ID")}</button>
       </section>

@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300; // «Обновить машины» работает в фоне после ответа
 export default async function Panel({ children }: { children: React.ReactNode }) {
   const me = await need();
-  const [[{ n }], { s }] = await Promise.all([sql`select count(*)::int as n from leads where status = 'new'`, load()]);
-  return <Shell me={{ email: me.email, role: me.role }} fresh={n} open={s.open} site={siteUrl("/import/", s.open)}>{children}</Shell>;
+  const [[{ n, ads }], { s }] = await Promise.all([sql`select (select count(*)::int from leads where status = 'new') as n, (select count(*)::int from ads where status = 'review') as ads`, load()]);
+  return <Shell me={{ email: me.email, role: me.role }} fresh={n} ads={ads} open={s.open} site={siteUrl("/import/", s.open)}>{children}</Shell>;
 }

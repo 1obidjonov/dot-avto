@@ -371,3 +371,8 @@
 .a-wait { position: fixed; z-index: 70; top: 10px; left: 50%; display: flex; gap: 6px; padding: 8px 12px; margin: 0 0 0 -34px; border-radius: 14px; background: var(--fg); animation: fade 0.2s 0.15s backwards; }
 .a-wait i { width: 6px; height: 6px; margin: 0; border-radius: 50%; background: var(--bg); animation: blink 1s infinite; }
 .a-wait i:nth-child(2) { animation-delay: 0.1s; } .a-wait i:nth-child(3) { background: var(--acc); animation-delay: 0.2s; } .a-wait i:nth-child(4) { animation-delay: 0.3s; } .a-wait i:nth-child(5) { animation-delay: 0.4s; }
+
+/* ── объявления ───────────────────────────────────── */
+.ad-tx { margin: 12px 0 0; max-width: 65ch; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.ad-no { display: grid; gap: 14px; }
+.ad-no .chips { gap: 8px; }

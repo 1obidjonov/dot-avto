@@ -20,6 +20,7 @@ export type Car = {
   // машины из Китая (id отрицательный, чтобы не совпасть с местными; цена — под ключ)
   b?: string; pl?: 1; top?: boolean; m?: Market;
 };
+export { isOwn } from "./ad";
 /** Страница машины: у машин из Китая — своя. */
 export const isImp = (id: number) => id < 0;
 export const carHref = (id: number) => (isImp(id) ? `/import/car/?id=${-id}` : `/car/?id=${id}`);

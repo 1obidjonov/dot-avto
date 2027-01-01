@@ -107,10 +107,12 @@ async function share(title: string) {
 }
 
 /** Главная кнопка: позвонить продавцу. Номера нет или узнать не вышло — открыть исходное объявление. */
-export function Call({ k, url, short, tab }: { k: Contact | null | undefined; url: string; short?: boolean; tab?: number }) {
+export function Call({ k, url, short, tab }: { k: Contact | null | undefined; url?: string; short?: boolean; tab?: number }) {
   if (k === undefined) return <span className="btn wait" role="status" aria-label={t("Узнаём номер")}>{t("Позвонить")}<DotLoader /></span>;
   if (k?.phones.length) return <a className="btn" href={`tel:${k.phones[0].n}`} tabIndex={tab}>{t("Позвонить")}<Glyph name="phone" s="sm" /></a>;
   if (k?.tg) return <a className="btn" href={`https://t.me/${k.tg}`} target="_blank" rel="noopener" tabIndex={tab}>{t("Написать")}<Glyph name="ext" s="sm" /></a>;
+  // объявление подано у нас, исходного поста нет: не ответил сервер — спросим ещё раз
+  if (!url) return k?.state === "sold" || k?.state === "gone" ? <button className="btn" disabled>{t("Объявление снято")}</button> : <button className="btn" onClick={() => location.reload()} tabIndex={tab}>{t("Показать номер")}<Glyph name="sync" s="sm" /></button>;
   return <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={tab}><span>{k?.state === "sold" || k?.state === "gone" ? t("Объявление") : <>{t("Связаться")}{!short && <span className="long"> {t("с продавцом")}</span>}</>}</span><Glyph name="ext" s="sm" /></a>;
 }
 /** Все номера продавца строками или честно: продано, объявление сняли. */

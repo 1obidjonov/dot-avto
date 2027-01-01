@@ -12,9 +12,14 @@ const TABS: { href: string; label: string; g: GlyphName; key?: "fav" | "searches
   { href: "/", label: "Главная", g: "feed" },
   { href: "/cars/", label: "Каталог", g: "search" },
   { href: "/saved/", label: "Избранное", g: "heart", key: "fav" },
-  { href: "/searches/", label: "Поиски", g: "bell", key: "searches" },
   { href: "/me/", label: "Профиль", g: "user" },
 ];
+const SEARCHES: (typeof TABS)[number] = { href: "/searches/", label: "Поиски", g: "bell", key: "searches" };
+/** Подача объявления есть только там, где включён вход. */
+const SELL: (typeof TABS)[number] = { href: "/sell/", label: "Продать", g: "plus" };
+/** Телефон: «Продать» посередине, поиски — в избранном и профиле. Компьютер: в шапке без главной и профиля. */
+const PHONE = accountsOn ? [...TABS.slice(0, 2), SELL, ...TABS.slice(2)] : [...TABS.slice(0, 3), SEARCHES, TABS[3]];
+const DESK = [...TABS.slice(1, 3), SEARCHES];
 
 /** В разделе «Из Китая» меню то же, только первым стоит сам раздел. */
 const IMPORT_TABS: typeof TABS = [
@@ -57,10 +62,10 @@ function Frame({ children }: { children: React.ReactNode }) {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   });
-  const imp = path.startsWith("/import"), tabs = imp ? IMPORT_TABS : TABS;
-  const isOn = (href: string) => (href === "/import/" ? imp : href === "/" ? path === "/" : path.startsWith(href.replace(/\/$/, "")));
+  const imp = path.startsWith("/import"), tabs = imp ? IMPORT_TABS : PHONE;
+  const isOn = (href: string) => (href === "/import/" ? imp : href === "/" ? path === "/" : href === "/me/" ? path.startsWith("/me") || path.startsWith("/my") : path.startsWith(href.replace(/\/$/, "")));
   const count = (k?: "fav" | "searches") => (k === "fav" ? s.fav.length : k === "searches" ? s.searches.length : 0);
-  const onCar = path.startsWith("/car/") || path.startsWith("/import/car/");
+  const onCar = path.startsWith("/car/") || path.startsWith("/import/car/") || path.startsWith("/sell/"); // внизу своя панель
 
   return (
     <>
@@ -68,13 +73,14 @@ function Frame({ children }: { children: React.ReactNode }) {
         <div className="wrap">
           <Link href="/" aria-label={t("dot.avto — на главную")}><Brand /></Link>
           <nav className="nav" aria-label={t("Разделы")}>
-            {(imp ? tabs : TABS.slice(1, 4)).map((x) => (
+            {(imp ? tabs : DESK).map((x) => (
               <Link key={x.href} href={x.href} className={isOn(x.href) ? "on" : ""} aria-current={isOn(x.href) ? "page" : undefined}>
                 {t(x.label)}{count(x.key) > 0 && <span className="cnt">{count(x.key)}</span>}
               </Link>))}
           </nav>
           <div className="end">
             <LangSwitch />
+            {accountsOn && !path.startsWith("/sell/") && <Link href="/sell/" className="btn sm t-sell"><Glyph name="plus" s="xs" />{t("Подать объявление")}</Link>}
             {s.acct
               ? <Link href="/me/" className="btn ghost sm" aria-current={isOn("/me/") ? "page" : undefined} title={s.acct.user.email}><Glyph name="user" s="sm" />{s.acct.user.email.split("@")[0].slice(0, 14)}</Link>
               : <Link href={accountsOn ? `/login/?back=${encodeURIComponent(path)}` : "/me/"} className="btn ghost sm" aria-current={isOn("/me/") || isOn("/login/") ? "page" : undefined}><Glyph name="user" s="sm" />{t("Войти")}</Link>}
@@ -82,12 +88,12 @@ function Frame({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {children}
-      {path !== "/" && <Footer />}{/* главная бесконечная: подвала у неё нет */}
+      {path !== "/" && !path.startsWith("/sell/") && <Footer />}{/* главная бесконечная: подвала у неё нет */}
       <div className="pad-tabs" />
       <nav className={`tabs ${hide && !onCar ? "hide" : ""}`} aria-label={t("Меню")} style={onCar ? { display: "none" } : undefined}>
         {tabs.map((x) => (
-          <Link key={x.href} href={x.href} className={isOn(x.href) ? "on" : ""} aria-current={isOn(x.href) ? "page" : undefined}>
-            <Glyph name={x.g} s="md" />{t(x.label)}
+          <Link key={x.href} href={x.href} className={`${isOn(x.href) ? "on" : ""} ${x.href === "/sell/" ? "add" : ""}`} aria-current={isOn(x.href) ? "page" : undefined}>
+            {x.href === "/sell/" ? <span><Glyph name={x.g} s="sm" /></span> : <Glyph name={x.g} s="md" />}{t(x.label)}
             {x.key === "fav" && count(x.key) > 0 && <span className="badge">{count(x.key)}</span>}
           </Link>))}
       </nav>
@@ -99,7 +105,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 const FOOT: { h: string; links: [string, string][] }[] = [
   { h: "каталог", links: [["Все машины", "/cars/"], ["Свежие за сутки", "/cars/?age=1"], ["Дешевле рынка", "/cars/?low=1&sort=deal"], ["Чистая краска", "/cars/?pz=1"], ["Почти новые", "/cars/?yFrom=2023&kmTo=30000"]] },
   { h: "модели", links: [["Gentra", "/cars/?md=Gentra"], ["Cobalt", "/cars/?md=Cobalt"], ["Nexia", "/cars/?md=Nexia"], ["Spark", "/cars/?md=Spark"], ["Malibu", "/cars/?md=Malibu"], ["Tracker", "/cars/?md=Tracker"]] },
-  { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Профиль", "/me/"]] },
+  { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Мои объявления", "/my/"], ["Подать объявление", "/sell/"], ["Профиль", "/me/"]] },
 ];
 const FAMILY: [string, string][] = [["dot notes", "https://dot-notes-silk.vercel.app"], ["dot browser", "https://getdotbrowser.vercel.app"], ["dot forms", "https://dot-forms.vercel.app"], ["dot ID", DOT]];
 
@@ -111,7 +117,7 @@ function Footer() {
         <div className="f-cols">
           <div className="f-about">
             <Brand />
-            <p className="sm dim">{t("Все объявления о продаже машин в Узбекистане — из Telegram-каналов и групп. Одна машина — одна карточка, цена сравнивается с рынком. Продавцу можно позвонить прямо отсюда.")}</p>
+            <p className="sm dim">{t("Все объявления о продаже машин в Узбекистане — из Telegram-каналов, групп и от самих продавцов. Одна машина — одна карточка, цена сравнивается с рынком. Продавцу можно позвонить прямо отсюда.")}</p>
           </div>
           {FOOT.map((c) => (
             <nav key={c.h} className="f-col" aria-label={t(c.h)}>

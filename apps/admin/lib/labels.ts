@@ -1,10 +1,12 @@
 export const FUEL: Record<string, string> = { ev: "электро", phev: "гибрид с розеткой", erev: "электро с генератором", hybrid: "гибрид", petrol: "бензин", diesel: "дизель" };
 export const LEAD: Record<string, string> = { new: "Новые", work: "В работе", won: "Продано", lost: "Отказ" };
 export const LEAD1: Record<string, string> = { new: "Новая", work: "В работе", won: "Продано", lost: "Отказ" };
+export const AD: Record<string, string> = { review: "На проверке", live: "На сайте", rejected: "Отклонено", hidden: "Скрыто продавцом", sold: "Продана" };
 export const CONTACT: Record<string, string> = { call: "Звонок", telegram: "Telegram", whatsapp: "WhatsApp" };
 export const ROLE: Record<string, string> = { owner: "Владелец", manager: "Менеджер" };
 export const BAN: Record<string, string> = { age: "Слишком старая для ввоза", euro: "Ниже Евро-4", cargo: "Не легковая: другая пошлина" };
 export const ACT: Record<string, string> = {
+  ad_new: "Новое объявление", ad_ok: "Объявление опубликовано", ad_no: "Объявление отклонено", ad_del: "Продавец удалил объявление", user_block: "Продавец заблокирован", user_unblock: "Продавец разблокирован",
   login: "Вход", login_denied: "Чужой пытался войти", "2fa_on": "Подключено приложение с кодами", code_fail: "Неверный код",
   markup: "Наценка", settings: "Настройки", open: "Раздел «Из Китая» открыт", close: "Раздел «Из Китая» закрыт",
   car: "Машина", lead_new: "Новая заявка с сайта", lead: "Заявка", lead_del: "Заявка удалена", sync: "Обновление машин",
@@ -20,6 +22,7 @@ export const hm = (d: Date | string) => new Date(d).toLocaleTimeString("ru-RU", 
 export const pl = (v: number, a: string, b: string, c: string) => { const x = Math.abs(v) % 100, y = x % 10; return x > 10 && x < 20 ? c : y === 1 ? a : y > 1 && y < 5 ? b : c; };
 /** Сколько прошло: «5 мин», «3 ч», «2 дня». */
 export const since = (d: Date | string | number, now = Date.now()) => { const m = Math.max(0, Math.round((now - +new Date(d)) / 6e4)); return m < 1 ? "только что" : m < 60 ? `${m} мин` : m < 1440 ? `${Math.floor(m / 60)} ч` : `${Math.floor(m / 1440)} ${pl(Math.floor(m / 1440), "день", "дня", "дней")}`; };
+export const waits = (d: Date | string) => { const s = since(d); return s === "только что" ? s : `ждёт ${s}`; };
 export const nick = (email?: string | null) => email?.split("@")[0] ?? "";
 /** Как на сайте: «ниже рынка» — от 10%. */
 export const LOW = -0.1;

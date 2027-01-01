@@ -13,7 +13,7 @@ const OWNERS = () => (process.env.OWNER_EMAILS ?? "").split(",").map((s) => s.tr
 const PROD = process.env.NODE_ENV === "production" && !process.env.INSECURE_COOKIE;
 const COOKIE = PROD ? "__Host-avto-adm" : "avto-adm";
 
-async function dot(body: object): Promise<Record<string, unknown> | null> {
+export async function dot(body: object): Promise<Record<string, unknown> | null> {
   try {
     const r = await fetch(`${DOT}/api/connect`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000), cache: "no-store" });
     return r.status >= 500 ? null : await r.json();

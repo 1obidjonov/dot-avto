@@ -8,6 +8,9 @@ import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/type
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
 import { parse, parseAbozor, parsePhotos, postOk } from "../lib/contact.ts";
+import { kind } from "../lib/ads.ts";
+import { opOk } from "../lib/mine.ts";
+import { check, recheck, tidy } from "../../web/lib/ad.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
 
 const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
@@ -126,4 +129,30 @@ test("A-bozor: номер берём только из описания прод
   assert.equal(parseAbozor(two, "9")?.state, "none");
   assert.equal(parseAbozor(two, "10"), null);
   assert.ok(postOk("a-bozor.uz/123") && !postOk("b-bozor.uz/123") && !postOk("a-bozor.uz/1/2"));
+});
+
+const AD = { mk: "Chevrolet", md: "Gentra", y: 2020, km: 85000, price: 11800, cur: "usd", f: "gas_petrol", tr: "automatic", e: 1.5, rg: "Ташкент", name: "Али", phone: "+998 90 123 45 67", ph: ["a".repeat(22)] };
+test("объявление: чужие поля и значения отбрасываем, телефон и Telegram приводим к виду", () => {
+  const a = tidy({ ...AD, tg: "https://t.me/avto_uz", status: "live", cl: "<b>", pos: 9, tx: "раз\n\n\n\nдва\u202e" });
+  assert.deepEqual([a.phone, a.tg, a.cl, a.pos, a.tx, "status" in a], ["+998901234567", "avto_uz", "", null, "раз\n\nдва", false]);
+  assert.deepEqual(check(a), []);
+});
+test("объявление: чего не хватает и где ошибка в цене", () => {
+  assert.deepEqual(check(tidy({})).map(([k]) => k), ["car", "y", "km", "ph", "price", "f", "tr", "rg", "name", "phone"]);
+  assert.equal(check(tidy({ ...AD, cur: "uzs" }))[0][1], "Слишком мало для цены в сумах");
+  assert.equal(check(tidy({ ...AD, price: 140_000_000 }))[0][1], "Слишком много для цены в долларах");
+  assert.equal(tidy({ ...AD, f: "electric" }).e, null);
+  assert.equal(tidy({ ...AD, mk: "BYD", pos: 3 }).pos, null);
+});
+test("объявление: цену и телефон меняем без проверки, фото и текст — с проверкой", () => {
+  const a = tidy(AD), b = (p: object) => recheck(a, tidy({ ...AD, ...p }));
+  assert.deepEqual([b({ price: 11000, km: 86000, phone: "+998901112233" }), b({ ph: [] }), b({ tx: "новое" }), b({ ph: ["b".repeat(22)] })], [false, false, true, true]);
+});
+test("фото: верим началу файла, а не названию", () => {
+  assert.equal(kind(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), "image/jpeg");
+  assert.equal(kind(new TextEncoder().encode("RIFF1234WEBPVP8 ")), "image/webp");
+  assert.equal(kind(new TextEncoder().encode("<svg onload=1>")), null);
+});
+test("синхронизация: принимаем только известные записи", () => {
+  assert.deepEqual([{ k: "fav", id: "1", v: { at: 1 }, t: 1 }, { k: "fav", id: "1", v: {}, t: 1 }, { k: "set", id: "cur", v: "eur", t: 1 }, { k: "set", id: "cur", v: "uzs", t: 1 }, { k: "x", id: "1", v: null, t: 1 }].map(opOk), [true, false, false, true, false]);
 });

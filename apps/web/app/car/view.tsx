@@ -1,6 +1,6 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isRs, isSite, marketIndex, place, plural } from "@/lib/data";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isOwn, isRs, isSite, marketIndex, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
@@ -49,15 +49,15 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   if (x.kredit) terms.push(["cal", "Кредит или рассрочка", "возможны"]);
   if (x.gen) terms.push(["doc", "Генеральная доверенность", "оформит"]);
 
-  const sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
+  const own = isOwn(c.id), sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
   const prices = [...new Set(sources.map((s) => s.p).filter(Boolean))] as number[];
   const onSale = c.fd ? Math.floor(ageDays(c.fd)) : 0;
   const similar = c.md === OTHER_MODEL ? [] : items
     .filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && (!c.y || !y.y || Math.abs(y.y - c.y) <= 1))
     .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
-    .slice(0, 8).map(lite);
+    .slice(0, 8).map((y) => (isOwn(y.id) ? y : lite(y)));
   const full = original(c.tx ?? "");
-  const me = lite(c);
+  const me = own ? { ...lite(c), ph: c.ph.slice(0, 1).map((u) => `${u}s/`) } : lite(c);
   // длиннее — это уже не пометка к цене, а всё объявление одной строкой: оно есть в описании
   const note = c.pn && c.pn.length <= 80 ? clean(c.pn).replace(/\$|сум|so.?m|(?<!\p{L})(?:nar[xh]i?|нархи?|цена|narxlari)(?!\p{L})[\s:–-]*/giu, "").trim() : "";
 
@@ -77,7 +77,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             <Price p={c.p} rate={rate} big />
             {isRs(c) && <p className="sm" style={{ margin: 0 }}><span className="mk rs"><i />{t("рассрочка")}</span> {t("Это не вся цена: остальное платят частями. Сроки и платежи — в описании продавца.")}</p>}
             {(x.torg || note) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", note].filter(Boolean).join(" · ")}</span>}
-            <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url!} />} />
+            <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url} />} />
             <Phones k={contact} site={sources.find((s) => isSite(s.src))?.src} />
             {m && (
               <div className="mkt">
@@ -134,6 +134,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Где продаётся")}</h2>
               <span className="sm dim">{onSale >= 1 ? t("В продаже {n} {u}", { n: onSale, u: plural(onSale, "день", "дня", "дней") }) : t("Появилась сегодня")}{sources.length > 1 ? ` · ${t("в {n} {u}", { n: sources.length, u: plural(sources.length, "месте", "местах", "местах") })}` : ""}</span></div></div>
             <div className="panel">
+            {own ? <p className="own-s"><Glyph name="user" s="sm" /><span><b>{t("Объявление подал сам продавец")}</b><span className="sm dim">{t("Оно есть только на dot.avto. Номер и цену указал продавец.")}</span></span></p> : <>
             {prices.length > 1 && <p className="sm" style={{ margin: "0 0 8px" }}>{t("Цена в разных объявлениях отличается: {p}.", { p: prices.map((p) => `${fmt(p)} $`).join(` ${t("и")} `) })}</p>}
             <div className="srcs">
               {sources.map((s) => (
@@ -142,7 +143,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
                   <span style={{ display: "grid", gap: 4 }}><span className="mono">{isSite(s.src) ? s.src : `t.me/${s.src}`}</span><span className="xs dim">{ago(s.d)}</span></span>
                   <span style={{ display: "flex", alignItems: "center", gap: 12 }}>{s.p && <span className="p tnum">{fmt(s.p)} $</span>}<Glyph name="ext" s="sm" /></span>
                 </a>))}
-            </div>
+            </div></>}
             </div>
           </section></Reveal>
 
@@ -162,7 +163,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
           <div className="hscroll">{similar.map((s, i) => <CarCard key={s.id} c={s} m={market(s)} rate={rate} i={i} />)}</div>
         </section>)}
 
-      <BuyBar c={me} call={<Call k={contact} url={c.url!} short />} rate={rate} />
+      <BuyBar c={me} call={<Call k={contact} url={c.url} short />} rate={rate} />
     </main>
   );
 }

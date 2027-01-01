@@ -6,12 +6,13 @@ NUM = r"(?:\d[\d\s.,\-]*|nol|bir|ikki|uch|to.?rt|besh|olti|yetti|sakkiz|to.?qqiz
 mask = lambda s: re.sub(r"(?:\+?\d[\s\-.,]*){7,}", " [номер] ", re.sub(rf"(?:\b{NUM}[\s,.\-]*){{6,}}", " [номер] ", s, flags=re.I))
 def get(url): return u.urlopen(u.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read()
 t = time.time()
-if "/" in M:
-    subprocess.run(["ct2-transformers-converter", "--model", M, "--output_dir", "m", "--quantization", "int8", "--copy_files", "preprocessor_config.json"], check=True)
+CT = M.endswith("ct2")
+if "/" in M and not CT:
+    subprocess.run(["ct2-transformers-converter", "--model", M, "--output_dir", "m", "--quantization", "int8", "--copy_files", "preprocessor_config.json", "--force"], check=True)
 from faster_whisper import WhisperModel
 from huggingface_hub import model_info
 if "/" in M: i = model_info(M); print("лицензия", i.card_data and i.card_data.get("license"), i.downloads, i.sha)
-w = WhisperModel("m" if "/" in M else M, device="cpu", compute_type="int8", cpu_threads=4)
+w = WhisperModel("m" if "/" in M and not CT else M, device="cpu", compute_type="int8", cpu_threads=4)
 print("модель готова", round(time.time() - t))
 for p in POSTS:
     h = get(f"https://t.me/{p}?embed=1&mode=tme").decode()

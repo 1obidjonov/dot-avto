@@ -6,7 +6,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { model: ["turbo", "islomov/navaistt_v1_medium", "large-v3"] } }
+    strategy: { fail-fast: false, matrix: { model: ["islomov/rubaistt_v2_medium", "Kotib/uzbek_stt_v1", "hostmepanda/whisper-large-v3-turbo-uzbek-ct2", "yuldashev222/uzbek_stt_v1-ct2"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

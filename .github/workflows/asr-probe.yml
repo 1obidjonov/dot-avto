@@ -1,0 +1,13 @@
+# Временная проба: распознаём узбекскую речь в круглешках. Удалить после выбора модели.
+name: asr-probe
+on: { push: { branches: [claude/loving-edison-ft1m8v], paths: [".github/workflows/asr-probe.yml", "workers/tools/asr_probe.py"] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { model: ["turbo", "islomov/navaistt_v1_medium", "large-v3"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --with faster-whisper --with "transformers<5" --with torch --index https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match python workers/tools/asr_probe.py "${{ matrix.model }}"

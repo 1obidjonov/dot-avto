@@ -15,9 +15,17 @@ export async function bot<T = State>(body: object): Promise<T | null> {
   if (!alertsOn()) return null;
   try {
     const r = await fetch(`${BOT}/api/tg/avto`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    if (!r.ok && r.status !== 404) console.warn("dot bot", r.status); // 401 — ключи AVTO_KEY в проектах разошлись
     return r.ok ? await r.json() : null;
-  } catch { return null; }
+  } catch (e) { console.warn("dot bot", (e as Error).message); return null; }
 }
+
+/** Связь с ботом dot: «ok», если ключ подошёл (человека с таким id нет, это и есть ожидаемый ответ). */
+export const ping = async () => {
+  if (!alertsOn()) return "no key";
+  const r = await fetch(`${BOT}/api/tg/avto`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` }, body: '{"do":"state","uid":"ping"}', signal: AbortSignal.timeout(10_000), cache: "no-store" }).catch(() => null);
+  return !r ? "no answer" : r.status === 404 && (await r.json().catch(() => null))?.error === "user" ? "ok" : String(r.status);
+};
 
 const DAYS = 3, PER_DAY = 12; // старше трёх дней — уже не новость; больше двенадцати сообщений в день не шлём
 const brief = (c: Car, f: Feed, was?: number): Brief => ({ id: c.id, name: carName(c), y: c.y, p: c.p, km: c.km, tr: c.tr, place: c.ct ?? c.rg, diff: f.market(c)?.diff ?? null, was });

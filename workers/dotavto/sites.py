@@ -198,6 +198,7 @@ class Olx:
         num = lambda k: int(x) if (x := re.sub(r"\D", "", p.get(k, ""))) else None  # noqa: E731
         cc = num("motor_engine_size")
         drv, fuel = p.get("drive_type", "").lower(), p.get("fuel_type")
+        row["raw"] = v
         reg = "Ташкент" if loc.get("cityName") == "Ташкент" else REGION.get((loc.get("regionName") or "").strip())  # город у OLX внутри области; у трёх областей пробел на конце
         row["ok"] = fact(cat.get("name"), p.get("model") or "Другая", p.get("generation_by_model"), num("motor_year"), num("motor_mileage"), round(usd / 10) * 10,
                          f=self.FUEL.get(fuel or ""), tr="manual" if p.get("transmission_type", "").startswith("Механ") else "automatic" if p.get("transmission_type") else None,
@@ -268,6 +269,7 @@ class Abozor:
         price = o.get("price")
         if o.get("status") != "active" or o.get("cip_price") or not price:
             return row  # cip_price — цена до таможни: рядом с рыночными она вводит в заблуждение
+        row["raw"] = price
         if (o.get("currency") or "usd") == "uzs" or price > 1_000_000:
             price = price / self.usd
         row["ok"] = fact(brand, mdl, nm(c.get("generation")), c.get("year"), c.get("mileage"), round(price / 10) * 10,
@@ -340,10 +342,12 @@ def walk(site, web: Web, ads: dict, key: str, since: int, c: Counter, end: float
         c["new" if k not in ads else "same"] += 1
         # A-bozor говорит только, когда объявление подняли: первой датой остаётся та, с которой мы его увидели
         was, new = ads.get(k), r["ok"]
-        h = (was or {}).get("h") or ([[was["fd"], was["p"]]] if was else [])
-        if h and history.moved(h[-1][1], new["p"]):
-            h = [*h, [start, new["p"]]][-12:]
-        ads[k] = new | {"fd": min(new["fd"], (was or new)["fd"]), "w": r["w"], "z": start} | ({"h": h} if len(h) > 1 or h and h[0][1] != new["p"] else {})
+        # v — сумма, как её написал сайт: курс пересчёта меняется, и без неё смена курса выглядела бы как новая цена у всех сразу
+        known = was and "v" in was
+        h, v = (was.get("h") or [[was["fd"], was["p"]]], was["v"]) if known else ([], r["raw"])
+        if h and history.moved(h[-1][1], new["p"]) and history.moved(v, r["raw"]):
+            h, v = [*h, [start, new["p"]]][-12:], r["raw"]
+        ads[k] = new | {"fd": min(new["fd"], (was or new)["fd"]), "w": r["w"], "z": start, "v": v} | ({"h": h} if len(h) > 1 or h and h[0][1] != new["p"] else {})
     # было у нас, должно было встретиться и не встретилось — сняли
     if not done or len(seen) >= 0.8 * total:
         for k in [k for k, x in ads.items() if x["z"] < start and ok(x["w"]) and (done or x["d"] > low)]:
@@ -412,7 +416,11 @@ def twin(c: dict) -> tuple | None:
 def build(state: dict, feed: list[dict]) -> dict:
     """Лента площадок без машин, которые уже есть у нас из Telegram: к тем добавляем ссылку."""
     slug = {"andizhanskaya-oblast": "Андижан", "namanganskaya-oblast": "Наманган", "dzhizakskaya-oblast": "Джизак"}  # собранное до правки с пробелом
-    rows = [{k: v for k, v in x.items() if k not in ("w", "z")} | {"rg": x.get("rg") or slug.get((x.get("w") or [None, None])[1])} | {"id": BASE_ID[s] + int(i), "src": s} for s in BASE_ID for i, x in state["ads"].get(s, {}).items()]
+    rows = [{k: v for k, v in x.items() if k not in ("w", "z", "v")} | {"rg": x.get("rg") or slug.get((x.get("w") or [None, None])[1])} | {"id": BASE_ID[s] + int(i), "src": s} for s in BASE_ID for i, x in state["ads"].get(s, {}).items()]
+    # история, записанная до того, как стали сверять сумму сайта: 2 января обход начался с чужим курсом, и цены «выросли» на 4%
+    for r, x in zip(rows, (x for s in BASE_ID for x in state["ads"].get(s, {}).values())):
+        if "v" not in x and (h := r.pop("h", None)):
+            r["p"] = h[0][1]
     bodies: dict = defaultdict(Counter)
     hist, now = {}, int(time.time() // 60)
     for r in rows:

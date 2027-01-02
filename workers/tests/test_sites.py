@@ -83,6 +83,15 @@ def test_price_history():
     assert x["items"][0]["dn"] == 500 and [p for _, p in x["hist"][100_000_001]] == [9000, 8500] and "h" not in x["items"][0]
 
 
+def test_rate_is_not_a_new_price():
+    ads, html = {}, page([ad(1)])
+    for rate in (12700.0, 12303.85):
+        o = s.Olx(rate, {})
+        o.price = lambda sums: None
+        s.walk(o, Web([html]), ads, "chevrolet", 0, Counter(), 1e12)
+    assert all(len(x.get("h", [])) < 2 for x in ads.values()) and not s.build({"ads": {"olx.uz": ads}}, [])["hist"]
+
+
 def test_twins_keep_our_card():
     st = {"ads": {"olx.uz": {"7": {"mk": "Chevrolet", "md": "Cobalt", "y": 2021, "km": 138_123, "p": 9000, "d": 100, "fd": 90, "b": "седан", "w": [], "z": 1},
                              "8": {"mk": "Chevrolet", "md": "Cobalt", "y": 2021, "km": 50_000, "p": 9000, "d": 100, "fd": 90, "w": [], "z": 1}}, "a-bozor.uz": {}}}

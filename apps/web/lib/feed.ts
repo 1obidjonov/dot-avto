@@ -1,5 +1,6 @@
 "use client";
 // Лента и словарь поиска грузятся один раз на сессию и переживают переходы между страницами.
+import { pull } from "./pull";
 import { useEffect, useSyncExternalStore } from "react";
 import { type Car, type Data, marketIndex } from "./data";
 import { ownList } from "./own";
@@ -17,9 +18,9 @@ export function loadFeed(): Promise<Feed> {
   if (cache) return Promise.resolve(cache);
   pending ??= (async () => {
     // поданные у нас спрашиваем сразу, чтобы не ждать их после большой ленты
-    const words = fetch("/data/search.json").then((r) => (r.ok ? (r.json() as Promise<Dict>) : null)).catch(() => null);
+    const words = pull("/data/search.json").then((r) => (r.ok ? (r.json() as Promise<Dict>) : null)).catch(() => null);
     const own = Promise.all([words.then((d) => ownList(d?.usd ?? 0)), loadMarks()]);
-    const [base, dict] = await Promise.all([fetch("/data/listings.json").then((r) => r.json()).then(unpack), words]);
+    const [base, dict] = await Promise.all([pull("/data/listings.json").then((r) => r.json()).then(unpack), words]);
     const put = ([xs, mk]: [Car[], Marks | null]) => { const { items, gone } = marked([...xs, ...base.items], mk); cache = build({ ...base, items }, dict, gone); subs.forEach((f) => f()); return cache; };
     // сервер отвечает дольше секунды — показываем ленту без них и добавим, когда придут
     const soon = await Promise.race([own, new Promise<null>((r) => setTimeout(() => r(null), 900))]);

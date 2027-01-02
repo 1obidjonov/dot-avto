@@ -12,7 +12,7 @@ export const SITE = (process.env.SITE_URL || (process.env.SITE_ORIGINS ?? "").sp
 type Base = { at: number; updated: string; items: Car[]; dict: Dict | null };
 export type Feed = { updated: string; items: Car[]; dict: Dict | null; rate: number; byId: Map<number, Car>; market: ReturnType<typeof marketIndex> };
 let base: Base | null = null, wait: Promise<Base> | null = null;
-const get = async (path: string) => { const r = await fetch(SITE + path, { signal: AbortSignal.timeout(15_000), cache: "no-store" }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
+const get = async (path: string) => { const r = await fetch(SITE + path, { headers: { "x-dot": "avto" }, signal: AbortSignal.timeout(15_000), cache: "no-store" }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
 
 async function pull(): Promise<Base> {
   const [d, dict] = await Promise.all([get("/data/listings.json"), get("/data/search.json").catch(() => null)]);

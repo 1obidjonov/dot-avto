@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
+import { DOCS } from "@/lib/legal";
 import { CHECK_BOT, DOT, accountsOn, callOf } from "@/lib/account";
 import { Glyph, type GlyphName } from "./dots";
 import { Brand, Face, Tips, Toaster } from "./ui";
@@ -130,6 +131,7 @@ function Footer() {
             {FAMILY.map(([l, h]) => <a key={l} href={h} target="_blank" rel="noopener">{l}</a>)}
           </nav>
         </div>
+        <nav className="f-legal" aria-label={t("Документы")}>{DOCS.map(([k, n]) => <Link key={k} href={`/legal/${k}/`}>{t(n)}</Link>)}<Link href="/remove/">{t("Убрать объявление")}</Link></nav>
       </div>
     </footer>
   );

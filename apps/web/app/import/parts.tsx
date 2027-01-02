@@ -79,7 +79,7 @@ export function Ask({ c, photos, days, tg, phone, open, setOpen }: { c: IRow; ph
           <label className="fld"><span>{t("Вопрос, если есть")}</span><input maxLength={500} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></label>
           <input className="vh" tabIndex={-1} aria-hidden autoComplete="off" name="site" value={f.site} onChange={(e) => setF({ ...f, site: e.target.value })} />
           {ERR[st] && <p className="sm ask-e" role="alert">{t(ERR[st])}</p>}
-          <p className="xs dim">{t("Отправляя заявку, вы соглашаетесь, что мы сохраним имя и телефон, чтобы связаться с вами по этой машине.")}</p></form></Sheet>)}
+          <p className="xs dim">{t("Отправляя заявку, вы соглашаетесь, что мы сохраним имя и телефон на серверах за пределами Узбекистана, чтобы связаться с вами по этой машине.")} <Link className="u" href="/legal/privacy/">{t("Как мы храним данные")}</Link></p></form></Sheet>)}
   </>;
 }
 

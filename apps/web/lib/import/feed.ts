@@ -1,5 +1,6 @@
 "use client";
 // Машины из Китая: список грузится один раз на сессию, фото — на странице машины.
+import { pull } from "../pull";
 import { useEffect, useState } from "react";
 import type { Car } from "../data";
 import type { Feed } from "../feed";
@@ -45,7 +46,7 @@ const dictOf = (items: Car[], d: Dict | null, usd: number): Dict => {
     models: [...[...md.values()].map((c) => [norm(c.md), c.mk, c.md] as [string, string, string]), ...(d?.models ?? []).filter((m) => md.has(`${m[1]}|${m[2]}`))],
     makes: [...[...mk].map((m) => [norm(m), m] as [string, string]), ...(d?.makes ?? []).filter((m) => mk.has(m[1]))] };
 };
-const words = () => fetch("/data/search.json").then((r) => (r.ok ? (r.json() as Promise<Dict>) : null)).catch(() => null);
+const words = () => pull("/data/search.json").then((r) => (r.ok ? (r.json() as Promise<Dict>) : null)).catch(() => null);
 
 const load = () => (pending ??= (IAPI ? fetch(`${IAPI}/pub/import/list/${q}`) : Promise.reject()).then((r) => (r.ok ? (r.json() as Promise<IData>) : null)).catch(() => null).then(async (data) => {
   if (!data) return (cache = null);

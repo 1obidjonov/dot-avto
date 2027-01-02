@@ -15,3 +15,7 @@ export function marked(items: Car[], m: Marks | null): { items: Car[]; gone: Set
 export async function saySold(id: number, token?: string, undo = false): Promise<boolean> {
   try { return (await fetch(`${API}/pub/sold/`, { method: undo ? "DELETE" : "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ id }) })).ok; } catch { return false; }
 }
+/** Просьба убрать объявление: форма /remove/. */
+export async function askRemove(b: { id: number | null; who: string; note: string; contact: string; site: string }): Promise<boolean> {
+  try { return (await fetch(`${API}/pub/remove/`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).ok; } catch { return false; }
+}

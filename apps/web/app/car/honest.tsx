@@ -1,5 +1,6 @@
 "use client";
 // Честность: предупреждаем о подозрительной цене и давнем объявлении, принимаем отметку «уже продана».
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { accountsOn } from "@/lib/account";
 import { type Car, ODD, STALE, type Market, ageDays, isOwn, isRs, plural } from "@/lib/data";
@@ -28,5 +29,6 @@ export function Honest({ c, m }: { c: Car; m: Market }) {
   return <>
     {h && <div className={`warn-b ${odd ? "odd" : ""}`} role="note"><i /><p><b>{t(h)}</b><span className="sm">{t(p)}</span></p></div>}
     {accountsOn && !own && <button type="button" className="sold-b" aria-pressed={told} disabled={told} onClick={() => void say()}><Glyph name={told ? "check" : "x"} s="xs" />{t(told ? "Вы отметили: продана" : "Уже продана? Сообщите нам")}</button>}
+    {accountsOn && !own && <Link href={`/remove/?id=${c.id}`} className="mine-b">{t("Это ваше объявление? Можно убрать")}</Link>}
   </>;
 }

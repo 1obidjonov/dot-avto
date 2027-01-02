@@ -203,6 +203,7 @@ export function Sell({ id, go, pre }: { id?: number; go: boolean; pre?: Partial<
               {fld("tg", "Telegram, по желанию", <input value={a.tg} maxLength={64} placeholder="@avto_uz" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={!!err("tg")} onBlur={() => touch("tg")} onChange={(e) => set({ tg: e.target.value })} />)}
             </div></section>
           <div className="sl-end">{main}{fail && <p className="sm sl-err" role="alert">{t(fail)}</p>}
+            {!id && <p className="sm dim">{t("Отправляя объявление, вы принимаете правила и соглашаетесь, что данные будут храниться на серверах за пределами Узбекистана.")} <Link className="u" href="/legal/terms/">{t("Правила")}</Link>, <Link className="u" href="/legal/privacy/">{t("Ваши данные")}</Link></p>}
             <p className="sm dim">{!id ? t("Сначала посмотрим объявление сами, потом откроем его на сайте на {n} дней.", { n: LIVE_DAYS }) : again && was?.status === "live" ? t("Вы изменили машину, фото или текст. Пока проверяем, объявления на сайте не будет.") : again ? t("После сохранения проверим объявление ещё раз.") : t("Эти правки появятся на сайте сразу.")}</p></div>
         </form>
         <aside className="sl-side"><div>

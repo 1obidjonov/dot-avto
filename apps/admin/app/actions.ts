@@ -181,10 +181,21 @@ export async function decideAd(id: number, ok: boolean, reason = ""): Promise<Re
 export async function markSold(id: number, state: "sold" | "ok" | ""): Promise<Res> {
   const me = await need(), car = Number(id);
   if (!Number.isSafeInteger(car) || !["sold", "ok", ""].includes(state)) return { error: "Не получилось, обновите страницу" };
-  if (state) await sql`insert into car_marks (car_id, state, by_id) values (${car}, ${state}, ${me.id}) on conflict (car_id) do update set state = excluded.state, by_id = excluded.by_id, at = now()`;
-  else await sql`delete from car_marks where car_id = ${car}`;
+  if (state) await sql`insert into car_marks (car_id, state, by_id) values (${car}, ${state}, ${me.id}) on conflict (car_id) do update set state = excluded.state, by_id = excluded.by_id, at = now() where car_marks.state <> 'removed'`;
+  else await sql`delete from car_marks where car_id = ${car} and state <> 'removed'`;
   await log(me.id, state === "sold" ? "car_sold" : state ? "car_ok" : "car_back", `car:${car}`);
   return done(state === "sold" ? "Убрали с сайта" : state ? "Отметки сняты" : "Вернули");
+}
+/** Просьба убрать объявление: убираем навсегда, отказываем или возвращаем в очередь. */
+export async function settleRemoval(id: number, to: "done" | "no" | "new"): Promise<Res> {
+  const me = await need();
+  if (!Number.isSafeInteger(Number(id)) || !["done", "no", "new"].includes(to)) return { error: "Не получилось, обновите страницу" };
+  const [x] = await sql`update removals set status = ${to}, by_id = ${me.id}, closed_at = ${to === "new" ? null : sql`now()`} where id = ${Number(id)} returning car_id`;
+  if (!x) return { error: "Не получилось, обновите страницу" };
+  if (x.car_id && to === "done") await sql`insert into car_marks (car_id, state, by_id) values (${x.car_id}, 'removed', ${me.id}) on conflict (car_id) do update set state = 'removed', by_id = excluded.by_id, at = now()`;
+  if (x.car_id && to === "new") await sql`delete from car_marks where car_id = ${x.car_id} and state = 'removed'`;
+  await log(me.id, to === "done" ? "removal_ok" : to === "no" ? "removal_no" : "removal_back", x.car_id ? `car:${x.car_id}` : null);
+  return done(to === "done" ? "Убрали" : to === "no" ? "Отказали" : "Вернули в очередь");
 }
 /** Закрыть продавцу подачу: его объявления пропадают с сайта. */
 export async function blockUser(id: number, on: boolean): Promise<Res> {

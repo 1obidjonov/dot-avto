@@ -2,7 +2,7 @@
 // Страница /car/?id= берёт только свою часть (≈150 КБ) вместо отдельной страницы на каждую машину.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-const { items, pre = [] } = JSON.parse(readFileSync("full.json", "utf8"));
+const { items, updated, pre = [] } = JSON.parse(readFileSync("full.json", "utf8"));
 const out = "public/data/car";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -22,4 +22,5 @@ for (const { id, url, also = [], rvs = [] } of items) for (const u of [...rvs.ma
   if (ch) (posts[ch.toLowerCase()] ??= {})[n] = id;
 }
 writeFileSync("public/data/posts.json", JSON.stringify(posts));
+writeFileSync("public/version.json", JSON.stringify({ updated })); // сборщик ждёт по нему, когда сайт обновится
 console.log(`shards: ${items.length} машин → ${parts.size} файлов`);

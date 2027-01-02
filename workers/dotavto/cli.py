@@ -262,6 +262,18 @@ def _pack(items: list[dict]) -> dict:
     return {"n": len(items), "pre": PRE, "cols": cols}
 
 
+def removed_ids(url: str = "https://dot-avto-admin.vercel.app/pub/sold/") -> set[int]:
+    """Машины, которые убрали по просьбе владельца: в файлы сайта они больше не попадают. Админка молчит — сайт всё равно их скроет."""
+    import httpx
+    try:
+        r = httpx.get(url, timeout=30)
+        r.raise_for_status()
+        return {int(i) for i, at in r.json()["gone"] if at > 8e15}
+    except Exception as e:  # noqa: BLE001
+        print("список убранных не получили:", type(e).__name__)
+        return set()
+
+
 def cmd_export(conn, out: str):
     """JSON для витрины. Одна карточка на машину (vehicle): объявления из разных каналов склеены (dedup)."""
     import json
@@ -278,6 +290,8 @@ def cmd_export(conn, out: str):
         WHERE l.status = 'active' AND v.status = 'active' AND s.enabled
           AND l.published_at > now() - interval '90 days'  -- старые посты почти всегда уже проданы
         ORDER BY l.published_at DESC NULLS LAST""").fetchall()
+    off = removed_ids()
+    rows = [r for r in rows if r[0] not in off]
     sold7 = conn.execute("SELECT count(*) FROM vehicles WHERE status='sold' AND updated_at > now() - interval '7 days'").fetchone()[0]
     usd = lambda x: float(x) if x and 300 <= float(x) <= 500_000 else None  # noqa: E731
     src = lambda code: code.removeprefix("tg:")  # noqa: E731

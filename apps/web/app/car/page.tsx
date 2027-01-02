@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { type Car, carName, fmt, isOwn } from "@/lib/data";
 import { loadFeed, useFeed } from "@/lib/feed";
+import { pull } from "@/lib/pull";
 import { ownCar } from "@/lib/own";
 import { Glyph } from "../dots";
 import { CarSkeleton } from "./skeleton";
@@ -15,7 +16,7 @@ import { CarView } from "./view";
 const shards = new Map<number, Promise<Map<number, Car>>>();
 const shard = (id: number) => {
   const k = Math.floor(id / 100);
-  if (!shards.has(k)) shards.set(k, fetch(`/data/car/${k}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+  if (!shards.has(k)) shards.set(k, pull(`/data/car/${k}.json`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
     .then((a: Car[]) => new Map(a.map((c) => [c.id, c]))));
   return shards.get(k)!;
 };

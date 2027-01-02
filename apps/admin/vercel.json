@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "claude/**": false } },
   "regions": ["fra1"],
   "installCommand": "pnpm install --frozen-lockfile && pnpm -C ../web install --frozen-lockfile",
   "buildCommand": "node --experimental-strip-types scripts/migrate.ts && pnpm build",

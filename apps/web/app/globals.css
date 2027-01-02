@@ -1275,18 +1275,15 @@ a.u { text-decoration: underline; text-underline-offset: 3px; }
 .steps .p { font: 16px/1 var(--font-pixel); white-space: nowrap; min-width: 84px; text-align: right; }
 .steps .now .p { font-size: 20px; }
 .st-n { margin: 0; }
-/* ещё о цене: столбики из точек — сейчас и через год, два, три */
+/* ещё о цене: окрас и области */
 .mp { display: grid; gap: 14px; }
 .mp p { margin: 0; }
 .mp-r { display: flex; align-items: flex-start; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.45; }
+.mp-r:first-child { padding-top: 0; border-top: 0; }
 .mp-r .gl { flex: none; margin-top: 3px; }
-.ahead { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.ahead div { display: grid; gap: 6px; }
-.ahead b { font: 400 clamp(17px, 2.2vw, 26px)/1.1 var(--font-pixel); white-space: nowrap; }
-.ahead .bar { height: calc(9px * var(--h)); margin-top: calc(9px * (12 - var(--h))); background: radial-gradient(circle, var(--fg) 2.6px, transparent 3px) left bottom / 9px 9px; opacity: .28; }
-.ahead div:first-child .bar { opacity: 1; }
 .rgs .panel { display: grid; }
 .rgs a { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(120px, auto); align-items: center; gap: 16px; min-height: 48px; border-bottom: 1px solid var(--line); }
 .rgs a:last-child { border-bottom: 0; }
 .rgs b { font-weight: 400; text-align: right; }
 .rgs b.acc { color: var(--acc); }
+.rv:empty { display: none; }

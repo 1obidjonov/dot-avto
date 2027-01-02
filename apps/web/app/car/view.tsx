@@ -166,10 +166,8 @@ export function CarView({ c, items, market, rate, sell }: { sell?: Data["sell"];
             </section></Reveal>)}
 
           {m && c.p && m.diff > ODD && !isRs(c) && (
-            <Reveal><section>
-              <div className="sec-h"><h2 className="h2">{t("Что будет с ценой")}</h2></div>
-              <MorePrice c={{ mk: c.mk, md: c.md, y: c.y, p: c.p, rg: c.rg, paint: c.pz || x.paint === "чистая" || x.paint === "без окраса" ? "clean" : x.paint?.startsWith("крашен") ? "dyed" : undefined }} items={items} />
-            </section></Reveal>)}
+            <Reveal><MorePrice c={{ mk: c.mk, md: c.md, y: c.y, p: c.p, rg: c.rg, paint: c.pz || x.paint === "чистая" || x.paint === "без окраса" ? "clean" : x.paint?.startsWith("крашен") ? "dyed" : undefined }} items={items} />
+            </Reveal>)}
 
           <Story c={c} dn={dn} days={onSale} sell={sell?.[`${c.mk}|${c.md}`]} />
 

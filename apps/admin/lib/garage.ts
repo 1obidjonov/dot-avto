@@ -16,7 +16,7 @@ const WHY: Record<string, string> = { sold: "продана, убрали", hidd
 /** Почему машины нет на сайте; пусто — она на сайте. */
 export function why(c: Car, f: Feed, mark?: Mark): string {
   if (f.byId.has(c.id)) return "";
-  return (mark && WHY[mark]) || (f.marks.off?.includes(c.src) ? "источник выключен" : c.old && f.marks.old ? "старше трёх месяцев" : "скрыта");
+  return (mark && WHY[mark]) || (f.marks.off?.includes(c.src) ? "источник выключен" : c.dead && f.marks.old ? "забытое объявление" : "скрыта");
 }
 export const marksOf = async (ids?: number[]) => new Map((await sql<{ id: number; state: Mark }[]>`select car_id::float8 as id, state from car_marks ${ids ? sql`where car_id = any(${ids})` : sql``}`).map((x) => [x.id, x.state]));
 
@@ -42,7 +42,7 @@ export async function look({ q = "", v = "", src = "", s = "", n = 50 }: Ask) {
   }
   const pick: Record<string, (c: Car) => boolean> = {
     "": on, new: (c) => on(c) && ageDays(c.fd ?? c.d) <= 1, odd: (c) => on(c) && !c.old && (f.market(c)?.diff ?? 0) <= ODD, rs: (c) => on(c) && isRs(c), nop: (c) => on(c) && !c.p, dn: (c) => on(c) && !!c.dn, fix: (c) => fix.has(c.id),
-    off: (c) => !on(c) && marks.has(c.id), old: (c) => !!c.old,
+    off: (c) => !on(c) && marks.has(c.id), old: (c) => !!c.dead,
   };
   const kind = (c: Car) => (isSite(c.src) ? c.src : "tg"), by: Record<string, number> = {};
   for (const c of base) if (on(c)) by[kind(c)] = (by[kind(c)] ?? 0) + 1;

@@ -493,3 +493,8 @@
   .so-r .bar { display: flex; }
 }
 @media (min-width: 1160px) { .a-two.even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lf small { display: block; font-size: 14px; color: var(--dim-strong); }
+.a-kv.lf dt { display: block; flex: 1; min-width: 0; color: var(--fg); }
+.a-kv.lf dd { flex: none; }
+.lf dt, .lf dd { line-height: 1.35; }
+.a-kv.lf dd small { text-align: right; }

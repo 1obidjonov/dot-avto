@@ -4,7 +4,7 @@ import type { Car } from "./data";
 
 /** Что команда исправила в машине руками. rs: 0 — цена полная, 1 — первый взнос, 2 — плюс остаток чужого кредита. */
 export type Fix = Partial<Pick<Car, "mk" | "md" | "y" | "km" | "p" | "rg" | "ct">> & { rs?: 0 | 1 | 2 };
-/** gone и maybe — [id, когда в мс]; fix — [id, что было, что стало]; off — выключенные источники; old — скрыть давние объявления площадок. */
+/** gone и maybe — [id, когда в мс]; fix — [id, что было, что стало]; off — выключенные источники; old — скрыть забытые объявления площадок */
 export type Marks = { gone: [number, number][]; maybe: [number, number][]; fix?: [number, Fix, Fix][]; off?: string[]; old?: 1 };
 export const loadMarks = async (): Promise<Marks | null> => { if (!API) return null; try { const r = await fetch(`${API}/pub/sold/`, { signal: AbortSignal.timeout(9000) }); return r.ok ? await r.json() : null; } catch { return null; } };
 
@@ -30,7 +30,7 @@ export function fixAll(items: Car[], m: Marks | null): Car[] {
 export function marked(all: Car[], m: Marks | null): { items: Car[]; gone: Set<number> } {
   if (!m || !(m.gone.length + m.maybe.length + (m.fix?.length ?? 0) + (m.off?.length ?? 0) + (m.old ?? 0))) return { items: all, gone: new Set() };
   const hide = new Map(m.gone), maybe = new Map(m.maybe), off = new Set(m.off), older = (c: Car, at?: number) => at != null && Date.parse(c.d ?? "") < at, gone = new Set<number>();
-  const items = fixAll(all, m).flatMap((c) => { if (older(c, hide.get(c.id)) || off.has(c.src) || (m.old && c.old)) { gone.add(c.id); return []; } return older(c, maybe.get(c.id)) ? [{ ...c, sm: 1 as const }] : [c]; });
+  const items = fixAll(all, m).flatMap((c) => { if (older(c, hide.get(c.id)) || off.has(c.src) || (m.old && c.dead)) { gone.add(c.id); return []; } return older(c, maybe.get(c.id)) ? [{ ...c, sm: 1 as const }] : [c]; });
   return { items, gone };
 }
 export async function saySold(id: number, token?: string, undo = false): Promise<boolean> {

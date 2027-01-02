@@ -206,17 +206,25 @@ test("правка команды живёт, пока продавец не п�
   const part = fixed(auto({ x: { rs: 1 }, rs: 1, hd: ["p", "y"] }), { rs: 1, y: 2009 }, { rs: 0, y: 2004 });
   assert.deepEqual([part.rs, part.x?.rs, part.hd], [undefined, undefined, ["p"]]);
 });
-test("с сайта уходят: скрытые, проданные до нового поста, выключенный источник, давние по настройке", () => {
-  const xs = [auto({}), auto({ id: 2, d: "2027-01-02T10:00:00Z" }), auto({ id: 3, src: "olx.uz", old: 1 }), auto({ id: 4, src: "other" })], at = Date.parse("2027-01-01T12:00:00Z");
+test("с сайта уходят: скрытые, проданные до нового поста, выключенный источник, забытые по настройке", () => {
+  const xs = [auto({}), auto({ id: 2, d: "2027-01-02T10:00:00Z" }), auto({ id: 3, src: "olx.uz", old: 1, dead: 1 }), auto({ id: 5, src: "olx.uz", old: 1 }), auto({ id: 4, src: "other" })], at = Date.parse("2027-01-01T12:00:00Z");
   const ids = (m: object) => marked(xs, { gone: [], maybe: [], ...m }).items.map((c) => c.id);
-  assert.deepEqual(ids({}), [1, 2, 3, 4]);
-  assert.deepEqual(ids({ gone: [[1, at], [2, at]] }), [2, 3, 4]);
-  assert.deepEqual(ids({ gone: [[2, 9e15]] }), [1, 3, 4]);
-  assert.deepEqual(ids({ off: ["other"], old: 1 }), [1, 2]);
+  assert.deepEqual(ids({}), [1, 2, 3, 5, 4]);
+  assert.deepEqual(ids({ gone: [[1, at], [2, at]] }), [2, 3, 5, 4]);
+  assert.deepEqual(ids({ gone: [[2, 9e15]] }), [1, 3, 5, 4]);
+  assert.deepEqual(ids({ off: ["other"], old: 1 }), [1, 2, 5]);
   assert.equal(marked(xs, { gone: [], maybe: [], fix: [[1, { y: 2009 }, { y: 2004 }]] }).items[0].y, 2004);
 });
 test("посещения: принимаем только известное, дни — по Ташкенту", () => {
   assert.deepEqual(tidyHits('[["day"],["car",12],["car"],["call",-7],["x"],["p:cars"],5]'), [["day", null], ["car", 12], ["call", -7], ["p:cars", null]]);
   assert.deepEqual(tidyHits("{"), []);
   assert.deepEqual(dayKeys(2, Date.parse("2027-01-02T20:30:00Z")), ["2027-01-02", "2027-01-03"]);
+});
+import { type SitesFile, dress } from "../../web/lib/ext.ts";
+test("забыто только то, что висит в разы дольше срока своей модели; без срока не убираем", () => {
+  const at = (days: number) => new Date(Date.now() - days * 864e5).toISOString(), olx = (id: number, md: string, days: number) => auto({ id: 100_000_000 + id, src: "olx.uz", md, fd: at(days) });
+  const xs = [olx(1, "Gentra", 80), olx(2, "Gentra", 120), olx(3, "Gentra", 500), olx(4, "K5", 120), olx(5, "K5", 500), olx(6, "Rare", 120), olx(7, "Rare", 1000)];
+  const f = { also: {}, body: {}, life: { "Chevrolet|Gentra": [84, 90, 420], "Chevrolet|K5": [93, 180, 930] } } as unknown as SitesFile;
+  assert.deepEqual(dress(xs, f).items.map((c) => [c.old ?? 0, c.dead ?? 0]), [[0, 0], [1, 0], [1, 1], [0, 0], [1, 0], [1, 0], [1, 0]]);
+  assert.ok(!dress([olx(8, "Gentra", 900)], { also: {}, body: {} } as unknown as SitesFile).items[0].dead);
 });

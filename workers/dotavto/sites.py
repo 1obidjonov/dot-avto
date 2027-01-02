@@ -22,6 +22,7 @@ from pathlib import Path
 import httpx
 
 from dotavto import catalog, history
+from dotavto.term import terms
 from dotavto.text import norm
 
 UA = "Mozilla/5.0 (compatible; AvtoFactsBot/1.0)"
@@ -413,7 +414,7 @@ def twin(c: dict) -> tuple | None:
     return k if km % 1000 else (*k, round(c["p"] / 50), c["cl"], c["rg"], c.get("ct")) if c.get("cl") and c.get("rg") else None
 
 
-def build(state: dict, feed: list[dict]) -> dict:
+def build(state: dict, feed: list[dict], days: dict | None = None) -> dict:
     """Лента площадок без машин, которые уже есть у нас из Telegram: к тем добавляем ссылку."""
     slug = {"andizhanskaya-oblast": "Андижан", "namanganskaya-oblast": "Наманган", "dzhizakskaya-oblast": "Джизак"}  # собранное до правки с пробелом
     rows = [{k: v for k, v in x.items() if k not in ("w", "z", "v")} | {"rg": x.get("rg") or slug.get((x.get("w") or [None, None])[1])} | {"id": BASE_ID[s] + int(i), "src": s} for s in BASE_ID for i, x in state["ads"].get(s, {}).items()]
@@ -441,7 +442,7 @@ def build(state: dict, feed: list[dict]) -> dict:
             home[t] = r
         keep.append(r)
     keep.sort(key=lambda r: r["id"])  # порядок не меняется от раза к разу: в истории репозитория хранится только разница
-    return {"items": keep, "also": also, "hist": {r["id"]: hist[r["id"]] for r in keep if r["id"] in hist}, "body": {k: v.most_common(1)[0][0] for k, v in sorted(bodies.items())}}
+    return {"items": keep, "life": terms(rows, days or {}, now), "also": also, "hist": {r["id"]: hist[r["id"]] for r in keep if r["id"] in hist}, "body": {k: v.most_common(1)[0][0] for k, v in sorted(bodies.items())}}
 
 
 def write(out: Path, x: dict) -> None:
@@ -449,7 +450,7 @@ def write(out: Path, x: dict) -> None:
     items = [{k: r.get(k) for k in ("id", "src", "mk", "md", "y", "km", "p", "f", "tr", "e", "rg", "ct", "cl", "dr", "gs", "ps", "kr", "ob", "dn")}
              | {k: datetime.fromtimestamp(r[k] * 60).astimezone().isoformat() for k in ("d", "fd")} for r in x["items"]]
     from datetime import timezone
-    d = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), **_pack(items), "also": dict(sorted(x["also"].items())), "body": x["body"], "hist": x["hist"]}
+    d = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), **_pack(items), "also": dict(sorted(x["also"].items())), "body": x["body"], "hist": x["hist"], "life": x["life"]}
     (out / "public/data/sites.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
     print(f"на сайт: {len(items)} машин, ещё {len(x['also'])} нашлись у нас; {(out / 'public/data/sites.json').stat().st_size // 1024} КБ")
 
@@ -475,7 +476,8 @@ def main() -> None:
     f.write_bytes(gzip.compress(json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode()))
     from dotavto.cli import removed_ids
     off, out = removed_ids(), Path(a.out)
-    x = build(state, unpack(json.loads((out / "public/data/listings.json").read_text())))
+    feed = json.loads((out / "public/data/listings.json").read_text())
+    x = build(state, unpack(feed), feed.get("days"))
     x["items"] = [r for r in x["items"] if r["id"] not in off]
     write(out, x)
 

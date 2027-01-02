@@ -10,8 +10,8 @@ import { markCar } from "../../actions";
 import { Pick, Wait, safe } from "../../ui";
 
 type St = { q: string; v: string; src: string; s: string };
-const VIEWS: [string, string][] = [["", "На сайте"], ["new", "Новые за сутки"], ["odd", "Слишком дёшево"], ["rs", "Цена не вся"], ["nop", "Без цены"], ["dn", "Подешевели"], ["fix", "Исправили"], ["off", "Убраны"], ["old", "Давние с площадок"]];
-const HINT: Record<string, string> = { odd: "Ниже рынка больше чем на 40%. Чаще всего это опечатка, первый взнос или обман: проверьте цену и исправьте.", rs: "Назван первый взнос или не посчитан остаток кредита. В ценах рынка не участвуют.", old: "Висят на площадке больше трёх месяцев. Что с ними делать, решается в настройках.", off: "Проданные вернутся сами, если выйдет новый пост. Скрытые — только если вы вернёте.", fix: "Правка действует, пока продавец сам не поменяет объявление." };
+const VIEWS: [string, string][] = [["", "На сайте"], ["new", "Новые за сутки"], ["odd", "Слишком дёшево"], ["rs", "Цена не вся"], ["nop", "Без цены"], ["dn", "Подешевели"], ["fix", "Исправили"], ["off", "Убраны"], ["old", "Забытые"]];
+const HINT: Record<string, string> = { odd: "Ниже рынка больше чем на 40%. Чаще всего это опечатка, первый взнос или обман: проверьте цену и исправьте.", rs: "Назван первый взнос или не посчитан остаток кредита. В ценах рынка не участвуют.", old: "Висят на площадке в разы дольше, чем такая модель обычно продаётся. Убирать их или показывать, решается в настройках.", off: "Проданные вернутся сами, если выйдет новый пост. Скрытые — только если вы вернёте.", fix: "Правка действует, пока продавец сам не поменяет объявление." };
 export function Garage({ st, max, rows, total, counts, by, direct }: { st: St; max: number; rows: Place[]; total: number; counts: Record<string, number>; by: Record<string, number>; direct: boolean }) {
   const r = useRouter(), [q, setQ] = useState(st.q), [busy, go] = useTransition(), timer = useRef<ReturnType<typeof setTimeout>>(undefined), sent = useRef(st.q);
   const [list, patch] = useOptimistic(rows, (a: Place[], x: { id: number } & Partial<Place>) => a.map((c) => (c.id === x.id ? { ...c, ...x } : c)));

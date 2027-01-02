@@ -24,6 +24,7 @@ export default async function One({ params }: { params: Promise<{ id: string }> 
   if (isOwn(id)) redirect(`/ads/${id}/`);
   const f = await feed(), lite = f.all.find((c) => c.id === id);
   if (!lite) notFound();
+  const life = isExt(id) && lite ? f.life[`${lite.mk}|${lite.md}`] : undefined;
   const [big, src, marks, hits, [told], log] = await Promise.all([isExt(id) ? null : full(id), raw(id), marksOf([id]), carHits(id), sql`select count(*)::int as n, max(at) as at from car_reports where car_id = ${id}`,
     sql`select l.id, l.action, l.detail, l.at, coalesce(u.name, u.email) as by from admin_log l left join admin_users u on u.id = l.user_id where l.target = ${`car:${id}`} and l.action like 'car\\_%' order by l.id desc limit 20`]);
   const edit = f.marks.fix?.find(([x]) => x === id), more = lite.also ?? [], c: Car = big ? { ...(edit ? fixed(big, edit[1], edit[2]) : big), also: [...(big.also ?? []), ...more] } : extCar(lite);
@@ -49,7 +50,7 @@ export default async function One({ params }: { params: Promise<{ id: string }> 
       <aside className="a-aside"><Desk key={`${state}-${JSON.stringify(edit?.[2] ?? "")}`} id={id} state={state} mark={mark ?? ""} places={places} models={models} edited={edit ? edit[2] : null}
         told={told.n ? `${n(told.n)} ${pl(told.n, "покупатель отметил", "покупателя отметили", "покупателей отметили")} «уже продана», ${ago(told.at?.toISOString())}` : ""} market={m ? { diff: m.diff, med: m.median, n: m.count } : null}
         now={{ mk: c.mk, md: c.md, y: c.y, km: c.km, p: c.p, rg: c.rg, ct: c.ct, rs: (c.rs ?? x.rs ?? 0) as 0 | 1 | 2 }} was={src ? { mk: src.mk, md: src.md, y: src.y, km: src.km, p: src.p, rg: src.rg, ct: src.ct, rs: src.rs ?? 0 } : null}>
-        <dl className="a-kv"><div><dt>Открывали за 30 дней</dt><dd>{n(hits.views)}</dd></div><div><dt>Звонки и переходы</dt><dd>{n(hits.calls)}</dd></div>{!!c.sl && <div><dt>Машин с этого номера</dt><dd>{n(c.sl)}</dd></div>}</dl>
+        <dl className="a-kv"><div><dt>Открывали за 30 дней</dt><dd>{n(hits.views)}</dd></div><div><dt>Звонки и переходы</dt><dd>{n(hits.calls)}</dd></div>{life && <div><dt>Обычно продаётся</dt><dd>до {n(life[0])} {pl(life[0], "дня", "дней", "дней")}</dd></div>}{!!c.sl && <div><dt>Машин с этого номера</dt><dd>{n(c.sl)}</dd></div>}</dl>
         {!isExt(id) && <Suspense fallback={<p className="sm dim">Смотрим номер в посте</p>}><Tel c={c} /></Suspense>}</Desk></aside></div></>;
 }
 

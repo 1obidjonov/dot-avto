@@ -8,6 +8,7 @@ import { type Car, carName, fmt, isExt, isOwn } from "@/lib/data";
 import { loadFeed, useFeed } from "@/lib/feed";
 import { pull } from "@/lib/pull";
 import { ownCar } from "@/lib/own";
+import { fixed } from "@/lib/marks";
 import { Glyph } from "../dots";
 import { CarSkeleton } from "./skeleton";
 import { CarView } from "./view";
@@ -40,8 +41,12 @@ function Car_() {
     if (x) document.title = `${carName(x)}${x.y ? ` ${x.y}` : ""}${x.p ? ` — ${fmt(x.p)} $` : ""} · dot.avto`;
   }, [c, id, feed]);
 
-  const ext = isExt(id) ? feed?.byId.get(id) : undefined, more = feed?.also.get(id);
-  const shown = useMemo(() => (ext ? extCar(ext) : c && more ? { ...c, also: [...(c.also ?? []), ...more] } : c), [ext, c, more]);
+  const ext = isExt(id) ? feed?.byId.get(id) : undefined, more = feed?.also.get(id), fix = feed?.fix.get(id);
+  const shown = useMemo(() => {
+    if (ext || !c) return ext ? extCar(ext) : c; // в ленте правки уже учтены
+    const x = fix ? fixed(c, ...fix) : c;
+    return more ? { ...x, also: [...(x.also ?? []), ...more] } : x;
+  }, [ext, c, more, fix]);
   if (isExt(id) && ext && shown) return <CarView key={id} c={shown} items={feed!.data.items} market={feed!.market} rate={feed!.rate} sell={feed!.data.sell} />;
   if (isExt(id) && !feed?.full) return <CarSkeleton />;
   if (!isExt(id) && c === undefined || (c && !feed)) return <CarSkeleton />;

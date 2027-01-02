@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { DOCS } from "@/lib/legal";
+import { called, seen } from "@/lib/hit";
 import { CHECK_BOT, DOT, accountsOn, callOf } from "@/lib/account";
 import { Glyph, type GlyphName } from "./dots";
 import { Brand, Face, Tips, Toaster } from "./ui";
@@ -44,7 +45,9 @@ function LangSwitch() {
 export function Shell({ children }: { children: React.ReactNode }) {
   // с поиска пришли на узбекскую страницу, а язык ещё не выбирали — и меню показываем по-узбекски
   useEffect(() => { let own = true; try { own = !!localStorage.getItem(LANG_KEY); } catch { /* нет доступа */ } if (!own && location.pathname.startsWith("/narxi/")) setLang("uz", false); else initLang(); }, []);
-  const lang = useLang();
+  const lang = useLang(), path = usePathname();
+  useEffect(() => { document.addEventListener("click", called, true); return () => document.removeEventListener("click", called, true); }, []);
+  useEffect(() => seen(path), [path]);
   return <Frame key={lang}>{children}</Frame>;
 }
 

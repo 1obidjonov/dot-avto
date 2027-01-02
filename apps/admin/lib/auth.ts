@@ -7,7 +7,9 @@ import { codeHash, newCodes, newSecret, seal, sha, token, totpStep, unseal } fro
 import { log, sql } from "./db.ts";
 
 export type Role = "owner" | "manager";
-export type Me = { id: number; email: string; role: Role; open: boolean; totp_on: boolean; name: string | null; photo: string | null };
+/** Разделы админки: наша площадка и машины из Китая. */
+export type Area = "local" | "import";
+export type Me = { id: number; email: string; role: Role; areas: Area[]; open: boolean; totp_on: boolean; name: string | null; photo: string | null };
 const DOT = (process.env.DOT_ID_URL || process.env.NEXT_PUBLIC_DOT_ID || "https://dot-id.vercel.app").replace(/\/$/, "");
 const OWNERS = () => (process.env.OWNER_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 const PROD = process.env.NODE_ENV === "production" && !process.env.INSECURE_COOKIE;
@@ -54,7 +56,7 @@ export const current = cache(async (): Promise<Me | null> => {
   const tok = (await cookies()).get(COOKIE)?.value;
   if (!tok) return null;
   const h = sha(tok);
-  const [s] = await sql`select s.sess, s.open, s.checked_at < now() - interval '1 minute' as stale, u.id, u.email, u.role, u.totp_on, u.name, u.photo
+  const [s] = await sql`select s.sess, s.open, s.checked_at < now() - interval '1 minute' as stale, u.id, u.email, u.role, u.areas, u.totp_on, u.name, u.photo
     from admin_sessions s join admin_users u on u.id = s.user_id
     where s.token_hash = ${h} and not u.blocked and s.created_at > now() - interval '12 hours' and s.last_seen_at > now() - interval '2 hours'`;
   if (!s) return null;
@@ -65,15 +67,15 @@ export const current = cache(async (): Promise<Me | null> => {
     await sql`update admin_sessions set checked_at = now(), last_seen_at = now() where token_hash = ${h}`;
     await sql`update admin_users set last_seen_at = now() where id = ${s.id}`;
   }
-  return { id: s.id, email: s.email, role: s.role, open: s.open, totp_on: s.totp_on, name: s.name, photo: s.photo };
+  return { id: s.id, email: s.email, role: s.role, areas: s.role === "owner" ? ["local", "import"] : s.areas, open: s.open, totp_on: s.totp_on, name: s.name, photo: s.photo };
 });
 
-/** Стоит в начале каждой страницы и каждого действия админки. */
-export async function need(role?: "owner"): Promise<Me> {
+/** Стоит в начале каждой страницы и каждого действия админки: вход, а если названо — владелец или доступ к разделу. */
+export async function need(what?: "owner" | Area): Promise<Me> {
   const me = await current();
   if (!me) redirect("/login/");
   if (!me.open) redirect("/code/");
-  if (role === "owner" && me.role !== "owner") redirect("/");
+  if (what === "owner" ? me.role !== "owner" : what && !me.areas.includes(what)) redirect("/");
   return me;
 }
 

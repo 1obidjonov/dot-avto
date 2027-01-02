@@ -1,33 +1,47 @@
 "use client";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { DotShare, type Tone } from "@/app/dots";
-import { toast } from "@/app/ui";
-import { type ICar, type Rates, turnkey } from "@/lib/import/types.ts";
-import { n, pct, usd } from "../../../../lib/labels";
-import { patchCar } from "../../../actions";
-import { Note, Range, Switch, safe, toNum, useSend } from "../../../ui";
+import { useState } from "react";
+import { Glyph } from "@/app/dots";
+import { Sheet, toast } from "@/app/ui";
+import type { Fix } from "@/lib/marks";
+import { n, pct } from "../../../../lib/labels";
+import { type Res, editCar, markCar } from "../../../actions";
+import { Pick, toNum, useSend } from "../../../ui";
 
-type C = Pick<ICar, "f" | "y" | "reg" | "my" | "cc"> & { id: number; cost: number; p: number; auto: number; own: boolean; hidden: boolean; pinned: boolean; note: string; stop: boolean };
-export function Desk({ c, rates, mkt, owner }: { c: C; rates: Rates; mkt: [number, number] | null; owner: boolean }) {
-  const [p, setP] = useState(c.p), [txt, setTxt] = useState<string | null>(null), [on, setOn] = useState<number | null>(null), [send, busy] = useSend();
-  const [sw, set] = useOptimistic({ hidden: c.hidden, pinned: c.pinned }, (a, x: Partial<{ hidden: boolean; pinned: boolean }>) => ({ ...a, ...x })), [, start] = useTransition();
-  useEffect(() => { setP(c.p); setTxt(null); }, [c.p]);
-  const flip = (x: Partial<{ hidden: boolean; pinned: boolean }>) => start(async () => { set(x); const r = await safe(patchCar(c.id, x)); toast(r.error ?? r.ok ?? ""); });
-  const k = turnkey({ ...c, p }, rates), earn = p - c.cost, d = mkt ? k.total / mkt[0] - 1 : null, dirty = p !== c.p;
-  const lo = Math.floor(Math.min(c.cost, c.p) / 100) * 100, hi = Math.ceil(Math.max(c.cost * 1.5, c.p * 1.1, c.auto * 1.1) / 100) * 100;
-  const rows: [Tone, string, number][] = [["a", "Закупка", Math.min(c.cost, p)], ["r", "Заработок", earn], ["b", "Доставка", k.delivery], ["c", "Таможня и налоги", k.payments]];
+type Full = Required<Fix>;
+const RS: [string, string][] = [["0", "Полная цена"], ["1", "Первый взнос"], ["2", "Плюс остаток кредита"]];
+const NAME: Record<string, string> = { mk: "марка", md: "модель", y: "год", km: "пробег", p: "цена", rg: "область", ct: "город", rs: "цена полная или нет" };
+export function Desk({ id, state, mark, now, was, edited, told, market, models, places, children }: { id: number; state: string; mark: string; now: Full; was: Full | null; edited: Fix | null; told: string; market: { diff: number; med: number; n: number } | null; models: Record<string, string[]>; places: string[]; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false), [send, busy] = useSend();
+  const put = (to: "sold" | "ok" | "hidden" | "", back = false) => send(() => markCar(id, to), (r: Res) => { if (r.ok) toast(r.ok, back ? undefined : { label: "Вернуть", run: () => put(to === "" ? (mark as "sold") : mark === "ok" ? "ok" : "", true) }); }, true);
+  const show = (k: string, v: unknown) => (k === "rs" ? RS[Number(v) || 0][1].toLowerCase() : v == null || v === "" ? "не указано" : typeof v === "number" && k !== "y" ? n(v) : String(v));
   return <section className="pd">
-    <div className="pd-t"><span className="num">{usd(k.total)}</span><p>под ключ в Ташкенте{d != null && <span className="dim">{Math.abs(d) < 0.03 ? "как такие же здесь" : `${pct(d)} к таким же здесь`}, у нас просят {usd(mkt![0])} ({n(mkt![1])} объявл.)</span>}</p></div>
-    {owner && !c.stop && <div className="pd-c">
-      <Range label="Цена машины" v={p} set={(v) => { setP(v); setTxt(null); }} min={lo} max={hi} step={100} mark={c.auto} />
-      <div className="pd-f"><label className="fld"><span>Цена машины, $</span><input className="tnum" inputMode="numeric" value={txt ?? n(p)} onChange={(e) => { setTxt(e.target.value); const v = toNum(e.target.value); if (v > 0 && v <= 1e6) setP(Math.round(v)); }} onBlur={() => setTxt(null)} /></label>
-        <p className="sm">{dirty ? <>Было {usd(c.p)}.</> : c.own ? "Цена задана вручную." : "Цена по наценке."} {p !== c.auto && <button className="link u" onClick={() => { setP(c.auto); setTxt(null); }}>По наценке: {usd(c.auto)}</button>}</p></div>
-      {dirty && <div className="a-row"><button className="btn sm" disabled={busy} onClick={() => send(() => patchCar(c.id, { price: p === c.auto ? null : p }))}>{busy ? "Сохраняем" : "Сохранить цену"}</button><button className="btn sm ghost" onClick={() => { setP(c.p); setTxt(null); }}>Отмена</button></div>}
-    </div>}
-    <div className="pd-s" onPointerLeave={() => setOn(null)}><DotShare n={72} on={on} parts={rows.map(([tone, , v]) => ({ tone, v: Math.max(0, v) }))} />
-      <dl className="a-kv">{rows.map(([tone, l, v], i) => <div key={l} className={on != null && on !== i ? "off" : ""} onPointerEnter={() => setOn(i)}><dt><i className={`sw-d t-${tone}`} />{l}</dt><dd className={v < 0 ? "acc" : ""}>{usd(l === "Закупка" ? c.cost : v)}{l === "Заработок" && c.cost > 0 && <small>{(earn / c.cost * 100).toFixed(1).replace(".", ",")}%</small>}</dd></div>)}</dl>
-      {earn < 0 && <p className="a-warn">Цена ниже закупки.</p>}</div>
-    {!c.stop && <div className="pd-w"><Switch g={sw.hidden ? "eyeoff" : "eye"} label="Показывать на сайте" on={!sw.hidden} set={(v) => flip({ hidden: !v })} /><Switch g="pin" label="Закрепить наверху каталога" on={sw.pinned} set={(v) => flip({ pinned: v })} /></div>}
-    <Note value={c.note} save={(note) => patchCar(c.id, { note })} ph="Видят только сотрудники" />
+    <div className="pd-t"><span className="num">{now.p ? `${n(now.p)} $` : "Без цены"}</span><p>{now.rs ? RS[now.rs][1] : market ? <>{Math.abs(market.diff) < 0.03 ? "как у таких же" : `${pct(market.diff)} к таким же`}<span className="dim">Обычно {n(market.med)} $, сравнили {n(market.n)}</span></> : <span className="dim">Сравнить не с чем: мало таких машин</span>}</p></div>
+    {state && <p className="a-warn">Сейчас не на сайте: {state}.{mark === "removed" && " Вернуть можно только в «Просьбах убрать»."}</p>}
+    {told && !state && <div className="gr-told"><p>{told}</p><div className="a-row"><button className="btn sm" disabled={busy} onClick={() => put("sold")}>Продана, убрать</button><button className="btn sm ghost" disabled={busy} onClick={() => put("ok")}>Ещё продаётся</button></div></div>}
+    {edited && <div className="gr-fix"><b>Исправлено</b>{Object.entries(edited).map(([k, v]) => <p key={k} className="sm">{NAME[k]}: <s>{show(k, was?.[k as keyof Fix])}</s> {show(k, v)}</p>)}</div>}
+    <div className="a-row"><button className="btn sm" onClick={() => setOpen(true)}><Glyph name="sliders" s="xs" />Исправить</button>
+      {!state ? <>{!told && <button className="btn sm ghost" disabled={busy} onClick={() => put("sold")}>Продана</button>}<button className="btn sm ghost" disabled={busy} onClick={() => put("hidden")}>Убрать с сайта</button></>
+        : (mark === "sold" || mark === "hidden") && <button className="btn sm ghost" disabled={busy} onClick={() => put("")}>Вернуть на сайт</button>}</div>
+    {children}
+    {open && was && <Edit id={id} now={now} was={was} edited={!!edited} models={models} places={places} onClose={() => setOpen(false)} />}
   </section>;
+}
+
+/** Правка: меняем только то, что сборщик понял неверно. */
+function Edit({ id, now, was, edited, models, places, onClose }: { id: number; now: Full; was: Full; edited: boolean; models: Record<string, string[]>; places: string[]; onClose: () => void }) {
+  const s = (v: number | null) => (v == null ? "" : n(v)), [v, setV] = useState({ mk: now.mk, md: now.md, y: now.y ? String(now.y) : "", km: s(now.km), p: s(now.p), rg: now.rg ?? "", ct: now.ct ?? "", rs: String(now.rs) }), [err, setErr] = useState(""), [send, busy] = useSend();
+  const set = (x: Partial<typeof v>) => { setErr(""); setV({ ...v, ...x }); }, num = (x: string) => (x.trim() ? toNum(x) : null);
+  const go = (x: Fix | null) => send(() => editCar(id, x), (r) => (r.error ? setErr(r.error) : onClose()));
+  const inp = (k: "y" | "km" | "p" | "ct", l: string, mode: "numeric" | "text" = "numeric") => <label className="fld"><span>{l}</span><input inputMode={mode} className={mode === "numeric" ? "tnum" : ""} value={v[k]} onChange={(e) => set({ [k]: e.target.value })} /></label>;
+  const save = () => { const y = num(v.y), km = num(v.km), p = num(v.p); if ([y, km, p].some((x) => Number.isNaN(x))) return setErr("Год, пробег и цена — только цифрами"); go({ mk: v.mk, md: v.md, y, km, p, rg: v.rg || null, ct: v.ct || null, rs: Number(v.rs) as 0 | 1 | 2 }); };
+  const mds = models[v.mk] ?? [];
+  return <Sheet title="Исправить машину" onClose={onClose} foot={<><button className="btn" disabled={busy} onClick={save}>{busy ? "Сохраняем" : "Сохранить"}</button>{edited && <button className="btn ghost" disabled={busy} onClick={() => go(null)}>Как в объявлении</button>}</>}>
+    <form className="gr-e" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <Pick label="Марка" value={v.mk} set={(mk) => set({ mk, md: models[mk]?.includes(v.md) ? v.md : models[mk]?.[0] ?? "" })} opts={Object.keys(models).sort().map((x) => [x, x])} />
+      <Pick label="Модель" value={v.md} set={(md) => set({ md })} opts={(mds.includes(v.md) ? mds : [v.md, ...mds]).map((x) => [x, x])} />
+      {inp("y", "Год")}{inp("km", "Пробег, км")}{inp("p", "Цена, $")}
+      <Pick label="Какая это цена" value={v.rs} set={(rs) => set({ rs })} opts={RS} />
+      <Pick label="Область" value={v.rg} set={(rg) => set({ rg })} opts={[["", "Область не указана"], ...places.map((x): [string, string] => [x, x])]} />{inp("ct", "Город", "text")}
+      <p className={`sm ${err ? "acc" : "dim"}`} role={err ? "alert" : undefined}>{err || `Правка живёт, пока продавец сам не поменяет объявление. Сейчас в нём: ${[was.mk, was.md, was.y, was.p && `${n(was.p)} $`].filter(Boolean).join(" ")}.`}</p>
+      <button hidden type="submit" /></form></Sheet>;
 }

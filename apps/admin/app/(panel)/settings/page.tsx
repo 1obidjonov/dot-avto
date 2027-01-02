@@ -1,12 +1,14 @@
-import { banOf } from "@/lib/import/types.ts";
 import { need } from "../../../lib/auth";
-import { cars } from "../../../lib/catalog";
+import { ping } from "../../../lib/alerts";
+import { feed } from "../../../lib/feed";
+import { sql } from "../../../lib/db";
 import { load } from "../../../lib/settings";
+import { loadSite } from "../../../lib/site";
 import { Form } from "./form";
 
+/** Общее для всей площадки. Условия ввоза и наценка живут в разделе «Из Китая». */
 export default async function Settings() {
   await need("owner");
-  const [{ s, fx, rates }, all] = await Promise.all([load(), cars({ live: true })]), { open: _, ...v } = s;
-  const now = new Date(), byAge = Array.from({ length: 16 }, (_, a) => (a ? all.filter((c) => banOf(c, { ...rates, maxAge: a }, now) === "age").length : 0));
-  return <Form key={JSON.stringify(v)} s={v} fx={fx && { usdUzs: fx.usdUzs, usdCny: fx.usdCny }} byAge={byAge} other={{ euro: all.filter((c) => c.ban === "euro").length, cargo: all.filter((c) => c.ban === "cargo").length }} />;
+  const [{ s }, site, f, bot, [x]] = await Promise.all([load(), loadSite(), feed(), ping().catch(() => "no answer"), sql`select (select (coalesce(sum(bytes), 0) / 1e6)::int from ad_photos) as mb, (select pg_database_size(current_database()) / 1e6)::int as db`]);
+  return <Form v={{ chat: s.chat, old: site.old }} n={f.all.filter((c) => c.old).length} bot={bot} mb={x.mb} cap={Number(process.env.PHOTO_CAP_MB) || 300} db={x.db} />;
 }

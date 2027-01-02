@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { hit } from "@/lib/hit";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { TRANS, fmt, fmtKm, plural } from "@/lib/data";
 import { t } from "@/lib/i18n";
@@ -22,6 +23,7 @@ function Page() {
   const [ph, setPh] = useState<string[] | null>(null), [ask, setAsk] = useState(false);
   const me = useMemo(() => (c && feed ? toCar(c, feed.data.photos) : null), [c, feed]);
   useEffect(() => { setPh(null); if (c && feed) loadPhotos(c.id, feed.data.photos).then((a) => setPh(a.length ? a : c.ph ? [feed.data.photos + c.ph] : [])); }, [c, feed]);
+  useEffect(() => { if (c) hit("car", -Math.abs(c.id)); }, [c]);
   useEffect(() => { if (c) document.title = `${iName(c)} ${c.y} — ${fmt(c.k.total)} $ · dot.avto`; }, [c]);
 
   if (feed === null) return <Soon />;

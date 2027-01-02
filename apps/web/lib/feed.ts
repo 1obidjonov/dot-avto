@@ -6,16 +6,16 @@ import { type Car, type Data, marketIndex } from "./data";
 import { ownList } from "./own";
 import { unpack } from "./pack";
 import { type Also, type SitesFile, dress } from "./ext";
-import { type Marks, loadMarks, marked } from "./marks";
+import { type Fix, type Marks, loadMarks, marked } from "./marks";
 import type { Dict } from "./search";
 
-export type Feed = { data: Data; dict: Dict | null; rate: number; gone: Set<number>; byId: Map<number, Car>; market: ReturnType<typeof marketIndex>;
+export type Feed = { data: Data; dict: Dict | null; rate: number; gone: Set<number>; /** правки команды: [что было, что стало] */ fix: Map<number, [Fix, Fix]>; byId: Map<number, Car>; market: ReturnType<typeof marketIndex>;
   /** та же машина на площадках */ also: Map<number, Also>; /** машины площадок уже здесь */ full: boolean };
 type Sites = ReturnType<typeof dress>;
 let cache: Feed | null = null;
 let pending: Promise<Feed> | null = null;
 const subs = new Set<() => void>();
-const build = (data: Data, dict: Dict | null, gone: Set<number>, sites: Sites | null, full: boolean): Feed => ({ data, also: sites?.also ?? new Map(), full, dict, gone, rate: dict?.usd ?? 0, byId: new Map(data.items.map((c) => [c.id, c])), market: marketIndex(data.items) });
+const build = (data: Data, dict: Dict | null, gone: Set<number>, sites: Sites | null, full: boolean, m: Marks | null): Feed => ({ data, fix: new Map((m?.fix ?? []).map(([id, a, b]) => [id, [a, b]])), also: sites?.also ?? new Map(), full, dict, gone, rate: dict?.usd ?? 0, byId: new Map(data.items.map((c) => [c.id, c])), market: marketIndex(data.items) });
 
 export function loadFeed(): Promise<Feed> {
   if (cache) return Promise.resolve(cache);
@@ -26,7 +26,7 @@ export function loadFeed(): Promise<Feed> {
     const ext = pull("/data/sites.json").then((r) => (r.ok ? (r.json() as Promise<SitesFile>) : null)).then((f) => f && dress(unpack(f).items, f)).catch(() => null);
     const [base, dict] = await Promise.all([pull("/data/listings.json").then((r) => r.json()).then(unpack), words]);
     let ours: [Car[], Marks | null] = [[], null], sites: Sites | null = null, full = false;
-    const put = () => { const { items, gone } = marked([...ours[0], ...base.items, ...(sites?.items ?? [])], ours[1]); cache = build({ ...base, items }, dict, gone, sites, full); subs.forEach((f) => f()); return cache; };
+    const put = () => { const { items, gone } = marked([...ours[0], ...base.items, ...(sites?.items ?? [])], ours[1]); cache = build({ ...base, items }, dict, gone, sites, full, ours[1]); subs.forEach((f) => f()); return cache; };
     // кто-то отвечает дольше секунды — показываем ленту без них и добавим, когда придут
     const a = own.then((x) => { ours = x; }), b = ext.then((x) => { sites = x; full = true; });
     let late = false;

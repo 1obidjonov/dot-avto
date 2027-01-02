@@ -14,7 +14,7 @@ import { Wait } from "../../../ui";
 import { Desk } from "./desk";
 
 export default async function One({ params }: { params: Promise<{ id: string }> }) {
-  await need();
+  await need("local");
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id < 1e9 || id >= 2e9) notFound();
   const [[r], { rates }, hist] = await Promise.all([rows(sql`a.id = ${id}`), load(), sql`select l.id, l.action, l.detail, l.at, coalesce(u.name, u.email) as by from admin_log l left join admin_users u on u.id = l.user_id where l.target = ${`ad:${id}`} order by l.at desc limit 30`]);

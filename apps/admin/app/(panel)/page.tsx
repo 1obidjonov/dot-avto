@@ -1,64 +1,73 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { Photo } from "@/app/ui";
+import { DotLoader, Glyph, type GlyphName } from "@/app/dots";
+import { carName, isOwn, isSite } from "@/lib/data";
 import { need } from "../../lib/auth";
-import { PHOTO, cars, onSale } from "../../lib/catalog";
+import { cars, onSale } from "../../lib/catalog";
 import { sql } from "../../lib/db";
-import { CONTACT, LEAD1, LOW, day, n, pl, since, waits, usd, when } from "../../lib/labels";
+import { feed } from "../../lib/feed";
+import { late, shot, sources } from "../../lib/garage";
+import { byDay, dayKeys, topCars } from "../../lib/hits";
+import { day, n, pl, since, waits } from "../../lib/labels";
 import { load } from "../../lib/settings";
-import { iName } from "@/lib/import/names.ts";
-import { Glyph } from "@/app/dots";
 import { Live, Wait } from "../ui";
-import { OpenToggle, SyncButton } from "./home";
-import { type Dot, Stock } from "./stock";
+import { Pulse } from "./pulse";
 
+type Row = { href: string; g: GlyphName; t: string; sub: string; at: Date | null };
+/** Обзор всей площадки: что ждёт решения, что происходит на сайте, живы ли источники, как дела у машин из Китая. */
 export default async function Home() {
   const me = await need();
-  const [{ s, markup, rates, usdCny, ready }, all, [run], leads, [c], [team], [ads]] = await Promise.all([
-    load(), cars({ live: true }), sql`select * from import_runs order by id desc limit 1`,
-    sql`select l.id, l.car_title, l.name, l.status, l.contact, l.price_usd, l.created_at, i.photos[1] as ph from leads l left join import_cars i on i.id = l.car_id where l.status in ('new', 'work') order by (l.status = 'new') desc, l.created_at desc limit 5`,
-    sql`select count(*) filter (where status = 'new')::int as fresh, count(*) filter (where status = 'work')::int as work, count(*) filter (where status = 'won' and updated_at > now() - interval '30 days')::int as won, min(created_at) filter (where status = 'new') as oldest from leads`,
-    sql`select count(*) filter (where role <> 'owner' and not blocked)::int as n from admin_users`,
-    sql`select count(*)::int as n, min(updated_at) as oldest from ads where status = 'review'`,
-  ]);
-  const show = all.filter(onSale), week = Date.now() - 7 * 864e5, first = Math.min(...show.map((x) => +x.first_seen));
-  const dots: Dot[] = show.map((x) => ({ id: x.id, t: `${iName(x)} ${x.y}`, p: x.k.total, e: x.p - x.cost, d: x.diff, ph: x.photos[0], f: x.f, low: x.diff != null && x.diff <= LOW, pin: x.pinned, fresh: +x.first_seen > week && +x.first_seen > first + 6 * 36e5 }));
-  const d = run?.detail ?? {}, going = !!run && !run.finished_at && Date.now() - +run.started_at < 30 * 6e4, owner = me.role === "owner";
-  const steps: [boolean, string, string, string, boolean?][] = [
-    [ready && show.length > 0, "Машины загружены", show.length ? `${n(show.length)} на витрине` : "Нажмите «Обновить машины»", "/cars/"],
-    [!!markup, "Наценка", markup ? `${String(markup.default).replace(".", ",")}%${markup.rules.length ? ` и ${markup.rules.length} ${pl(markup.rules.length, "правило", "правила", "правил")}` : ""}` : "Без неё раздел не открыть", "/price/"],
-    [!!(s.phone || s.tg), "Телефон или Telegram", s.phone || s.tg ? [s.phone, s.tg && `@${s.tg}`].filter(Boolean).join(", ") : "Клиент сможет только оставить заявку", "/settings/#contacts", true],
-    [!!s.chat, "Уведомления о заявках", s.chat ? "Приходят в чат Telegram" : "Пока узнаете только здесь", "/settings/#contacts", true],
-    [team.n > 0, "Менеджер", team.n ? `${team.n} в команде` : "Заявки разбираете вы сами", "/team/", true],
+  if (!me.areas.includes("local")) redirect("/import/");
+  const china = me.areas.includes("import");
+  const [[q], { s }] = await Promise.all([sql`select (select count(*)::int from ads where status = 'review') as ads, (select min(updated_at) from ads where status = 'review') as ads_at,
+    (select count(*)::int from removals where status = 'new') as asks, (select min(at) from removals where status = 'new') as asks_at,
+    (select count(distinct r.car_id)::int from car_reports r left join car_marks k on k.car_id = r.car_id where r.at > now() - interval '60 days' and (k.car_id is null or r.at > k.at)) as sold,
+    (select count(*)::int from leads where status = 'new') as leads, (select min(created_at) from leads where status = 'new') as leads_at, (select count(*)::int from leads where status = 'work') as work,
+    (select (coalesce(sum(bytes), 0) / 1e6)::int from ad_photos) as mb, (select started_at from import_runs order by id desc limit 1) as run, (select ok from import_runs where finished_at is not null order by id desc limit 1) as ok`, load()]);
+  const cap = Number(process.env.PHOTO_CAP_MB) || 300;
+  const rows: Row[] = [
+    ...(q.asks ? [{ href: "/removals/", g: "trash" as const, t: `${n(q.asks)} ${pl(q.asks, "просьба", "просьбы", "просьб")} убрать объявление`, sub: "На сайте обещаем ответить за три рабочих дня", at: q.asks_at }] : []),
+    ...(china && q.leads ? [{ href: "/leads/", g: "phone" as const, t: `${n(q.leads)} ${pl(q.leads, "заявка", "заявки", "заявок")} на машины из Китая`, sub: "Человек ждёт звонка", at: q.leads_at }] : []),
+    ...(q.ads ? [{ href: "/ads/", g: "doc" as const, t: `${n(q.ads)} ${pl(q.ads, "объявление", "объявления", "объявлений")} на проверке`, sub: "Подали прямо у нас", at: q.ads_at }] : []),
+    ...(q.sold ? [{ href: "/sold/", g: "check" as const, t: `${n(q.sold)} ${pl(q.sold, "машина, возможно, продана", "машины, возможно, проданы", "машин, возможно, проданы")}`, sub: "Так отметили покупатели", at: null }] : []),
+    ...(q.mb > cap * 0.8 ? [{ href: "/ads/?v=live", g: "camera" as const, t: "Заканчивается место для фото", sub: `Занято ${n(q.mb)} из ${n(cap)} МБ`, at: null }] : []),
+    ...(china && q.ok === false ? [{ href: "/import/", g: "sync" as const, t: "Машины из Китая не обновились", sub: "Последнее обновление закончилось ошибкой", at: null }] : []),
   ];
-  const h = c.fresh ? `${n(c.fresh)} ${pl(c.fresh, "заявка ждёт", "заявки ждут", "заявок ждут")} ответа` : c.work ? "Все заявки разобраны" : "Новых заявок нет";
+  return <><Live />
+    <header className="a-hero"><div><p className="dim">{day(new Date()).replace(/^./, (x) => x.toUpperCase())}</p><h1 className="display">{rows.length ? `${n(rows.length)} ${pl(rows.length, "дело ждёт", "дела ждут", "дел ждут")} вас` : "Всё разобрано"}</h1></div></header>
+    {rows.length > 0 && <section className="a-queue a-todo">{rows.map((r) => <Link key={r.href} href={r.href}><Wait /><span className="ph"><Glyph name={r.g} s="md" /></span><span className="w"><b>{r.t}</b><small>{r.sub}</small></span>{r.at && <span className="s new">{waits(r.at)}</span>}<Glyph name="right" s="xs" className="go" /></Link>)}</section>}
+    <Suspense fallback={<div className="a-load"><DotLoader label="Считаем машины" /></div>}><Site china={china} owner={me.role === "owner"} open={s.open} work={q.work} run={q.run} /></Suspense></>;
+}
+
+const DAYS = 60;
+async function Site({ china, owner, open, work, run }: { china: boolean; owner: boolean; open: boolean; work: number; run: Date | null }) {
+  const [f, hits, top, all] = await Promise.all([feed(), byDay(DAYS), topCars(7, 40), china ? cars({ live: true }) : []]);
+  const keys = dayKeys(DAYS), at = new Map(keys.map((k, i) => [k, i])), tg = keys.map(() => 0), ext = keys.map(() => 0);
+  for (const c of f.items) { const i = at.get(new Date(Date.parse(c.fd ?? c.d ?? "") + 5 * 36e5 || 0).toISOString().slice(0, 10)); if (i != null) (isSite(c.src) && !isOwn(c.id) ? ext : tg)[i]++; }
+  const src = sources(f), sites = src.filter((x) => x.site), own = f.items.filter((c) => isOwn(c.id)).length, chans = src.filter((x) => !x.site), show = all.filter(onSale);
+  const ago = (d: string) => { const x = since(d); return x === "только что" ? x : `${x} назад`; };
+  const best = top.flatMap((x) => { const c = f.byId.get(x.id); return c ? [{ ...x, c }] : []; }).slice(0, 6);
+  const warn = [...(late(f.updated, 7) ? [`Telegram не обновлялся ${since(f.updated || 0)}`] : []), ...(late(f.sites, 10) ? [`Площадки не обновлялись ${f.sites ? since(f.sites) : "давно"}`] : [])];
   return <>
-    <Live fast={going} />
-    <header className="a-hero"><div><p className="dim">{day(new Date()).replace(/^./, (x) => x.toUpperCase())}</p><h1 className="display">{h}</h1></div>
-      {c.fresh > 0 ? <Link className="btn" href="/leads/">Ответить<span className="wait">ждёт {since(c.oldest)}</span></Link> : c.work > 0 ? <Link className="btn soft" href="/leads/">В работе {n(c.work)}</Link> : null}</header>
-
-    {ads.n > 0 && <section className="a-queue"><Link href="/ads/"><Wait /><span className="ph"><Glyph name="doc" s="md" /></span><span className="w"><b>{n(ads.n)} {pl(ads.n, "объявление", "объявления", "объявлений")} на проверке</b><small>Продавцы подали на сайте</small></span><span className="s new">{waits(ads.oldest)}</span></Link></section>}
-    {leads.length > 0 && <section className="a-queue">{leads.map((l) => <Link key={l.id} href={`/leads/${l.id}/`}><Wait />
-      <span className="ph">{l.ph ? <img src={PHOTO + l.ph} alt="" referrerPolicy="no-referrer" className="ok" /> : <Glyph name="car" s="md" />}</span>
-      <span className="w"><b>{l.name}</b><small>{l.car_title ?? "Без машины"}</small></span>
-      <span className="m">{CONTACT[l.contact]}</span><span className="m tnum">{l.price_usd ? usd(l.price_usd) : ""}</span>
-      <span className={`s ${l.status === "new" ? "new" : ""}`}>{l.status === "new" ? `ждёт ${since(l.created_at)}` : LEAD1[l.status]}</span></Link>)}</section>}
-
-    {dots.length > 0 && <Stock dots={dots} photo={PHOTO} />}
-
-    <div className="a-two">
-      <section className="a-open">
-        <div className="hd"><h2 className="h">{s.open ? "Раздел «Из Китая» открыт" : "Перед открытием"}</h2><p>{s.open ? "Посетители видят машины и цены." : "Посетители пока видят «скоро». Обязательны первые два пункта."}</p></div>
-        <ol>{steps.map(([ok, t, sub, href, soft]) => <li key={t} className={ok ? "ok" : soft ? "soft" : "todo"}>{owner ? <Link href={href}><i>{ok && <Glyph name="check" s="xs" />}</i><span>{t}<small>{sub}</small></span><Glyph name="right" s="xs" /></Link> : <span className="ln"><i>{ok && <Glyph name="check" s="xs" />}</i><span>{t}<small>{sub}</small></span></span>}</li>)}</ol>
-        {owner && <OpenToggle open={s.open} can={!!markup && ready} />}
-      </section>
-      <section className="a-sync">
-        <div className="hd"><h2 className="h">Поставщик</h2><p>{going ? "Идёт обновление, страница обновится сама." : !run ? "Машины ещё не загружали." : run.ok ? `Обновлено ${since(run.finished_at) === "только что" ? "только что" : `${since(run.finished_at)} назад`}.` : `Обновление ${when(run.finished_at ?? run.started_at)} не удалось.`}</p></div>
-        {(d.error || d.warn) && !going && <p className="a-warn">{d.error ?? d.warn}</p>}
+    <Pulse days={keys} total={f.items.length} tg={tg} ext={ext} hits={{ day: hits.day, car: hits.car, call: hits.call, new: hits.new }} />
+    <div className="a-two even">
+      <section><div className="hd"><h2 className="h">Откуда машины</h2><p>{warn.length ? "" : `Telegram проверяем каждые три часа, площадки — каждые четыре.`}</p></div>
+        {warn.length > 0 && <p className="a-warn">{warn.join(". ")}. Посмотрите, идёт ли сбор.</p>}
         <dl className="a-kv">
-          {run?.ok && <><div><dt>Пришло</dt><dd>{n(d.added ?? 0)}</dd></div><div><dt>Продано у поставщика</dt><dd>{n(d.gone ?? 0)}</dd></div></>}
-          {ready && <><div><dt>Доллар</dt><dd>{n(rates.usdUzs)} сум</dd></div><div><dt>Юань</dt><dd>{usdCny.toFixed(2).replace(".", ",")} за доллар</dd></div></>}
-          <div><dt>Доставка</dt><dd>{usd(s.delivery)}, {s.days[0]}–{s.days[1]} дней</dd></div>
-          {c.won > 0 && <div><dt>Продано за 30 дней</dt><dd>{n(c.won)}</dd></div>}</dl>
-        <SyncButton going={going} />
-      </section>
-    </div></>;
+          <div><dt>Telegram <small>{n(chans.length)} {pl(chans.length, "канал", "канала", "каналов")}</small></dt><dd>{n(chans.reduce((a, x) => a + x.n, 0))} <small>{ago(f.updated)}</small></dd></div>
+          {sites.map((x) => <div key={x.src} className={x.off ? "off" : ""}><dt>{x.name}{x.off && <small>выключен</small>}</dt><dd>{n(x.n)} <small>{ago(f.sites)}</small></dd></div>)}
+          <div><dt>Поданы у нас</dt><dd>{n(own)}</dd></div></dl>
+        {owner && <Link className="btn sm ghost" href="/sources/">Все источники<Wait /></Link>}</section>
+      {china && <section><div className="hd"><h2 className="h">Из Китая</h2><p>{open ? "Раздел открыт для всех." : "Раздел закрыт: посетители видят «скоро»."}</p></div>
+        <dl className="a-kv">
+          <div><dt>На витрине</dt><dd>{n(show.length)}</dd></div>
+          <div><dt>Заявки в работе</dt><dd>{n(work)}</dd></div>
+          <div><dt>Поставщик</dt><dd>{run ? ago(run.toISOString()) : "ещё не загружали"}</dd></div></dl>
+        <Link className="btn sm ghost" href="/import/">Открыть раздел «Из Китая»<Wait /></Link></section>}
+    </div>
+    {best.length > 0 && <section><div className="hd"><h2 className="h">Что смотрят чаще</h2><p>За последние семь дней.</p></div><div className="a-queue">{best.map(({ c, views, calls }) => <Link key={c.id} href={`/cars/${c.id}/`}><Wait />
+      <span className="ph"><Photo src={shot(c)} alt="" /></span><span className="w"><b>{carName(c)} {c.y}</b><small>{c.p ? `${n(c.p)} $` : "Без цены"}</small></span>
+      <span className="m tnum">{n(views)} {pl(views, "просмотр", "просмотра", "просмотров")}</span><span className="s">{calls > 0 && `${n(calls)} ${pl(calls, "звонок", "звонка", "звонков")}`}</span></Link>)}</div></section>}</>;
 }

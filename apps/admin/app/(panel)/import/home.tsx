@@ -1,7 +1,7 @@
 "use client";
 import { DotLoader } from "@/app/dots";
-import { syncNow, toggleOpen } from "../actions";
-import { Sure, useSend } from "../ui";
+import { syncNow, toggleOpen } from "../../actions";
+import { Sure, useSend } from "../../ui";
 
 export function OpenToggle({ open, can }: { open: boolean; can: boolean }) {
   const [send, busy] = useSend();

@@ -1,7 +1,7 @@
 import { iName } from "@/lib/import/names.ts";
-import { need } from "../../../lib/auth";
-import { PHOTO, cars, onSale } from "../../../lib/catalog";
-import { load } from "../../../lib/settings";
+import { need } from "../../../../lib/auth";
+import { PHOTO, cars, onSale } from "../../../../lib/catalog";
+import { load } from "../../../../lib/settings";
 import { Editor } from "./editor";
 
 export default async function Price() {

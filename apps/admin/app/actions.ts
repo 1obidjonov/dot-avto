@@ -3,12 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { need, signIn, signOut } from "../lib/auth";
+import { type Area, need, signIn, signOut } from "../lib/auth";
 import { log, sql, TEST } from "../lib/db";
 import { parseMarkup } from "../lib/markup";
 import { iName, tidyName } from "@/lib/import/names.ts";
 import { PHOTO } from "../lib/catalog";
 import { decide } from "../lib/ads";
+import { isOwn } from "@/lib/data";
+import type { Fix } from "@/lib/marks";
+import { raw } from "../lib/feed";
+import { type Place, look } from "../lib/garage";
+import { OLD, loadSite, saveSite } from "../lib/site";
 import { runAlerts } from "../lib/alerts";
 import { AD, FUEL, LEAD1, n } from "../lib/labels";
 import { type ImportSettings, load, save } from "../lib/settings";
@@ -34,13 +39,13 @@ export async function saveMarkup(json: string): Promise<Res> {
   return done("Сохранено. Цены на сайте обновятся в течение минуты");
 }
 
-export type SettingsIn = Omit<ImportSettings, "open">;
+export type SettingsIn = Omit<ImportSettings, "open" | "chat">;
 export async function saveSettings(x: SettingsIn): Promise<Res & { field?: string }> {
   const me = await need("owner");
   const { s: old } = await load();
   const num = (v: unknown) => (typeof v === "number" ? v : NaN), text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
   const v: ImportSettings = { open: old.open, delivery: num(x.delivery), days: [num(x.days?.[0]), num(x.days?.[1])], brv: num(x.brv), utilFree: num(x.utilFree), erevAsEv: x.erevAsEv === true, maxAge: num(x.maxAge),
-    usdUzs: num(x.usdUzs), usdCny: num(x.usdCny), tg: text(x.tg, 60).replace(/^(https?:\/\/)?(t\.me\/)?@?/, ""), phone: text(x.phone, 24), chat: text(x.chat, 40) };
+    usdUzs: num(x.usdUzs), usdCny: num(x.usdCny), tg: text(x.tg, 60).replace(/^(https?:\/\/)?(t\.me\/)?@?/, ""), phone: text(x.phone, 24), chat: old.chat };
   if (v.phone === "+998") v.phone = "";
   const bad = (n: number, a: number, b: number) => !Number.isFinite(n) || n < a || n > b, no = (field: string, error: string) => ({ field, error });
   if (bad(v.delivery, 0, 50_000)) return no("delivery", "Доставка: от 0 до 50 000 $");
@@ -52,7 +57,6 @@ export async function saveSettings(x: SettingsIn): Promise<Res & { field?: strin
   if (v.usdCny && bad(v.usdCny, 3, 20)) return no("usdCny", "Юань: от 3 до 20 за доллар");
   if (v.tg && !/^\w{4,32}$/.test(v.tg)) return no("tg", "Telegram: только имя, например dotavto");
   if (v.phone && !/^\+[\d\s()-]{9,}$/.test(v.phone)) return no("phone", "Телефон: с плюсом и кодом страны");
-  if (v.chat && !/^-?\d+$/.test(v.chat)) return no("chat", "Чат: только номер, например -1001234567890");
   const keys = Object.keys(v) as (keyof ImportSettings)[], diff = keys.filter((k) => JSON.stringify(v[k]) !== JSON.stringify(old[k]));
   if (!diff.length) return { ok: "Ничего не изменилось" };
   await save("import", v);
@@ -73,7 +77,7 @@ export async function toggleOpen(): Promise<Res> {
 }
 
 export async function syncNow(): Promise<Res> {
-  const me = await need();
+  const me = await need("import");
   const [r] = await sql`select 1 from import_runs where finished_at is null and started_at > now() - ${TEST ? "6 minutes" : "30 minutes"}::interval`;
   if (r) return { error: "Обновление уже идёт" };
   await log(me.id, "sync");
@@ -83,7 +87,7 @@ export async function syncNow(): Promise<Res> {
 }
 
 export async function patchCar(id: number, x: { hidden?: boolean; pinned?: boolean; price?: number | null; note?: string }): Promise<Res> {
-  const me = await need();
+  const me = await need("import");
   const [old] = await sql`select hidden, pinned, price_usd, note from import_cars where id = ${Number(id)}`;
   if (!old) return { error: "Машина не найдена" };
   const v: Record<string, unknown> = {};
@@ -103,7 +107,7 @@ export async function patchCar(id: number, x: { hidden?: boolean; pinned?: boole
 }
 
 export async function patchLead(id: number, x: { status?: string; who?: number | null; note?: string }): Promise<Res> {
-  const me = await need();
+  const me = await need("import");
   const [old] = await sql`select status, assigned_to, note from leads where id = ${Number(id)}`;
   if (!old) return { error: "Заявка не найдена" };
   const v = { status: old.status as string, assigned_to: old.assigned_to as number | null, note: old.note as string | null };
@@ -122,20 +126,48 @@ export async function patchLead(id: number, x: { status?: string; who?: number |
   return done("status" in diff ? `Заявка: ${LEAD1[v.status].toLowerCase()}` : "Сохранено");
 }
 
+/** Общие настройки: куда писать команде и что делать с давними объявлениями площадок. */
+export async function saveGeneral(x: { chat: string; old: string }): Promise<Res & { field?: string }> {
+  const me = await need("owner"), [{ s }, site] = await Promise.all([load(), loadSite()]);
+  const chat = String(x.chat ?? "").trim().slice(0, 40), old = x.old === "hide" ? "hide" as const : "last" as const;
+  if (chat && !/^-?\d+$/.test(chat)) return { field: "chat", error: "Чат: только номер, например -1001234567890" };
+  const diff = { ...(chat !== s.chat ? { chat: [s.chat, chat] } : {}), ...(old !== site.old ? { old: [OLD[site.old], OLD[old]] } : {}) };
+  if (!Object.keys(diff).length) return { ok: "Ничего не изменилось" };
+  if (chat !== s.chat) await save("import", { ...s, chat });
+  if (old !== site.old) await saveSite({ ...site, old });
+  await log(me.id, "site", null, diff);
+  return done("Настройки сохранены");
+}
+/** Включить или выключить источник: машины канала или сайта пропадают из каталога, сбор продолжается. */
+export async function switchSource(src: string, on: boolean): Promise<Res> {
+  const me = await need("owner"), key = String(src).slice(0, 60), site = await loadSite();
+  if (!/^[\w.-]{3,60}$/.test(key)) return { error: "Такого источника нет" };
+  await saveSite({ ...site, off: on === true ? site.off.filter((s) => s !== key) : [...new Set([...site.off, key])] });
+  await log(me.id, on ? "src_on" : "src_off", null, { src: key });
+  return done(on ? "Машины снова на сайте" : "Машины этого источника убрали с сайта");
+}
+
 export type Hit = { href: string; title: string; sub: string; ph?: string };
-/** Быстрый поиск по машинам, заявкам и объявлениям. */
-export async function find(q: string): Promise<{ cars: Hit[]; leads: Hit[]; ads: Hit[] }> {
-  await need();
+export type Found = { local: Hit[]; cars: Hit[]; leads: Hit[]; ads: Hit[]; people: Hit[] };
+/** Быстрый поиск по всей админке: машины, заявки, объявления и люди. */
+export async function find(q: string): Promise<Found> {
+  const me = await need(), on = (a: Area) => me.areas.includes(a), none = Promise.resolve([] as never[]);
   const w = String(q).toLowerCase().slice(0, 60).split(/\s+/).filter(Boolean).slice(0, 5).map((x) => `%${x.replace(/[%_\\]/g, "\\$&")}%`), tel = String(q).replace(/\D/g, "");
-  if (!w.length) return { cars: [], leads: [], ads: [] };
-  const [cs, ls, as] = await Promise.all([
-    sql`select id, mk, md, y, km, f, photos[1] as ph, gone_at from import_cars where ${w.reduce((a, x) => sql`${a} and concat_ws(' ', id, mk, md, tr, y) ilike ${x}`, sql`true`)} order by gone_at is not null, not (concat_ws(' ', mk, md) ilike ${w[0]}), photos = '{}', pinned desc, listed_at desc limit 7`,
-    sql`select id, name, car_title, status, created_at from leads where (${w.reduce((a, x) => sql`${a} and concat_ws(' ', name, car_title) ilike ${x}`, sql`true`)}) ${tel.length > 3 ? sql`or regexp_replace(phone, '\\D', '', 'g') like ${`%${tel}%`}` : sql``} order by created_at desc limit 5`,
-    sql`select a.id, a.mk, a.md, a.y, a.status, a.name, (select p.id from ad_photos p where p.ad_id = a.id order by p.pos limit 1) as ph from ads a where (${w.reduce((a, x) => sql`${a} and concat_ws(' ', a.id, a.mk, a.md, a.y, a.name) ilike ${x}`, sql`true`)}) ${tel.length > 3 ? sql`or a.phone like ${`%${tel}%`}` : sql``} order by a.created_at desc limit 5`,
+  if (!w.length) return { local: [], cars: [], leads: [], ads: [], people: [] };
+  const all = (f: (v: string) => ReturnType<typeof sql>) => w.reduce((a, v) => sql`${a} and ${f(v)}`, sql`true`), like = (col: ReturnType<typeof sql>) => (tel.length > 3 ? sql`or regexp_replace(${col}, '\\D', '', 'g') like ${`%${tel}%`}` : sql``);
+  const [here, cs, ls, as, us] = await Promise.all([
+    on("local") ? look({ q: String(q).slice(0, 200), n: 6 }).then((r) => r.rows, () => [] as Place[]) : none,
+    on("import") ? sql`select id, mk, md, y, km, f, photos[1] as ph, gone_at from import_cars where ${all((x) => sql`concat_ws(' ', id, mk, md, tr, y) ilike ${x}`)} order by gone_at is not null, not (concat_ws(' ', mk, md) ilike ${w[0]}), photos = '{}', pinned desc, listed_at desc limit 6` : none,
+    on("import") ? sql`select id, name, car_title, status, created_at from leads where (${all((x) => sql`concat_ws(' ', name, car_title) ilike ${x}`)}) ${like(sql`phone`)} order by created_at desc limit 5` : none,
+    on("local") ? sql`select a.id, a.mk, a.md, a.y, a.status, a.name, (select p.id from ad_photos p where p.ad_id = a.id order by p.pos limit 1) as ph from ads a where (${all((x) => sql`concat_ws(' ', a.id, a.mk, a.md, a.y, a.name) ilike ${x}`)}) ${like(sql`a.phone`)} order by a.created_at desc limit 5` : none,
+    me.role === "owner" ? sql`select id, name, nick, email from users where ${all((x) => sql`concat_ws(' ', name, nick, email) ilike ${x}`)} order by last_seen_at desc limit 5` : none,
   ]);
-  return { cars: cs.map((c) => { const t = tidyName(c.mk, c.md); return { href: `/cars/${c.id}/`, title: `${iName(t)} ${c.y}`, sub: c.gone_at ? "уже продана" : `${n(c.km)} км, ${FUEL[c.f]}`, ph: c.ph ? PHOTO + c.ph : undefined }; }),
+  return {
+    local: here.map((c) => ({ href: `/cars/${c.id}/`, title: c.t, sub: [c.p ? `${n(c.p)} $` : "без цены", c.from, c.state].filter(Boolean).join(", "), ph: c.ph ?? undefined })),
+    cars: cs.map((c) => { const t = tidyName(c.mk, c.md); return { href: `/import/cars/${c.id}/`, title: `${iName(t)} ${c.y}`, sub: c.gone_at ? "уже продана" : `${n(c.km)} км, ${FUEL[c.f]}`, ph: c.ph ? PHOTO + c.ph : undefined }; }),
     leads: ls.map((l) => ({ href: `/leads/${l.id}/`, title: l.name, sub: `${l.car_title ?? "без машины"}, ${LEAD1[l.status].toLowerCase()}` })),
-    ads: as.map((a) => ({ href: `/ads/${a.id}/`, title: `${a.mk} ${a.md} ${a.y}`, sub: `${a.name}, ${AD[a.status].toLowerCase()}`, ph: a.ph ? `/pub/ph/${a.ph}/s/` : undefined })) };
+    ads: as.map((a) => ({ href: `/ads/${a.id}/`, title: `${a.mk} ${a.md} ${a.y}`, sub: `${a.name}, ${AD[a.status].toLowerCase()}`, ph: a.ph ? `/pub/ph/${a.ph}/s/` : undefined })),
+    people: us.map((u) => ({ href: `/people/${u.id}/`, title: u.name || u.email, sub: [u.nick && `@${u.nick}`, u.name && u.email].filter(Boolean).join(", ") })) };
 }
 
 export async function deleteLead(id: number): Promise<Res> {
@@ -169,7 +201,7 @@ export async function memberAct(id: number, act: "block" | "unblock" | "reset"):
 
 /** Объявление продавца: на сайт или обратно с причиной. next — следующее на проверке, чтобы идти по очереди. */
 export async function decideAd(id: number, ok: boolean, reason = ""): Promise<Res & { next?: number }> {
-  const me = await need(), why = String(reason).trim().slice(0, 300);
+  const me = await need("local"), why = String(reason).trim().slice(0, 300);
   if (!ok && !why) return { error: "Напишите причину: её увидит продавец" };
   if (!(await decide(Number(id), ok, why))) return { error: "Объявление уже изменилось. Обновите страницу" };
   await log(me.id, ok ? "ad_ok" : "ad_no", `ad:${Number(id)}`, ok ? {} : { reason: why });
@@ -177,18 +209,39 @@ export async function decideAd(id: number, ok: boolean, reason = ""): Promise<Re
   const [x] = await sql`select id from ads where status = 'review' order by created_at limit 1`;
   return { ...done(ok ? "Опубликовано" : "Отклонено, продавец увидит причину"), next: x?.id };
 }
-/** «Уже продана»: убрать машину с сайта, снять отметки или отменить решение (пусто). */
-export async function markSold(id: number, state: "sold" | "ok" | ""): Promise<Res> {
-  const me = await need(), car = Number(id);
-  if (!Number.isSafeInteger(car) || !["sold", "ok", ""].includes(state)) return { error: "Не получилось, обновите страницу" };
+/** Машина на сайте: продана (вернётся с новым постом), скрыта (не вернётся), отметки сняты или решение отменено (пусто). */
+export async function markCar(id: number, state: "sold" | "ok" | "hidden" | ""): Promise<Res> {
+  const me = await need("local"), car = Number(id);
+  if (!Number.isSafeInteger(car) || !["sold", "ok", "hidden", ""].includes(state)) return { error: "Не получилось, обновите страницу" };
   if (state) await sql`insert into car_marks (car_id, state, by_id) values (${car}, ${state}, ${me.id}) on conflict (car_id) do update set state = excluded.state, by_id = excluded.by_id, at = now() where car_marks.state <> 'removed'`;
   else await sql`delete from car_marks where car_id = ${car} and state <> 'removed'`;
-  await log(me.id, state === "sold" ? "car_sold" : state ? "car_ok" : "car_back", `car:${car}`);
-  return done(state === "sold" ? "Убрали с сайта" : state ? "Отметки сняты" : "Вернули");
+  await log(me.id, state === "sold" ? "car_sold" : state === "hidden" ? "car_hide" : state ? "car_ok" : "car_back", `car:${car}`);
+  return done(state === "sold" || state === "hidden" ? "Убрали с сайта" : state ? "Отметки сняты" : "Вернули");
+}
+const LIMIT: Record<"y" | "km" | "p", [number, number, string]> = { y: [1950, new Date().getFullYear() + 1, "Год: от 1950 до следующего"], km: [0, 2_000_000, "Пробег: до 2 000 000 км"], p: [100, 3_000_000, "Цена: от 100 до 3 000 000 $"] };
+/** Исправить машину, которую сборщик понял неверно. Сохраняем только отличия от объявления; совпало с ним — правки больше нет. */
+export async function editCar(id: number, x: Fix | null): Promise<Res> {
+  const me = await need("local"), car = Number(id), c = await raw(car);
+  if (!c || isOwn(car)) return { error: "Машины уже нет в каталоге" };
+  const was: Fix = { mk: c.mk, md: c.md, y: c.y, km: c.km, p: c.p, rg: c.rg, ct: c.ct, rs: c.rs ?? 0 }, now: Record<string, unknown> = {};
+  for (const k of x ? Object.keys(was) as (keyof Fix)[] : []) {
+    let v: unknown = x![k];
+    if (v === undefined) continue;
+    if (k === "y" || k === "km" || k === "p") { const [a, b, err] = LIMIT[k]; if (v !== null && (typeof v !== "number" || !(v >= a && v <= b))) return { error: err }; v = v === null ? null : Math.round(v as number); }
+    else if (k === "rs") { if (![0, 1, 2].includes(v as number)) continue; }
+    else { v = String(v ?? "").trim().slice(0, 60) || null; if (!v && (k === "mk" || k === "md")) return { error: "Марка и модель нужны" }; }
+    if (v !== was[k]) now[k] = v;
+  }
+  const keys = Object.keys(now) as (keyof Fix)[], t = `car:${car}`;
+  if (!keys.length) { await sql`delete from car_edits where car_id = ${car}`; await log(me.id, "car_unfix", t); return done("Показываем как в объявлении"); }
+  const had = Object.fromEntries(keys.map((k) => [k, was[k]]));
+  await sql`insert into car_edits (car_id, was, now, by_id) values (${car}, ${sql.json(had as never)}, ${sql.json(now as never)}, ${me.id}) on conflict (car_id) do update set was = excluded.was, now = excluded.now, by_id = excluded.by_id, at = now()`;
+  await log(me.id, "car_fix", t, Object.fromEntries(keys.map((k) => [`c_${k}`, [was[k], now[k]]])));
+  return done("Исправили. На сайте — в течение минуты");
 }
 /** Просьба убрать объявление: убираем навсегда, отказываем или возвращаем в очередь. */
 export async function settleRemoval(id: number, to: "done" | "no" | "new"): Promise<Res> {
-  const me = await need();
+  const me = await need("local");
   if (!Number.isSafeInteger(Number(id)) || !["done", "no", "new"].includes(to)) return { error: "Не получилось, обновите страницу" };
   const [x] = await sql`update removals set status = ${to}, by_id = ${me.id}, closed_at = ${to === "new" ? null : sql`now()`} where id = ${Number(id)} returning car_id`;
   if (!x) return { error: "Не получилось, обновите страницу" };
@@ -197,9 +250,25 @@ export async function settleRemoval(id: number, to: "done" | "no" | "new"): Prom
   await log(me.id, to === "done" ? "removal_ok" : to === "no" ? "removal_no" : "removal_back", x.car_id ? `car:${x.car_id}` : null);
   return done(to === "done" ? "Убрали" : to === "no" ? "Отказали" : "Вернули в очередь");
 }
+/** Удалить человека по его просьбе: аккаунт, объявления с фото, избранное и поиски. dot ID остаётся. */
+export async function dropUser(id: number): Promise<Res> {
+  const me = await need("owner"), r = await sql`delete from users where id = ${Number(id)}`;
+  if (!r.count) return { error: "Аккаунта уже нет" };
+  await log(me.id, "user_del", `seller:${Number(id)}`);
+  return { ok: "Аккаунт и все его данные удалены" };
+}
+/** Какие разделы видит менеджер. */
+export async function setAreas(id: number, areas: Area[]): Promise<Res> {
+  const me = await need("owner"), v = (["local", "import"] as const).filter((a) => areas.includes(a));
+  if (!v.length) return { error: "Оставьте хотя бы один раздел" };
+  const r = await sql`update admin_users set areas = ${v} where id = ${Number(id)} and role <> 'owner'`;
+  if (!r.count) return { error: "Владельца изменить нельзя" };
+  await log(me.id, "member_areas", `user:${Number(id)}`);
+  return done(v.length > 1 ? "Открыты оба раздела" : v[0] === "local" ? "Видит только площадку" : "Видит только «Из Китая»");
+}
 /** Закрыть продавцу подачу: его объявления пропадают с сайта. */
 export async function blockUser(id: number, on: boolean): Promise<Res> {
-  const me = await need();
+  const me = await need("local");
   const r = await sql`update users set blocked = ${on === true} where id = ${Number(id)}`;
   if (!r.count) return { error: "Продавец уже удалил аккаунт" };
   await log(me.id, on ? "user_block" : "user_unblock", `seller:${Number(id)}`);

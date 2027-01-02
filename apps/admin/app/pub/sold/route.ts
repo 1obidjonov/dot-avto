@@ -6,8 +6,8 @@ import { marks } from "../../../lib/sold";
 export const dynamic = "force-dynamic";
 const say = (req: Request, body: object, status = 200, cache = "no-store") => Response.json(body, { status, headers: { ...cors(req, { "cache-control": cache }), "access-control-allow-methods": "GET, POST, DELETE" } });
 export const OPTIONS = (req: Request) => new Response(null, { status: 204, headers: { ...cors(req), "access-control-allow-methods": "GET, POST, DELETE" } });
-/** Какие машины проданы и какие, возможно, проданы. */
-export async function GET(req: Request) { return say(req, await marks(), 200, "public, max-age=30, s-maxage=30, stale-while-revalidate=86400"); }
+/** Решения команды: что убрать, что исправить. Кэш короткий: убранная машина не должна всплывать у вернувшегося человека. */
+export async function GET(req: Request) { return say(req, await marks(), 200, "public, max-age=30, s-maxage=30, stale-while-revalidate=60"); }
 
 /** Кто отметил: аккаунт, а без входа — адрес. Храним только хеш с солью: по нему не узнать ни того, ни другого. */
 async function who(req: Request) {

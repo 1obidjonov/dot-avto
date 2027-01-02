@@ -7,11 +7,11 @@ export const ROLE: Record<string, string> = { owner: "Владелец", manager
 export const BAN: Record<string, string> = { age: "Слишком старая для ввоза", euro: "Ниже Евро-4", cargo: "Не легковая: другая пошлина" };
 export const ACT: Record<string, string> = {
   removal_ok: "Убрали по просьбе", removal_no: "Отказали в просьбе убрать", removal_back: "Просьбу вернули в очередь",
-  ad_new: "Новое объявление", ad_ok: "Объявление опубликовано", car_sold: "Машину убрали как проданную", car_ok: "Отметки «продана» сняты", car_back: "Решение по машине отменено", ad_no: "Объявление отклонено", ad_del: "Продавец удалил объявление", user_block: "Продавец заблокирован", user_unblock: "Продавец разблокирован",
+  ad_new: "Новое объявление", ad_ok: "Объявление опубликовано", car_sold: "Машину убрали как проданную", car_ok: "Отметки «продана» сняты", car_back: "Машину вернули на сайт", car_hide: "Машину скрыли", car_fix: "Машину исправили", car_unfix: "Правку машины сняли", ad_no: "Объявление отклонено", ad_del: "Продавец удалил объявление", user_block: "Продавец заблокирован", user_unblock: "Продавец разблокирован",
   login: "Вход", login_denied: "Чужой пытался войти", "2fa_on": "Подключено приложение с кодами", code_fail: "Неверный код",
-  markup: "Наценка", settings: "Настройки", open: "Раздел «Из Китая» открыт", close: "Раздел «Из Китая» закрыт",
-  car: "Машина", lead_new: "Новая заявка с сайта", lead: "Заявка", lead_del: "Заявка удалена", sync: "Обновление машин",
-  member_add: "Новый сотрудник", member_block: "Доступ закрыт", member_unblock: "Доступ возвращён", member_reset: "Коды сброшены",
+  markup: "Наценка", settings: "Условия ввоза", site: "Настройки", src_on: "Источник включили", src_off: "Источник выключили", user_del: "Данные человека удалены", open: "Раздел «Из Китая» открыт", close: "Раздел «Из Китая» закрыт",
+  car: "Машина из Китая", lead_new: "Новая заявка с сайта", lead: "Заявка", lead_del: "Заявка удалена", sync: "Обновление машин из Китая",
+  member_add: "Новый сотрудник", member_block: "Доступ закрыт", member_unblock: "Доступ возвращён", member_reset: "Коды сброшены", member_areas: "Сменили доступ к разделам",
 };
 export const n = (v: number) => Math.round(v).toLocaleString("ru-RU").replace(/[\u00a0\u202f]/g, " ");
 export const usd = (v: number) => `${n(v)} $`;
@@ -28,3 +28,5 @@ export const waits = (d: Date | string) => { const s = since(d); return s === "�
 export const nameOf = (u?: { name?: string | null; email?: string | null } | null) => u?.name || u?.email || "";
 /** Как на сайте: «ниже рынка» — от 10%. */
 export const LOW = -0.1;
+/** +998901234567 → +998 90 123 45 67 */
+export const telFmt = (v: string) => v.replace(/^(\+998)(\d\d)(\d{3})(\d\d)(\d\d)$/, "$1 $2 $3 $4 $5");

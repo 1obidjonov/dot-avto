@@ -1,32 +1,64 @@
 import Link from "next/link";
-import { Wait } from "../../../ui";
-import { notFound } from "next/navigation";
-import { Gallery } from "@/app/car/parts";
+import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { Glyph } from "@/app/dots";
-import { CITY, iName, shortTrim } from "@/lib/import/names.ts";
+import { Gallery } from "@/app/car/parts";
+import { type Car, TRANS, carName, fuelLabel, isExt, isOwn, isRs, isSite } from "@/lib/data";
+import { extCar } from "@/lib/ext";
+import { fixed } from "@/lib/marks";
 import { need } from "../../../../lib/auth";
-import { PHOTO, cars } from "../../../../lib/catalog";
+import { contact, postOk } from "../../../../lib/contact";
 import { sql } from "../../../../lib/db";
-import { BAN, FUEL, LEAD1, n, since, when } from "../../../../lib/labels";
-import { siteUrl } from "../../../../lib/pub";
-import { load } from "../../../../lib/settings";
+import { type Feed, SITE, feed, full, raw } from "../../../../lib/feed";
+import { marksOf, shot, srcName, why } from "../../../../lib/garage";
+import { carHits } from "../../../../lib/hits";
+import { ACT, n, pl, since, telFmt, when } from "../../../../lib/labels";
+import { Wait } from "../../../ui";
 import { Desk } from "./desk";
 
+const ago = (d?: string | null) => { if (!d) return ""; const s = since(d); return s === "только что" ? s : `${s} назад`; };
 export default async function One({ params }: { params: Promise<{ id: string }> }) {
-  const me = await need(), id = Number((await params).id);
-  if (!Number.isInteger(id) || id < 1 || id > 2e9) notFound();
-  const [[c], { rates, s }, leads] = await Promise.all([cars({ id }), load(), sql`select id, name, status, created_at from leads where car_id = ${id} order by created_at desc limit 20`]);
-  if (!c) notFound();
-  const name = `${iName(c)} ${c.y}`, live = !c.gone_at && !c.hidden && !c.ban && c.photos.length > 0, reg = c.reg && new Date(c.reg).toLocaleDateString("ru-RU", { month: "long", year: "numeric", timeZone: "UTC" });
-  const info: [string, React.ReactNode][] = [["Пробег", `${n(c.km)} км`], ["Двигатель", FUEL[c.f] + (c.cc ? `, ${(c.cc / 1000).toFixed(1).replace(".", ",")} л` : "")], ["Комплектация", shortTrim(c.tr)], ["Регистрация", reg], ["Модельный год", c.my], ["Город", c.ct && (CITY[c.ct] ?? c.ct)], ["Появилась", when(c.first_seen)], ["Номер на сайте", c.id]];
+  await need("local");
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id) || id < 1) notFound();
+  if (isOwn(id)) redirect(`/ads/${id}/`);
+  const f = await feed(), lite = f.all.find((c) => c.id === id);
+  if (!lite) notFound();
+  const [big, src, marks, hits, [told], log] = await Promise.all([isExt(id) ? null : full(id), raw(id), marksOf([id]), carHits(id), sql`select count(*)::int as n, max(at) as at from car_reports where car_id = ${id}`,
+    sql`select l.id, l.action, l.detail, l.at, coalesce(u.name, u.email) as by from admin_log l left join admin_users u on u.id = l.user_id where l.target = ${`car:${id}`} and l.action like 'car\\_%' order by l.id desc limit 20`]);
+  const edit = f.marks.fix?.find(([x]) => x === id), more = lite.also ?? [], c: Car = big ? { ...(edit ? fixed(big, edit[1], edit[2]) : big), also: [...(big.also ?? []), ...more] } : extCar(lite);
+  const mark = marks.get(id), state = why(lite, f, mark), m = f.market(lite), x = c.x ?? {}, yes = (v: unknown, t: string) => (v ? t : "");
+  const info: [string, React.ReactNode][] = [["Пробег", c.km != null && `${n(c.km)} км`], ["Топливо", fuelLabel(c.f, x.gas)], ["Коробка", c.tr && TRANS[c.tr]], ["Двигатель", c.e && `${String(c.e).replace(".", ",")} л`], ["Цвет", x.cl], ["Окрас", x.paint], ["Комплектация", x.pos ?? (x.posn && `${x.posn} позиция`)], ["Привод", x.drive],
+    ["Условия", [yes(x.torg, "торг"), yes(x.obmen, "обмен"), yes(x.kredit, "кредит"), yes(isRs(c), c.rs === 2 || x.rs === 2 ? "плюс остаток кредита" : "первый взнос")].filter(Boolean).join(", ")], ["Место", [c.ct, c.rg].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")], ["Впервые увидели", c.fd && when(c.fd)], ["Последнее объявление", c.d && when(c.d)], ["Номер у нас", String(id)]];
+  const links = [{ src: c.src, url: c.url ?? "", p: c.p, d: c.d }, ...(c.also ?? [])].filter((a) => a.url), where = [...links.reduce((m, l) => { const x = m.get(l.src); return x ? (x.k++, m) : m.set(l.src, { ...l, k: 1 }); }, new Map<string, (typeof links)[number] & { k: number }>()).values()], steps = c.hs ?? [], same = (c.so ?? []).flatMap((i) => { const y = f.all.find((q) => q.id === i); return y && i !== id ? [y] : []; }).slice(0, 12);
+  const models: Record<string, string[]> = {};
+  for (const y of f.all) if (y.mk && y.md) (models[y.mk] ??= []).push(y.md);
+  for (const k in models) models[k] = [...new Set(models[k])].sort();
+  const places = [...new Set(f.all.map((y) => y.rg).filter((v): v is string => !!v))].sort();
   return <>
     <Link href="/cars/" className="a-back"><Wait /><Glyph name="left" s="xs" />Машины</Link>
-    <header className="a-hero"><h1 className="display">{name}</h1><div className="a-row">{live && <a className="btn sm soft" href={siteUrl(`/import/car/?id=${id}`, s.open)} target="_blank" rel="noopener">Как на сайте</a>}{!c.gone_at && <a className="btn sm ghost" href={`https://export.xin.com/detail/${encodeURIComponent(c.src_id)}`} target="_blank" rel="noreferrer">У поставщика</a>}</div></header>
-    {(c.gone_at || c.ban || !c.photos.length) && <p className="a-warn">{c.gone_at ? `У поставщика её больше нет с ${when(c.gone_at)}. На сайте не показываем.` : c.ban ? `${BAN[c.ban]}. На сайте не показываем.` : "Фото ещё не загрузились, поэтому на сайте её нет. Появится после обновления машин."}</p>}
-    <div className="a-split"><div className="a-col">
-      {c.photos.length > 0 && <div className="cd-g"><Gallery photos={c.photos.map((p) => PHOTO + p)} alt={name} ratio="3 / 2" /></div>}
+    <header className="a-hero"><h1 className="display">{carName(c)} {c.y}</h1><div className="a-row">{!state && <a className="btn sm soft" href={`${SITE}/car/?id=${id}`} target="_blank" rel="noopener">Как на сайте</a>}{links[0] && <a className="btn sm ghost" href={links[0].url} target="_blank" rel="noopener">{isSite(c.src) ? `Открыть на ${srcName(c.src)}` : "Открыть пост"}<Glyph name="ext" s="xs" /></a>}</div></header>
+    <div className="a-split top"><div className="a-col">
+      <div className="cd-g">{isExt(id) ? <div className="gr-blur"><img src={shot(c)!} alt="" /><p>Фото площадки не берём: на сайте размытый рисунок</p></div> : c.ph.length ? <Gallery photos={c.ph} alt={carName(c)} /> : <div className="gr-blur none"><Glyph name="camera" s="xl" /><p>Фото в объявлении не было</p></div>}</div>
       <dl className="a-kv two">{info.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {leads.length > 0 && <section><h2 className="h2">Заявки на неё</h2><div className="a-queue">{leads.map((l) => <Link key={l.id} href={`/leads/${l.id}/`}><span className="w"><b>{l.name}</b><small>{LEAD1[l.status]}</small></span><span className="s">{since(l.created_at)}</span></Link>)}</div></section>}</div>
-      <aside className="a-aside"><Desk owner={me.role === "owner"} rates={rates} mkt={c.diff != null && c.mkt_med ? [c.mkt_med, c.mkt_n ?? 0] : null}
-        c={{ id: c.id, f: c.f, y: c.y, reg: c.reg, my: c.my, cc: c.cc, cost: c.cost, p: c.p, auto: c.auto, own: c.price_usd != null, hidden: c.hidden, pinned: c.pinned, note: c.note ?? "", stop: !!(c.gone_at || c.ban) }} /></aside></div></>;
+      {c.tx && <section><h2 className="h2">Текст объявления</h2><p className="ad-tx">{c.tx}</p></section>}
+      {links.length > 1 && <section><h2 className="h2">Где висит</h2><div className="a-queue">{where.map((l) => <a key={l.src} href={l.url} target="_blank" rel="noopener"><span className="w"><b>{srcName(l.src)}</b><small>{ago(l.d)}{l.k > 1 && `, всего ${n(l.k)} ${pl(l.k, "пост", "поста", "постов")}`}</small></span><span className="s tnum">{l.p ? `${n(l.p)} $` : ""}</span><Glyph name="ext" s="xs" /></a>)}</div></section>}
+      {steps.length > 1 && <section><h2 className="h2">Как менялась цена</h2><ol className="a-line">{[...steps].reverse().map(([at, p]) => <li key={at}><span className="tnum">{n(p)} $</span><small>{when(new Date(at * 60_000))}</small></li>)}</ol></section>}
+      {same.length > 0 && <section><h2 className="h2">С этого же номера</h2><div className="a-queue">{same.map((y) => <Link key={y.id} href={`/cars/${y.id}/`}><Wait /><span className="w"><b>{carName(y)} {y.y}</b><small>{ago(y.d)}</small></span><span className="s tnum">{y.p ? `${n(y.p)} $` : ""}</span></Link>)}</div></section>}
+      {log.length > 0 && <section><h2 className="h2">Что делали</h2><ol className="a-line">{log.map((h) => <li key={h.id}><span>{ACT[h.action] ?? h.action}</span><small>{[h.by, when(h.at)].filter(Boolean).join(", ")}</small></li>)}</ol></section>}</div>
+      <aside className="a-aside"><Desk key={`${state}-${JSON.stringify(edit?.[2] ?? "")}`} id={id} state={state} mark={mark ?? ""} places={places} models={models} edited={edit ? edit[2] : null}
+        told={told.n ? `${n(told.n)} ${pl(told.n, "покупатель отметил", "покупателя отметили", "покупателей отметили")} «уже продана», ${ago(told.at?.toISOString())}` : ""} market={m ? { diff: m.diff, med: m.median, n: m.count } : null}
+        now={{ mk: c.mk, md: c.md, y: c.y, km: c.km, p: c.p, rg: c.rg, ct: c.ct, rs: (c.rs ?? x.rs ?? 0) as 0 | 1 | 2 }} was={src ? { mk: src.mk, md: src.md, y: src.y, km: src.km, p: src.p, rg: src.rg, ct: src.ct, rs: src.rs ?? 0 } : null}>
+        <dl className="a-kv"><div><dt>Открывали за 30 дней</dt><dd>{n(hits.views)}</dd></div><div><dt>Звонки и переходы</dt><dd>{n(hits.calls)}</dd></div>{!!c.sl && <div><dt>Машин с этого номера</dt><dd>{n(c.sl)}</dd></div>}</dl>
+        {!isExt(id) && <Suspense fallback={<p className="sm dim">Смотрим номер в посте</p>}><Tel c={c} /></Suspense>}</Desk></aside></div></>;
+}
+
+/** Телефон читаем из поста в момент показа: у себя его не храним. */
+async function Tel({ c }: { c: Car }) {
+  const posts = [c.url, ...(c.also ?? []).map((a) => a.url)].flatMap((u) => { const p = /t\.me\/(?:s\/)?(\w+\/\d+)/.exec(u ?? "")?.[1]; return p && postOk(p) ? [p] : []; }).slice(0, 3);
+  const k = posts.length ? await contact(posts).catch(() => null) : null;
+  if (!k) return <p className="sm dim">Номер сейчас не открылся, посмотрите в посте.</p>;
+  if (k.state === "sold" || k.state === "gone") return <p className="a-warn">{k.state === "sold" ? "В посте написано, что машина продана." : "Пост удалён."}</p>;
+  if (!k.phones.length && !k.tg) return <p className="sm dim">Номера в посте нет.</p>;
+  return <div className="gr-tel">{k.phones.map((p) => <a key={p.n} className="ld-tel" href={`tel:${p.n}`}><span className="tnum">{telFmt(p.n)}</span>{p.note && <small>{p.note}</small>}</a>)}{k.tg && <a className="u" href={`https://t.me/${k.tg}`} target="_blank" rel="noopener">@{k.tg}</a>}</div>;
 }

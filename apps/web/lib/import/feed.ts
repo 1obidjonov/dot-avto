@@ -52,7 +52,7 @@ const load = () => (pending ??= (IAPI ? fetch(`${IAPI}/pub/import/list/${q}`) : 
   if (!data) return (cache = null);
   const items = data.items.filter((c) => canImport(c, data.rates)).map((c) => row(c, data));
   const cars = items.map((c) => toCar(c, data.photos)), usd = data.rates.usdUzs;
-  const cat: Feed = { data: { updated: data.updated, items: cars }, dict: dictOf(cars, await words(), usd), rate: usd, also: new Map(), full: true, gone: new Set(), byId: new Map(cars.map((c) => [c.id, c])), market: (c) => c.m ?? null };
+  const cat: Feed = { data: { updated: data.updated, items: cars }, dict: dictOf(cars, await words(), usd), rate: usd, also: new Map(), fix: new Map(), full: true, gone: new Set(), byId: new Map(cars.map((c) => [c.id, c])), market: (c) => c.m ?? null };
   return (cache = { data, items, byId: new Map(items.map((c) => [c.id, c])), cat });
 }));
 

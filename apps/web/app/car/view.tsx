@@ -7,6 +7,8 @@ import { siteName } from "@/lib/ext";
 import { CarCard, SiteShot, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
 import { useContact } from "@/lib/contact";
+import { useEffect } from "react";
+import { hit } from "@/lib/hit";
 import { Story } from "./story";
 import { MorePrice } from "./more";
 import { Honest } from "./honest";
@@ -40,6 +42,7 @@ const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefi
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
 
 export function CarView({ c, items, market, rate, sell }: { sell?: Data["sell"]; c: Car; items: Car[]; market: ReturnType<typeof marketIndex>; rate: number }) {
+  useEffect(() => hit("car", c.id), [c.id]);
   const x = c.x ?? {}, contact = useContact(c);
   const m = market(c);
   const name = carName(c);

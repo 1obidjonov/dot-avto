@@ -7,7 +7,7 @@ import { Live } from "../../ui";
 import { Board, type L } from "./board";
 
 export default async function Leads() {
-  await need();
+  await need("import");
   const [rows, { s }] = await Promise.all([
     sql`select l.id, l.name, l.car_id, l.car_title, l.price_usd, l.contact, l.message, l.status, l.created_at, l.updated_at, l.note is not null as noted, u.email, u.name as by, u.photo, i.photos[1] as ph from leads l left join admin_users u on u.id = l.assigned_to left join import_cars i on i.id = l.car_id
       where l.status in ('new', 'work') or l.updated_at > now() - interval '90 days' order by l.created_at desc limit 500`, load()]);

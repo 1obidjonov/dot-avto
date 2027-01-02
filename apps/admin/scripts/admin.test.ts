@@ -194,3 +194,29 @@ test("проверка объявления: где ещё висит и как 
   const old = history(car({}), car({ also: [{ src: "b", url: "", p: 10_200, d: ago(40) }, { src: "c", url: "", p: 11_000, d: ago(50) }] }));
   assert.deepEqual([old.less, old.was], [undefined, 11_000]);
 });
+import { fixed, marked } from "../../web/lib/marks.ts";
+import { dayKeys, tidy as tidyHits } from "../lib/hits.ts";
+
+const auto = (x: Partial<Car>): Car => ({ id: 1, src: "kanal", t: "", mk: "Chevrolet", md: "Cobalt", y: 2009, km: 100, p: 1550, f: null, tr: null, e: null, rg: null, ct: null, ph: [], d: "2027-01-01T10:00:00Z", n: 1, ...x });
+test("правка команды живёт, пока продавец не поменял объявление", () => {
+  const was = { y: 2009, p: 1550 }, now = { y: 2004, p: 1050 };
+  assert.deepEqual([fixed(auto({}), was, now).y, fixed(auto({}), was, now).p], [2004, 1050]);
+  assert.equal(fixed(auto({ p: 1560 }), was, now).p, 1050); // пересчёт по курсу — та же цена
+  assert.deepEqual([fixed(auto({ p: 1900 }), was, now).p, fixed(auto({ p: 1900 }), was, now).y], [1900, 2004]);
+  const part = fixed(auto({ x: { rs: 1 }, rs: 1, hd: ["p", "y"] }), { rs: 1, y: 2009 }, { rs: 0, y: 2004 });
+  assert.deepEqual([part.rs, part.x?.rs, part.hd], [undefined, undefined, ["p"]]);
+});
+test("с сайта уходят: скрытые, проданные до нового поста, выключенный источник, давние по настройке", () => {
+  const xs = [auto({}), auto({ id: 2, d: "2027-01-02T10:00:00Z" }), auto({ id: 3, src: "olx.uz", old: 1 }), auto({ id: 4, src: "other" })], at = Date.parse("2027-01-01T12:00:00Z");
+  const ids = (m: object) => marked(xs, { gone: [], maybe: [], ...m }).items.map((c) => c.id);
+  assert.deepEqual(ids({}), [1, 2, 3, 4]);
+  assert.deepEqual(ids({ gone: [[1, at], [2, at]] }), [2, 3, 4]);
+  assert.deepEqual(ids({ gone: [[2, 9e15]] }), [1, 3, 4]);
+  assert.deepEqual(ids({ off: ["other"], old: 1 }), [1, 2]);
+  assert.equal(marked(xs, { gone: [], maybe: [], fix: [[1, { y: 2009 }, { y: 2004 }]] }).items[0].y, 2004);
+});
+test("посещения: принимаем только известное, дни — по Ташкенту", () => {
+  assert.deepEqual(tidyHits('[["day"],["car",12],["car"],["call",-7],["x"],["p:cars"],5]'), [["day", null], ["car", 12], ["call", -7], ["p:cars", null]]);
+  assert.deepEqual(tidyHits("{"), []);
+  assert.deepEqual(dayKeys(2, Date.parse("2027-01-02T20:30:00Z")), ["2027-01-02", "2027-01-03"]);
+});

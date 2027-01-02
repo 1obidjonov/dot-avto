@@ -10,7 +10,7 @@ const GOAL = 300; // ориентир на две недели: 300 провер
 
 /** Пользуются ли проверкой объявлений в боте dot. Ни текстов, ни людей здесь нет, только счёт. */
 export default async function Checks() {
-  await need();
+  await need("local");
   const s = await stats(), back = s.people ? Math.round((s.back / s.people) * 100) : 0;
   const kv = (t: string, xs: { k: string; n: number }[], names?: Record<string, string>) => xs.length > 0 && <section className="a-box"><h2 className="h2">{t}</h2><dl className="a-kv">{xs.map((x) => <div key={x.k}><dt>{names?.[x.k] ?? x.k}</dt><dd>{n(x.n)}</dd></div>)}</dl></section>;
   return <><Live />

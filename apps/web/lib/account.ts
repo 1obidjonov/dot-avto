@@ -24,7 +24,8 @@ export type Alerts = { on: boolean; linked: boolean; link: string | null; want: 
 
 /** status 0 — нет сети или сервер не ответил. */
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, public fields?: [string, string][]) { super(code); }
+  status: number; code: string; fields?: [string, string][];
+  constructor(status: number, code: string, fields?: [string, string][]) { super(code); this.status = status; this.code = code; this.fields = fields; }
 }
 
 async function call<T>(path: string, { method = "POST", body, token }: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {

@@ -2,12 +2,12 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/app/ui";
-import { markSold } from "../../actions";
+import { markCar } from "../../actions";
 
 export function Decide({ id }: { id: number }) {
   const [busy, go] = useTransition(), r = useRouter();
   const put = (state: "sold" | "ok" | "") => go(async () => {
-    const x = await markSold(id, state);
+    const x = await markCar(id, state);
     if (x.error) { toast(x.error); return; }
     r.refresh();
     if (state) toast(x.ok!, { label: "Вернуть", run: () => put("") });

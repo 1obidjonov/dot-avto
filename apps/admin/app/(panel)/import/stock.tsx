@@ -2,7 +2,7 @@
 // Витрина в точках: одна точка — одна машина. Слева дешёвые, справа дорогие; подсветка отвечает на вопрос.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FUEL, n, pct, usd } from "../../lib/labels";
+import { FUEL, n, pct, usd } from "../../../lib/labels";
 
 export type Dot = { id: number; t: string; p: number; e: number; d: number | null; ph: string; f: string; low: boolean; pin: boolean; fresh: boolean };
 const LENS: [string, string, (d: Dot) => boolean][] = [
@@ -62,7 +62,7 @@ export function Stock({ dots, photo }: { dots: Dot[]; photo: string }) {
     <div className="st-b" ref={box} onPointerLeave={() => !touch.current && setHit(null)}>
       <canvas ref={cv} style={{ height: H, cursor: hit ? "pointer" : "default" }} role="img" aria-label={`${n(lit.length)} машин по цене под ключ. Список — в разделе «Машины».`}
         onPointerMove={(e) => { if (e.pointerType !== "touch") { touch.current = false; const x = pick(e); if (x?.d.id !== hit?.d.id) setHit(x); } }}
-        onPointerUp={(e) => { const x = pick(e); touch.current = e.pointerType === "touch"; if (!x) return setHit(null); if (touch.current && x.d.id !== hit?.d.id) return setHit(x); r.push(`/cars/${x.d.id}/`); }} />
+        onPointerUp={(e) => { const x = pick(e); touch.current = e.pointerType === "touch"; if (!x) return setHit(null); if (touch.current && x.d.id !== hit?.d.id) return setHit(x); r.push(`/import/cars/${x.d.id}/`); }} />
       {map && <div className="st-x" aria-hidden>{ticks.map((t) => <span key={t} style={{ left: `${map.at(t * 1000) * 100}%` }}>{t} тыс. $</span>)}<span className="end">и дороже</span></div>}
       {hit && <div className="st-t" style={{ left: Math.min(Math.max(hit.x, 120), w - 120), top: hit.y, ["--up" as string]: hit.y > 190 ? "-100%" : "0%", marginTop: hit.y > 190 ? -14 : 14 }}><img src={photo + hit.d.ph} alt="" referrerPolicy="no-referrer" /><b>{hit.d.t}</b><span className="num-s">{usd(hit.d.p)}</span><small>{FUEL[hit.d.f]}, заработок {usd(hit.d.e)}{hit.d.d != null && `, ${pct(hit.d.d)} к рынку`}</small></div>}
     </div></section>;

@@ -8,7 +8,7 @@ import { Live, Wait } from "../../ui";
 // Объявления, которые люди подают на сайте. Сначала те, что ждут проверки: самые давние первыми.
 const VIEW: [string, string, string[]][] = [["", "На проверке", ["review"]], ["live", "На сайте", ["live"]], ["rejected", "Отклонённые", ["rejected"]], ["off", "Скрытые и проданные", ["hidden", "sold"]]];
 export default async function Ads({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await need();
+  await need("local");
   const v = (await searchParams).v ?? "", [view, , sts] = VIEW.find(([k]) => k === v) ?? VIEW[0];
   const [rows, counts, [{ mb }]] = await Promise.all([
     sql`select a.id, a.mk, a.md, a.y, a.km, a.price, a.cur, a.name, a.rg, a.status, a.updated_at, a.expires_at < now() as old, u.blocked, (select p.id from ad_photos p where p.ad_id = a.id order by p.pos limit 1) as ph from ads a join users u on u.id = a.user_id

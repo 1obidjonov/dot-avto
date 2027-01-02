@@ -1,56 +1,44 @@
 "use client";
 import Link from "next/link";
-import { startTransition, useDeferredValue, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Glyph } from "@/app/dots";
-import { toast } from "@/app/ui";
-import { BAN, FUEL, LOW, n, pct, usd } from "../../../lib/labels";
-import { patchCar } from "../../actions";
-import { Pick, safe, Wait } from "../../ui";
+import { Photo, toast } from "@/app/ui";
+import type { Place } from "../../../lib/garage";
+import { LOW, n, pct, pl, since } from "../../../lib/labels";
+import { markCar } from "../../actions";
+import { Pick, Wait, safe } from "../../ui";
 
-export type Row = { id: number; mk: string; t: string; tr: string; y: number; km: number; f: string; cost: number; e: number; p: number; d: number | null; ph: string; seen: number; src: string; hid: boolean; pin: boolean; own: boolean; ban: string | null; gone: boolean };
-type St = { v: string; s: string; q: string; f: string; mk: string };
-const VIEW: [string, string, (c: Row) => boolean][] = [
-  ["", "На сайте", (c) => !c.gone && !c.hid && !c.ban && !!c.ph], ["low", "Дешевле рынка", (c) => !c.gone && !c.hid && !c.ban && !!c.ph && c.d != null && c.d <= LOW], ["pin", "Закреплённые", (c) => c.pin && !c.gone],
-  ["own", "Своя цена", (c) => c.own && !c.gone], ["hid", "Скрыли вы", (c) => c.hid && !c.gone], ["ban", "Нельзя ввозить", (c) => !!c.ban && !c.gone], ["noph", "Ждут фото", (c) => !c.ph && !c.ban && !c.hid && !c.gone], ["gone", "Проданы", (c) => c.gone],
-];
-const COL: [string, string, (c: Row) => number][] = [["cost", "Закупка", (c) => c.cost], ["e", "Заработок", (c) => c.e], ["p", "Под ключ", (c) => c.p], ["d", "К рынку", (c) => c.d ?? 99]];
-const PAGE = 40;
-
-export function List({ rows, photo, start }: { rows: Row[]; photo: string; start: St }) {
-  const [st, setSt] = useState<St>(() => ({ ...start, v: VIEW.some(([k]) => k === start.v) ? start.v : "" })), [max, setMax] = useState(PAGE), q = useDeferredValue(st.q), end = useRef<HTMLDivElement>(null);
-  const [list, patch] = useOptimistic(rows, (a: Row[], x: { id: number } & Partial<Row>) => a.map((c) => (c.id === x.id ? { ...c, ...x } : c)));
-  const up = (x: Partial<St>) => { setSt((a) => ({ ...a, ...x })); setMax(PAGE); };
-  useEffect(() => { const u = new URLSearchParams(Object.entries(st).filter(([, v]) => v)).toString(); history.replaceState(history.state, "", `/cars/${u ? `?${u}` : ""}`); }, [st]);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean), [col, dir] = st.s.split("-");
-  const base = useMemo(() => list.filter((c) => (!st.f || c.f === st.f) && (!st.mk || c.mk === st.mk) && words.every((w) => `${c.id} ${c.t} ${c.tr} ${c.y} ${c.src}`.toLowerCase().includes(w))), [list, st.f, st.mk, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const found = useMemo(() => {
-    const f = VIEW.find(([k]) => k === st.v)![2], by = COL.find(([k]) => k === col)?.[2], out = base.filter(f);
-    return by ? out.sort((a, b) => ((by(a) === 99 ? 1 : 0) - (by(b) === 99 ? 1 : 0)) || (by(a) - by(b)) * (dir === "desc" ? -1 : 1)) : out.sort((a, b) => Number(b.pin) - Number(a.pin) || b.seen - a.seen || a.id - b.id);
-  }, [base, st.v, col, dir]);
-  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setMax((m) => m + PAGE); }, { rootMargin: "900px" }); if (end.current) io.observe(end.current); return () => io.disconnect(); }, [found, max]);
-  const brands = useMemo(() => [...new Set(rows.map((c) => c.mk))].sort(), [rows]);
-  const act = (c: Row, x: { hid?: boolean; pin?: boolean }, back = false) => startTransition(async () => {
-    patch({ id: c.id, ...x });
-    const r = await safe(patchCar(c.id, { hidden: x.hid, pinned: x.pin }));
-    if (r.error) return toast(r.error);
-    if (r.ok) toast(back ? "Вернули как было" : r.ok, back ? undefined : { label: "Вернуть", run: () => act(c, x.hid !== undefined ? { hid: !x.hid } : { pin: !x.pin }, true) });
+type St = { q: string; v: string; src: string; s: string };
+const VIEWS: [string, string][] = [["", "На сайте"], ["new", "Новые за сутки"], ["odd", "Слишком дёшево"], ["rs", "Цена не вся"], ["nop", "Без цены"], ["dn", "Подешевели"], ["fix", "Исправили"], ["off", "Убраны"], ["old", "Давние с площадок"]];
+const HINT: Record<string, string> = { odd: "Ниже рынка больше чем на 40%. Чаще всего это опечатка, первый взнос или обман: проверьте цену и исправьте.", rs: "Назван первый взнос или не посчитан остаток кредита. В ценах рынка не участвуют.", old: "Висят на площадке больше трёх месяцев. Что с ними делать, решается в настройках.", off: "Проданные вернутся сами, если выйдет новый пост. Скрытые — только если вы вернёте.", fix: "Правка действует, пока продавец сам не поменяет объявление." };
+export function Garage({ st, max, rows, total, counts, by, direct }: { st: St; max: number; rows: Place[]; total: number; counts: Record<string, number>; by: Record<string, number>; direct: boolean }) {
+  const r = useRouter(), [q, setQ] = useState(st.q), [busy, go] = useTransition(), timer = useRef<ReturnType<typeof setTimeout>>(undefined), sent = useRef(st.q);
+  const [list, patch] = useOptimistic(rows, (a: Place[], x: { id: number } & Partial<Place>) => a.map((c) => (c.id === x.id ? { ...c, ...x } : c)));
+  const up = (x: Partial<St> & { n?: number }) => { const v: Record<string, unknown> = { ...st, q, ...x }; sent.current = String(v.q); const u = new URLSearchParams(Object.entries(v).filter(([, a]) => a).map(([k, a]) => [k, String(a)])).toString(); go(() => r.replace(`/cars/${u ? `?${u}` : ""}`, { scroll: false })); };
+  const type = (s: string) => { setQ(s); clearTimeout(timer.current); timer.current = setTimeout(() => up({ q: s }), 300); };
+  useEffect(() => { if (st.q !== sent.current) { sent.current = st.q; setQ(st.q); } }, [st.q]); // «назад» в браузере
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const act = (c: Place, to: "hidden" | "", back = false) => startTransition(async () => {
+    patch({ id: c.id, off: to !== "", state: to ? "скрыли вы" : "" });
+    const x = await safe(markCar(c.id, to));
+    if (x.error) return toast(x.error);
+    toast(back ? "Вернули как было" : x.ok ?? "", back || c.state && c.state !== "скрыли вы" ? undefined : { label: "Вернуть", run: () => act(c, to ? "" : "hidden", true) });
   });
-  const sort = (k: string) => up({ s: col !== k ? `${k}-${k === "e" ? "desc" : "asc"}` : (dir === "asc") === (k !== "e") ? `${k}-${k === "e" ? "asc" : "desc"}` : "" });
-  const dirty = !!(st.q || st.f || st.mk);
+  const tg = by.tg ?? 0, srcs: [string, string][] = [["", "Все источники"], ["tg", `Telegram, ${n(tg)}`], ["olx.uz", `OLX, ${n(by["olx.uz"] ?? 0)}`], ["a-bozor.uz", `A-bozor, ${n(by["a-bozor.uz"] ?? 0)}`], ["dot.avto", `Поданы у нас, ${n(by["dot.avto"] ?? 0)}`]];
+  if (st.src && !srcs.some(([k]) => k === st.src)) srcs.push([st.src, `@${st.src}`]);
   return <>
     <header className="a-hero"><h1 className="display">Машины</h1></header>
-    <div className="cl-f"><div className="qbox"><Glyph name="search" s="md" /><input value={st.q} placeholder="Марка, модель, год или номер" aria-label="Найти машину" onChange={(e) => up({ q: e.target.value })} />{st.q && <button className="ibtn" aria-label="Очистить" onClick={() => up({ q: "" })}><Glyph name="x" s="sm" /></button>}</div>
-      <Pick label="Марка" value={st.mk} set={(mk) => up({ mk })} opts={[["", "Все марки"], ...brands.map((b) => [b, b] as [string, string])]} /><Pick label="Двигатель" value={st.f} set={(f) => up({ f })} opts={[["", "Любой двигатель"], ...Object.entries(FUEL)]} />
-      <span className="m-only"><Pick label="Порядок" value={st.s} set={(s) => up({ s })} opts={[["", "Сначала новые"], ["p-asc", "Дешевле"], ["p-desc", "Дороже"], ["e-desc", "Больше заработок"], ["d-asc", "Выгоднее рынка"]]} /></span></div>
-    <div className="chips scroll a-tabs">{VIEW.map(([k, l, f]) => { const c = base.filter(f).length; return (c > 0 || k === st.v || !k) && <button key={k} className={`chip ${st.v === k ? "on" : ""}`} aria-pressed={st.v === k} onClick={() => up({ v: k })}>{l}<span className="c">{n(c)}</span></button>; })}</div>
-    {st.v === "ban" && <p className="cl-why">Эти машины на сайте не показываем: {Object.entries(BAN).map(([k, l]) => [l.toLowerCase(), found.filter((c) => c.ban === k).length] as const).filter(([, c]) => c).map(([l, c]) => `${l} (${n(c)})`).join(", ")}. Предел возраста меняется в <Link className="u" href="/settings/#rules">настройках</Link>.</p>}
-    {found.length ? <div className="cl">
-      <div className="cl-h"><span />{["Машина"].map((x) => <span key={x}>{x}</span>)}{COL.map(([k, l]) => <button key={k} aria-pressed={col === k} className={col === k ? "on" : ""} onClick={() => sort(k)}>{l}{col === k && <Glyph name={dir === "desc" ? "down" : "up"} s="xs" />}</button>)}<span /></div>
-      {found.slice(0, max).map((c) => <div key={c.id} className={`cl-r ${c.hid || c.gone ? "off" : ""}`}>
-        <Link href={`/cars/${c.id}/`} className="ph" tabIndex={-1} aria-hidden>{c.ph ? <img src={photo + c.ph} alt="" className="ok" loading="lazy" referrerPolicy="no-referrer" /> : <Glyph name="camera" s="sm" />}</Link>
-        <Link href={`/cars/${c.id}/`} className="nm"><Wait /><b>{c.t} {c.y}</b><small>{n(c.km)} км, {FUEL[c.f]}{c.own && ", своя цена"}{c.ban && st.v !== "ban" && ", ввозить нельзя"}{st.v === "ban" && c.ban && `. ${BAN[c.ban]}`}</small></Link>
-        <span className="v c1">{usd(c.cost)}</span><span className={`v c2 ${c.e < 0 ? "acc" : ""}`}>{usd(c.e)}</span><span className="v c3">{usd(c.p)}</span><span className={`v c4 ${c.d != null && c.d <= LOW ? "good" : ""}`}>{c.d == null ? "" : pct(c.d)}</span>
-        <span className="do">{!c.gone && !c.ban && <><button className={`ibtn ${c.pin ? "on" : ""}`} aria-pressed={c.pin} data-tip={c.pin ? "Открепить" : "Закрепить наверху"} aria-label={c.pin ? "Открепить" : "Закрепить наверху каталога"} onClick={() => act(c, { pin: !c.pin })}><Glyph name="pin" s="sm" /></button><button className={`ibtn ${c.hid ? "on" : ""}`} aria-pressed={c.hid} data-tip={c.hid ? "Вернуть на сайт" : "Скрыть с сайта"} aria-label={c.hid ? "Вернуть на сайт" : "Скрыть с сайта"} onClick={() => act(c, { hid: !c.hid })}><Glyph name={c.hid ? "eyeoff" : "eye"} s="sm" /></button></>}</span></div>)}
-      {max < found.length && <div ref={end} className="cl-end" />}</div>
-      : <div className="a-nil"><Glyph name="car" s="xl" /><p className="title">{dirty ? "Таких машин нет" : "Здесь пока пусто"}</p>{dirty && <button className="btn sm" onClick={() => up({ q: "", f: "", mk: "" })}>Сбросить поиск</button>}</div>}</>;
+    <div className="cl-f"><div className="qbox"><Glyph name="search" s="md" /><input value={q} placeholder="Кобальт 2020, номер или ссылка" aria-label="Найти машину" onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { clearTimeout(timer.current); up({ q }); } }} />{busy ? <span className="dload"><i /><i /><i /></span> : q && <button className="ibtn" aria-label="Очистить" onClick={() => { setQ(""); up({ q: "" }); }}><Glyph name="x" s="sm" /></button>}</div>
+      <Pick label="Источник" value={st.src} set={(src) => up({ src })} opts={srcs} /><Pick label="Порядок" value={st.s} set={(s) => up({ s })} opts={[["", "Сначала новые"], ["seen", "Чаще смотрят"], ["deal", "Выгоднее рынка"], ["cheap", "Дешевле"], ["dear", "Дороже"]]} /></div>
+    {!direct && <div className="chips scroll a-tabs">{VIEWS.map(([k, l]) => (counts[k] > 0 || k === st.v || !k) && <button key={k} className={`chip ${st.v === k ? "on" : ""}`} aria-pressed={st.v === k} onClick={() => up({ v: k })}>{l}<span className="c">{n(counts[k] ?? 0)}</span></button>)}</div>}
+    {!direct && HINT[st.v] && <p className="cl-why">{HINT[st.v]}</p>}
+    {list.length ? <div className={`gr ${busy ? "busy" : ""}`}>{list.map((c) => <div key={c.id} className={`gr-r ${c.off ? "off" : ""}`}>
+      <Link href={`/cars/${c.id}/`} className="ph" tabIndex={-1} aria-hidden>{c.ph ? <Photo src={c.ph} alt="" /> : <Glyph name="camera" s="sm" />}</Link>
+      <Link href={`/cars/${c.id}/`} className="nm"><Wait /><b>{c.t}</b><small>{[c.km != null && `${n(c.km)} км`, c.place, c.fix && "исправлена"].filter(Boolean).join(", ")}</small></Link>
+      <span className="gp"><b>{c.p ? `${n(c.p)} $` : "Без цены"}</b><small className={c.diff != null && c.diff <= LOW ? "good" : ""}>{c.rs ? "цена не вся" : c.diff != null ? Math.abs(c.diff) < 0.03 ? "в рынке" : `${pct(c.diff)} к рынку` : ""}</small></span>
+      <span className="gf">{c.from}<small>{c.state || (c.d ? (since(c.d) === "только что" ? "только что" : `${since(c.d)} назад`) : "")}{c.views > 0 && !c.state && `, ${n(c.views)} ${pl(c.views, "просмотр", "просмотра", "просмотров")}`}</small></span>
+      <span className="do">{!c.lock && !c.own && <button className="ibtn" data-tip={c.off ? "Вернуть на сайт" : "Убрать с сайта"} aria-label={`${c.off ? "Вернуть на сайт" : "Убрать с сайта"}: ${c.t}`} onClick={() => act(c, c.off ? "" : "hidden")}><Glyph name={c.off ? "eyeoff" : "eye"} s="sm" /></button>}</span></div>)}</div>
+      : <div className="a-nil"><Glyph name="car" s="xl" /><p className="title">{q || st.src ? "Таких машин нет" : "Здесь пусто"}</p>{(q || st.src) && <button className="btn sm" onClick={() => { setQ(""); up({ q: "", src: "" }); }}>Сбросить поиск</button>}</div>}
+    {total > list.length && <div className="gr-m"><span className="dim">Показаны {n(list.length)} из {n(total)}</span>{max < 600 ? <button className="btn sm soft" disabled={busy} onClick={() => up({ n: max + 50 })}>{busy ? "Загружаем" : "Ещё 50"}</button> : <span className="dim">Уточните поиск, чтобы увидеть остальные</span>}</div>}</>;
 }

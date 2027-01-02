@@ -1,0 +1,9 @@
+name: probe
+on: { push: { branches: ["claude/loving-edison-ft1m8v"], paths: [".github/workflows/probe.yml"] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          U="Mozilla/5.0 (compatible; AvtoFactsBot/1.0)"
+          for u in "https://www.olx.uz/transport/legkovye-avtomobili/?page=2" "https://a-bozor.uz/ru/filter/autos?page=2" "https://avtoelon.uz/avto/?page=2"; do curl -s --compressed -m 30 -L -A "$U" -o x.html -w "$u %{http_code} %{size_download} %{time_total}\n" "$u"; grep -oE 'PRERENDERED_STATE|created_at|/a/show/[0-9]+' x.html | cut -c1-8 | sort | uniq -c; sleep 2; done

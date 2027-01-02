@@ -323,7 +323,8 @@ def cmd_export(conn, out: str):
     partial(items, fx.usd_rate(conn) or 0)
     _typos(items)
     history.attach(conn, items, fx.usd_rate(conn) or 0)
-    sell = history.speed(conn)
+    # о многих продажах узнаём поздно или никогда, поэтому срок выходит завышенным (Cobalt — 84 дня): пока только в журнал, на сайт не даём
+    print("срок продажи, черновик:", history.speed(conn))
     for f in covers.glob("*.webp") if covers.exists() else []:
         if f.name not in used:
             f.unlink()  # машина продана или снята — обложка не нужна
@@ -339,7 +340,7 @@ def cmd_export(conn, out: str):
     dump(Path(out) / "full.json", {"pre": PRE, "items": [{k: v for k, v in it.items() if v not in (None, "", [], {})} | {"ph": [_short(u) for u in it["ph"]]} for it in items]})
     dump(Path(out) / "public/data/listings.json", _pack(
         [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "pn", "rvs", "say", "hd", "hs", "bf", "kw", "so")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
-         for it in items]) | {"sell": sell})
+         for it in items]))
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
     print(f"экспорт: {len(items)} машин из {len(rows)} объявлений; лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")

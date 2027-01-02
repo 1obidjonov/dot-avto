@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { accountsOn } from "@/lib/account";
-import { type Car, ODD, STALE, type Market, ageDays, isOwn, isRs, plural } from "@/lib/data";
+import { type Car, dayOf, fmt, ODD, STALE, type Market, ageDays, isOwn, isRs, plural } from "@/lib/data";
 import { t } from "@/lib/i18n";
 import { saySold } from "@/lib/marks";
 import { useStore } from "@/lib/store";
@@ -14,16 +14,19 @@ const KEY = "dotavto.sold";
 const mine = (): number[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; } };
 const keep = (ids: number[]) => { try { localStorage.setItem(KEY, JSON.stringify(ids.slice(-300))); } catch { /* приватный режим */ } };
 
-export function Honest({ c, m }: { c: Car; m: Market }) {
+export function Honest({ c, m, usual }: { c: Car; m: Market; /** обычный пробег такой же машины */ usual: number | null }) {
   const [told, setTold] = useState(false), token = useStore().acct?.token;
   useEffect(() => { setTold(mine().includes(c.id)); }, [c.id]);
   const days = Math.floor(ageDays(c.d)), odd = !isRs(c) && m && m.diff <= ODD, old = days > STALE && days < 900, own = isOwn(c.id);
+  const few = !!c.km && !!usual && !!c.y && new Date().getFullYear() - c.y >= 4 && c.km > 100 && c.km < usual * 0.25;
   const say = async (undo = false) => {
     setTold(!undo); keep(undo ? mine().filter((x) => x !== c.id) : [...mine(), c.id]);
     if (!(await saySold(c.id, token, undo))) { setTold(undo); keep(undo ? [...mine(), c.id] : mine().filter((x) => x !== c.id)); toast("Не получилось. Проверьте интернет и попробуйте ещё раз"); return; }
     if (!undo) toast("Спасибо, проверим", { label: "Отменить", run: () => void say(true) });
   };
   const [h, p] = odd ? ["Цена подозрительно низкая", "Почти вдвое дешевле таких же машин. Бывает, это опечатка или только первый взнос, а бывает обман. Не переводите деньги заранее: сначала посмотрите машину и документы."]
+    : c.kw && c.km ? ["Пробег не сходится", t("В другом объявлении этой машины, {d}, написано {a} км, а здесь {b} км. Спросите, почему.", { d: dayOf(new Date(c.kw[0] * 6e4)), a: fmt(c.kw[1]), b: fmt(c.km) })]
+    : few ? ["Для своих лет пробег маленький", t("У таких же машин {y} года обычно около {n} км. Проверьте по документам и на диагностике.", { y: c.y!, n: fmt(Math.round(usual! / 1000) * 1000) })]
     : c.sm ? ["Говорят, что машина уже продана", "Это отметили несколько покупателей. Уточните у продавца, прежде чем ехать."]
       : old ? [t("Объявлению {n} {u}", { n: days, u: plural(days, "день", "дня", "дней") }), "За это время машину могли продать. Уточните у продавца."] : ["", ""];
   return <>

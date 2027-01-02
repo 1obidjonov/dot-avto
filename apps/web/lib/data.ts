@@ -22,6 +22,9 @@ export type Car = {
   sm?: 1;  // покупатели отметили «уже продана»
   // машины из Китая (id отрицательный, чтобы не совпасть с местными; цена — под ключ)
   b?: string; pl?: 1; top?: boolean; m?: Market;
+  // паспорт машины (workers/dotavto/history.py), время — в минутах: на сколько подешевела за последний месяц, ступеньки цены,
+  // прежняя продажа и другой пробег из её же объявлений
+  dn?: number; hs?: [at: number, p: number][]; bf?: [at: number, p: number | null, km: number | null]; kw?: [at: number, km: number];
 };
 export { isOwn } from "./ad";
 export { isExt } from "./ext";
@@ -30,7 +33,20 @@ export const isImp = (id: number) => id < 0;
 export const carHref = (id: number) => (isImp(id) ? `/import/car/?id=${-id}` : `/car/?id=${id}`);
 /** Источник — сайт объявлений («a-bozor.uz»), а не Telegram-канал. */
 export const isSite = (src: string) => src.includes(".");
-export type Data = { updated: string; sold7?: number; items: Car[] };
+export type Data = { updated: string; sold7?: number; /** «марка|модель» -> за сколько дней обычно уходит, по скольким проданным */ sell?: Record<string, [days: number, n: number]>; items: Car[] };
+
+// узбекских названий месяцев в браузерах нет: выходит «M01 30»
+const UZ_M = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+/** «5 декабря», «5-dekabr»; прошлый год пишем, только если прошло больше полугода. */
+export const dayOf = (x: Date) => {
+  const far = Math.abs(Date.now() - x.getTime()) > 180 * 864e5;
+  return getLang() === "uz" ? `${far ? `${x.getFullYear()}-yil ` : ""}${x.getDate()}-${UZ_M[x.getMonth()]}` : x.toLocaleDateString("ru-RU", { day: "numeric", month: "long", ...(far ? { year: "numeric" } : {}) }).replace(" г.", "");
+};
+/** Обычный пробег такой же машины этого года; мало машин — не судим. */
+export const kmUsual = (c: Car, items: Car[]) => {
+  const a = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.y === c.y && y.km).map((y) => y.km!).sort((x, y) => x - y);
+  return c.y && c.md !== OTHER_MODEL && a.length >= 8 ? a[a.length >> 1] : null;
+};
 
 /** «1 канал», «3 канала», «5 каналов». */
 export const plural = (n: number, one: string, few: string, many: string) =>

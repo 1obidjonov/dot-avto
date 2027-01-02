@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { fmt } from "@/lib/data";
+import { dayOf, fmt } from "@/lib/data";
 import { fmtTel, telOk } from "@/lib/contact";
-import { getLang, t, useLang } from "@/lib/i18n";
+import { t, useLang } from "@/lib/i18n";
 import { type IRow, type Lead, sendLead } from "@/lib/import/feed";
 import { AGE_L, iName, rangeOf } from "@/lib/import/labels";
 import type { Rates, Turnkey } from "@/lib/import/types";
@@ -13,11 +13,9 @@ import { Photo, Sheet } from "../ui";
 
 export const range = (c: IRow) => { const r = rangeOf(c); return r ? `${r.km ? "" : `${t("до")} `}${fmt(r.max)} ${t("км")}` : null; };
 
-// узбекских названий месяцев в браузерах нет: выходит «M01 30»
-const UZ_M = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
 /** Когда машина приедет, если заказать сегодня: срок доставки задаёт владелец в админке. */
 export function arrives([a, b]: [number, number]) {
-  const d = (n: number) => { const x = new Date(Date.now() + n * 864e5); return getLang() === "uz" ? `${x.getDate()}-${UZ_M[x.getMonth()]}` : x.toLocaleDateString("ru-RU", { day: "numeric", month: "long" }); };
+  const d = (n: number) => dayOf(new Date(Date.now() + n * 864e5));
   return t("{a} – {b}", { a: d(a), b: d(b) });
 }
 

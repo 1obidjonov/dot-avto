@@ -42,7 +42,7 @@ function Car_() {
 
   const ext = isExt(id) ? feed?.byId.get(id) : undefined, more = feed?.also.get(id);
   const shown = useMemo(() => (ext ? extCar(ext) : c && more ? { ...c, also: [...(c.also ?? []), ...more] } : c), [ext, c, more]);
-  if (isExt(id) && ext && shown) return <CarView key={id} c={shown} items={feed!.data.items} market={feed!.market} rate={feed!.rate} />;
+  if (isExt(id) && ext && shown) return <CarView key={id} c={shown} items={feed!.data.items} market={feed!.market} rate={feed!.rate} sell={feed!.data.sell} />;
   if (isExt(id) && !feed?.full) return <CarSkeleton />;
   if (!isExt(id) && c === undefined || (c && !feed)) return <CarSkeleton />;
   if (!c || !feed || feed.gone.has(c.id)) return (
@@ -55,7 +55,7 @@ function Car_() {
       </section>
     </main>
   );
-  return <CarView c={shown!} items={feed.data.items} market={feed.market} rate={feed.rate} />;
+  return <CarView c={shown!} items={feed.data.items} market={feed.market} rate={feed.rate} sell={feed.data.sell} />;
 }
 
 export default function CarPage() {

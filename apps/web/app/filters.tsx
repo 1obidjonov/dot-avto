@@ -140,7 +140,7 @@ export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set:
   const priced = useMemo(() => facet(["pFrom", "pTo"]).filter((c) => c.p), [items, f, market]);
   const flags = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "vid", "pl"] as FKey[]) {
+    for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "vid", "pl", "dn"] as FKey[]) {
       const xs = facet(k);
       out[k] = xs.filter((c) => k === "low" ? isLow(market(c)?.diff) : k === "photo" ? c.ph.length > 0 : k === "vid" ? !!c.rv : k === "rs" ? isRs(c) : !!c[k as "pz"]).length;
     }
@@ -270,6 +270,7 @@ export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set:
       <div className="fg">
         <span className="lbl">{imp ? t("Дополнительно") : t("Состояние и сделка")}</span>
         <Switch on={f.low} label={t("Ниже рынка")} count={flags.low} onToggle={() => tog("low")} glyph="percent" />
+        {!imp && <Switch on={f.dn} label={t("Подешевели")} count={flags.dn} onToggle={() => tog("dn")} glyph="down" />}
         {imp ? <Switch on={f.pl} label={t("Зарядка от розетки")} count={flags.pl} onToggle={() => tog("pl")} /> : <>
           <Switch on={f.pz} label={t("Чистая краска")} count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
           <Switch on={f.tg} label={t("Торг уместен")} count={flags.tg} onToggle={() => tog("tg")} />

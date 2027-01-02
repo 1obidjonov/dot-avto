@@ -75,6 +75,7 @@ export function answer(L: Lang, site: string, a: Facts): { letter: Letter; verdi
     if (c.x?.torg && !rs) deal.push(s("Продавец сам пишет, что торг есть."));
     if (c.x?.paint && PAINT.test(c.x.paint)) deal.push(s("Кузов: {s}.", { s: esc(say(L, c.x.paint)) }));
     if (c.km && a.kmUsual && c.km > a.kmUsual * 1.3 && c.km - a.kmUsual > 15_000) deal.push(s("Пробег больше обычного: у таких около {n} км.", { n: num(Math.round(a.kmUsual / 1000) * 1000) }));
+    if (a.twin?.kw && c.km) deal.push(s("В другом объявлении этой машины пробег {n} км. Спросите, почему.", { n: num(a.twin.kw[1]) }));
     if (less) deal.push(s(c.km ? "Дешевле есть ещё {n}: не старше и с пробегом не больше." : "Дешевле есть ещё {n}, не старше этой.", { n: a.cheaper! }));
   }
   const miss = [c.km == null && "пробег", !c.x?.paint && "окрас"].filter((x): x is string => !!x).map((x) => s(x));

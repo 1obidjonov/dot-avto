@@ -170,7 +170,7 @@ def cluster(items: list[L]) -> tuple[list[list[int]], Counter]:
     return list(out.values()), why
 
 
-def assign(conn, days: int = 120) -> dict:
+def assign(conn, days: int = 180) -> dict:
     """Пересчитать кластеры за `days` дней и записать vehicle_id. Номер машины стабилен между запусками:
     кластер получает прежний vehicle_id большинства своих объявлений."""
     rows = conn.execute("""

@@ -48,7 +48,7 @@ export function MarketMark({ m }: { m: Market }) {
 }
 
 /** Цена в выбранной валюте; вторая валюта — мелкой строкой. */
-export function Price({ p, rate, big = false }: { p: number | null; rate: number; big?: boolean }) {
+export function Price({ p, rate, big = false, was }: { /** прежняя цена, если подешевела */ was?: number; p: number | null; rate: number; big?: boolean }) {
   const { settings } = useStore();
   if (!p) return <div className={big ? "price-big" : "price"}><span className="unit">{t("цена не указана")}</span>{!big && <span className="alt">{"\u00a0"}</span>}</div>;
   const uzs = settings.cur === "uzs" && rate;
@@ -56,6 +56,7 @@ export function Price({ p, rate, big = false }: { p: number | null; rate: number
     <div className={big ? "price-big" : "price"}>
       {uzs ? <>{fmtUzs(p, rate).split(" ")[0]}<span className="unit">{fmtUzs(p, rate).split(" ").slice(1).join(" ")}</span></>
         : <>{fmt(p)}<span className="unit">$</span></>}
+      {was && <s className="was">{uzs ? fmtUzs(was, rate) : `${fmt(was)} $`}</s>}
       {rate > 0 && <span className="alt">{uzs ? `${fmt(p)} $` : `≈ ${fmtUzs(p, rate)}`}</span>}
     </div>
   );
@@ -136,7 +137,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
       <FavButton c={c} />
       <div className="body">
         <div className="name"><h3>{carName(c)}</h3>{c.y && <span className="y">{c.y}</span>}</div>
-        <Price p={c.p} rate={rate} />
+        <Price p={c.p} rate={rate} was={c.dn && c.p ? c.p + c.dn : undefined} />
         {/* все строки карточки — по одной линии и всегда на месте: карточки в сетке одной высоты */}
         <div className="status">{isRs(c) ? <span className="mk rs"><i />{t(rsKind(c) === 2 ? "плюс остаток кредита" : "это первый взнос")}</span> : <MarketMark m={m} />}</div>
         <div className="spec">{specLine(c).join(" · ") || "\u00a0"}</div>

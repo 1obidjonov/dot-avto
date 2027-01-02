@@ -2,7 +2,7 @@
 import type { Car, Data } from "./data";
 
 type Col = unknown[] | { v: unknown[]; i: number[] };
-export type Packed = { updated: string; sold7?: number; n: number; pre: string[]; cols: Record<string, Col> };
+export type Packed = { updated: string; sold7?: number; n: number; pre: string[]; sell?: Data["sell"]; cols: Record<string, Col> };
 
 /** «1|хвост» -> полная ссылка на фото. */
 export const long = (u: string, pre: string[]) => { const m = /^(\d)\|/.exec(u); return m ? pre[+m[1]] + u.slice(2) : u; };
@@ -19,5 +19,5 @@ export function unpack(d: Data | Packed): Data {
     }
   }
   for (const c of items) c.t ??= [c.mk, c.md, c.y].filter(Boolean).join(" ");
-  return { updated: d.updated, sold7: d.sold7, items: items as unknown as Car[] };
+  return { updated: d.updated, sold7: d.sold7, sell: d.sell, items: items as unknown as Car[] };
 }

@@ -57,7 +57,7 @@ export async function look(a: Ask): Promise<{ kind: string; reply: Reply | null;
   let ad: Read = { ok: false, why: "none" };
   if (rest.length > 2) ad = await readAd(rest, f.rate);
   if (mine && at && (at.exact ? !ad.ok || ad.md === mine.md : ad.ok && ad.md === mine.md && ad.y === mine.y && (!ad.p || ad.p === mine.p))) {
-    const big = (await full(mine.id)) ?? mine, c: Car = { ...mine, also: big === mine ? mine.also : [...(big.also ?? []), ...(mine.also ?? [])], x: { ...big.x, ...(mine.rs ? { rs: mine.rs } : {}) }, hd: big.hd };
+    const big = (await full(mine.id)) ?? mine, c: Car = { ...mine, kw: big.kw, also: big === mine ? mine.also : [...(big.also ?? []), ...(mine.also ?? [])], x: { ...big.x, ...(mine.rs ? { rs: mine.rs } : {}) }, hd: big.hd };
     const r = answer(L, SITE, await facts(c, f, { twin: c, same: true }));
     return { kind, reply: { ...r.letter, res: "ok" }, c, verdict: r.verdict, known: true };
   }
@@ -85,7 +85,7 @@ export async function look(a: Ask): Promise<{ kind: string; reply: Reply | null;
   const near = f.items.filter((i) => i.mk === ad.mk && i.md === ad.md && ad.y && i.y && Math.abs(i.y - ad.y) <= 1 && i.p && !isRs(i)).map((i) => i.p!);
   const c: Car = { id: 0, src: a.post?.split("/")[0] ?? "", t: "", ph: [], d: null, n: 1, ...rd, x };
   c.x = await judge(ad, near, f.rate);
-  const hit = twinOf(c, f.items), big = hit ? await full(hit.id) : null, twin = hit ? { ...hit, also: [...(big?.also ?? []), ...(hit.also ?? [])], x: big?.x } : null;
+  const hit = twinOf(c, f.items), big = hit ? await full(hit.id) : null, twin = hit ? { ...hit, kw: big?.kw, also: [...(big?.also ?? []), ...(hit.also ?? [])], x: big?.x } : null;
   const r = answer(L, SITE, await facts(c, f, { twin, sold, brief: kind === "text" && brief(rest) }));
   return { kind, reply: { ...r.letter, res: "ok" }, c, verdict: r.verdict, known: !!twin };
 }

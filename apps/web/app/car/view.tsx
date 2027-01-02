@@ -1,12 +1,13 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isExt, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
+import { type Car, type Data, kmUsual, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isExt, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { siteName } from "@/lib/ext";
 import { CarCard, SiteShot, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
 import { useContact } from "@/lib/contact";
+import { Story } from "./story";
 import { Honest } from "./honest";
 import { Round, Said } from "./round";
 import { photoOf } from "@/lib/photo";
@@ -37,7 +38,7 @@ const lite = (x: Car): Car => ({ ...x, tx: undefined, also: undefined, x: undefi
 
 type Tile = { g: GlyphName; k: string; v: React.ReactNode; pix?: boolean; sub?: string };
 
-export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; market: ReturnType<typeof marketIndex>; rate: number }) {
+export function CarView({ c, items, market, rate, sell }: { sell?: Data["sell"]; c: Car; items: Car[]; market: ReturnType<typeof marketIndex>; rate: number }) {
   const x = c.x ?? {}, contact = useContact(c);
   const m = market(c);
   const name = carName(c);
@@ -74,6 +75,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   const own = isOwn(c.id), ext = isExt(c.id), sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
   const prices = [...new Set(sources.map((s) => s.p).filter(Boolean))] as number[];
   const onSale = c.fd ? Math.floor(ageDays(c.fd)) : 0;
+  const live = items.find((y) => y.id === c.id), dn = live?.dn ?? c.dn;
   const similar = c.md === OTHER_MODEL ? [] : items
     .filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && (!c.y || !y.y || Math.abs(y.y - c.y) <= 1))
     .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
@@ -97,7 +99,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               <h1 className="c-name">{name}</h1>
               <span className="sm dim">{[c.y, fmtKm(c.km), place(c)].filter(Boolean).join(" · ")}</span>
             </div>
-            <Price p={c.p} rate={rate} big />
+            <Price p={c.p} rate={rate} big was={dn && c.p ? c.p + dn : undefined} />
             {ear("p") && <p className="sm dim" style={{ margin: "-8px 0 0" }}>{t("Цену назвали в видео, уточните её у продавца.")}</p>}
             {isRs(c) && <Owed c={c} rate={rate} />}
             {(x.torg || note && !isRs(c)) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", isRs(c) ? "" : note].filter(Boolean).join(" · ")}</span>}
@@ -108,7 +110,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("обычно {p} $", { p: fmt(m.median) })}</span></div>
                 <MarketBar diff={m.diff} run />
               </div>)}
-            <Honest c={{ ...c, sm: items.find((y) => y.id === c.id)?.sm }} m={m} />
+            <Honest c={{ ...c, sm: live?.sm }} m={m} usual={kmUsual(c, items)} />
           </section>
 
         <div className="c-body">
@@ -160,6 +162,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Сколько стоят такие машины")}</h2><span className="sm dim">{c.md}{c.y ? ` ${c.y - 1}–${c.y + 1}` : ""} {t("в продаже сейчас")}</span></div></div>
               <MarketSimple c={c} m={m} />
             </section></Reveal>)}
+
+          <Story c={c} dn={dn} days={onSale} sell={sell?.[`${c.mk}|${c.md}`]} />
 
           <Reveal><section>
             <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Где продаётся")}</h2>

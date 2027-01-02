@@ -78,8 +78,8 @@ def mark_sold(conn, src_id: int, external_id: str, reason: str, status: str = "s
     return bool(row)
 
 
-def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) -> str:
-    """-> 'created' | 'updated' | 'same'."""
+def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None, by: str = "seller") -> str:
+    """-> 'created' | 'updated' | 'same'. by — кто поменял цену: seller (правка поста) или parser (мы поняли текст иначе, в историю цены не идёт)."""
     d = dict(d)
     d["make_id"], d["model_id"] = catalog_ids(conn, d.pop("make", None), d.pop("model", None), d.pop("model_name", None))
     amt, cur = d.get("price_amount"), d.get("price_currency")
@@ -94,7 +94,7 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
     hashes = d.pop("photo_hashes", None)
     extra = d.pop("extra", None) or {}   # готовые поля сайта: подробности машины, миниатюры
     revive = d.pop("revive", False)      # сайт снова показывает объявление — оно опять в продаже
-    row = conn.execute("SELECT id, price_amount, status, phone_hash, photos FROM listings WHERE source_id=%s AND external_id=%s",
+    row = conn.execute("SELECT id, price_amount, status, phone_hash, photos, price_currency FROM listings WHERE source_id=%s AND external_id=%s",
                        (src_id, d["external_id"])).fetchone()
     vals = [d.get(c) for c in COLS]
     if row is None:
@@ -110,7 +110,7 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
         if extra:
             conn.execute("UPDATE listings SET extra = extra || %s WHERE id=%s", (Jsonb(extra), lid))
         return "created"
-    lid, old_price, old_status, old_ph, old_photos = row
+    lid, old_price, old_status, old_ph, old_photos, old_cur = row
     new = d.get("photos").obj if d.get("photos") else []
     real = lambda ps: bool(ps) and not str(ps[0]).startswith("embed:")  # noqa: E731
     if real(old_photos) and (not new or not real(new)):
@@ -131,7 +131,8 @@ def upsert_listing(conn, src_id: int, d: dict, usd_rate: float | None = None) ->
         return "updated"
     new_price = d.get("price_amount")
     if new_price is not None and old_price is not None and float(old_price) != float(new_price):
+        by = by if cur == old_cur else "parser"  # сумы и доллары между собой не сравниваем
         conn.execute("INSERT INTO listing_events (listing_id, type, old, new) VALUES (%s,'price_changed',%s,%s)",
-                     (lid, Jsonb({"price": float(old_price)}), Jsonb({"price": new_price})))
+                     (lid, Jsonb({"price": float(old_price)}), Jsonb({"price": new_price, "by": by, "cur": cur})))
         return "updated"
     return "same"

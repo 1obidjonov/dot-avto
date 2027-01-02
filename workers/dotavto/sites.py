@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx
 
-from dotavto import catalog
+from dotavto import catalog, history
 from dotavto.text import norm
 
 UA = "Mozilla/5.0 (compatible; AvtoFactsBot/1.0)"
@@ -151,17 +151,20 @@ class Olx:
             "Гибридный": "hybrid", "Дизель": "diesel"}
 
     def __init__(self, usd: float, st: dict):
-        self.usd, self.rate, self.st = usd, usd, st
+        self.usd, self.rate, self.st = usd, st.get("rate") or usd, st
 
     def price(self, page: list[float]) -> None:
         """Сайт показывает суммы в сумах по своему курсу. Находим его: при верном курсе почти все цены — круглые доллары."""
         score = lambda r: sum(abs(v / r / 50 - round(v / r / 50)) < 0.002 for v in page)  # noqa: E731
         if len(page) < 10 or score(self.rate) >= 0.5 * len(page):
             return
-        best = max((self.usd * (0.94 + i / 50_000) for i in range(6000)), key=score)
+        # курс площадки уже знаем — ищем рядом с ним: чужой курс на одной странице выглядел бы как общее снижение цен
+        base, wide = (self.st["rate"], 200_000) if self.st.get("rate") else (self.usd, 50_000)
+        best = max((base * (1 + (i - 3000) / wide) for i in range(6000)), key=score)
         if score(best) >= 0.5 * len(page):
             # уточняем: шаг перебора грубее точности курса
             self.rate = max((best * (1 + i / 1e6) for i in range(-25, 26)), key=lambda r: -sum(min(abs(v / r / 50 - round(v / r / 50)), 0.01) for v in page))
+            self.st["rate"] = self.rate
 
     def read(self, html: str) -> tuple[list[dict], int, int] | None:
         """-> (объявления, сколько всего, сколько страниц)"""
@@ -333,7 +336,11 @@ def walk(site, web: Web, ads: dict, key: str, since: int, c: Counter, end: float
             continue
         c["new" if k not in ads else "same"] += 1
         # A-bozor говорит только, когда объявление подняли: первой датой остаётся та, с которой мы его увидели
-        ads[k] = r["ok"] | {"fd": min(r["ok"]["fd"], ads.get(k, r["ok"])["fd"]), "w": r["w"], "z": start}
+        was, new = ads.get(k), r["ok"]
+        h = (was or {}).get("h") or ([[was["fd"], was["p"]]] if was else [])
+        if h and history.moved(h[-1][1], new["p"]):
+            h = [*h, [start, new["p"]]][-12:]
+        ads[k] = new | {"fd": min(new["fd"], (was or new)["fd"]), "w": r["w"], "z": start} | ({"h": h} if len(h) > 1 or h and h[0][1] != new["p"] else {})
     # было у нас, должно было встретиться и не встретилось — сняли
     if not done or len(seen) >= 0.8 * total:
         for k in [k for k, x in ads.items() if x["z"] < start and ok(x["w"]) and (done or x["d"] > low)]:
@@ -403,6 +410,10 @@ def build(state: dict, feed: list[dict]) -> dict:
     """Лента площадок без машин, которые уже есть у нас из Telegram: к тем добавляем ссылку."""
     rows = [{k: v for k, v in x.items() if k not in ("w", "z")} | {"id": BASE_ID[s] + int(i), "src": s} for s in BASE_ID for i, x in state["ads"].get(s, {}).items()]
     bodies: dict = defaultdict(Counter)
+    hist, now = {}, int(time.time() // 60)
+    for r in rows:
+        if len(ch := history.chain(r.pop("h", []), r["p"])) > 1:
+            hist[r["id"]], r["dn"] = ch[-8:], history.drop(ch, now)
     for r in rows:
         if b := r.pop("b", None):
             bodies[f"{r['mk']}|{r['md']}"][b] += 3 if r["src"] == "a-bozor.uz" else 1  # на OLX кузов часто выбирают наугад
@@ -418,15 +429,15 @@ def build(state: dict, feed: list[dict]) -> dict:
             home[t] = r
         keep.append(r)
     keep.sort(key=lambda r: r["id"])  # порядок не меняется от раза к разу: в истории репозитория хранится только разница
-    return {"items": keep, "also": also, "body": {k: v.most_common(1)[0][0] for k, v in sorted(bodies.items())}}
+    return {"items": keep, "also": also, "hist": {r["id"]: hist[r["id"]] for r in keep if r["id"] in hist}, "body": {k: v.most_common(1)[0][0] for k, v in sorted(bodies.items())}}
 
 
 def write(out: Path, x: dict) -> None:
     from dotavto.cli import _pack
-    items = [{k: r.get(k) for k in ("id", "src", "mk", "md", "y", "km", "p", "f", "tr", "e", "rg", "ct", "cl", "dr", "gs", "ps", "kr", "ob")}
+    items = [{k: r.get(k) for k in ("id", "src", "mk", "md", "y", "km", "p", "f", "tr", "e", "rg", "ct", "cl", "dr", "gs", "ps", "kr", "ob", "dn")}
              | {k: datetime.fromtimestamp(r[k] * 60).astimezone().isoformat() for k in ("d", "fd")} for r in x["items"]]
     from datetime import timezone
-    d = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), **_pack(items), "also": dict(sorted(x["also"].items())), "body": x["body"]}
+    d = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), **_pack(items), "also": dict(sorted(x["also"].items())), "body": x["body"], "hist": x["hist"]}
     (out / "public/data/sites.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
     print(f"на сайт: {len(items)} машин, ещё {len(x['also'])} нашлись у нас; {(out / 'public/data/sites.json').stat().st_size // 1024} КБ")
 

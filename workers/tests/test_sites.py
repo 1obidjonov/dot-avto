@@ -72,6 +72,17 @@ def test_walk_removes_what_is_gone():
     assert set(ads) == {"1", "3", "4"}
 
 
+def test_price_history():
+    o, ads = s.Olx(12121.3, {}), {}
+    o.match = lambda key: s.Olx.match(key)
+    o.price = lambda sums: None  # курс площадки здесь ни при чём
+    for usd in (9000, 9010, 8500):
+        s.walk(o, Web([page([ad(1, usd=usd)])]), ads, "chevrolet", 0, Counter(), 1e12)
+    assert [p for _, p in ads["1"]["h"]] == [9000, 8500]
+    x = s.build({"ads": {"olx.uz": ads}}, [])
+    assert x["items"][0]["dn"] == 500 and [p for _, p in x["hist"][100_000_001]] == [9000, 8500] and "h" not in x["items"][0]
+
+
 def test_twins_keep_our_card():
     st = {"ads": {"olx.uz": {"7": {"mk": "Chevrolet", "md": "Cobalt", "y": 2021, "km": 138_123, "p": 9000, "d": 100, "fd": 90, "b": "седан", "w": [], "z": 1},
                              "8": {"mk": "Chevrolet", "md": "Cobalt", "y": 2021, "km": 50_000, "p": 9000, "d": 100, "fd": 90, "w": [], "z": 1}}, "a-bozor.uz": {}}}

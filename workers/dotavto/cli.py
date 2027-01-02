@@ -228,7 +228,7 @@ def cmd_export(conn, out: str):
     """JSON для витрины. Одна карточка на машину (vehicle): объявления из разных каналов склеены (dedup)."""
     import json
     from pathlib import Path
-    from dotavto import dedup
+    from dotavto import dedup, history
     from dotavto.catalog import clean_model
     print("склейка:", dedup.assign(conn))
     rows = conn.execute("""
@@ -322,6 +322,8 @@ def cmd_export(conn, out: str):
         it["rv"] = it["rvs"][0][1] or 1 if it.get("rvs") else None
     partial(items, fx.usd_rate(conn) or 0)
     _typos(items)
+    history.attach(conn, items, fx.usd_rate(conn) or 0)
+    sell = history.speed(conn)
     for f in covers.glob("*.webp") if covers.exists() else []:
         if f.name not in used:
             f.unlink()  # машина продана или снята — обложка не нужна
@@ -336,8 +338,8 @@ def cmd_export(conn, out: str):
                             Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7} | o, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", {"pre": PRE, "items": [{k: v for k, v in it.items() if v not in (None, "", [], {})} | {"ph": [_short(u) for u in it["ph"]]} for it in items]})
     dump(Path(out) / "public/data/listings.json", _pack(
-        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "pn", "rvs", "say", "hd")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
-         for it in items]))
+        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "pn", "rvs", "say", "hd", "hs", "bf", "kw")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
+         for it in items]) | {"sell": sell})
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731
     print(f"экспорт: {len(items)} машин из {len(rows)} объявлений; лента {size('public/data/listings.json')} КБ, полный {size('full.json')} КБ")
@@ -406,7 +408,7 @@ def cmd_check(conn, new: bool = False, limit: int = 60000):
     from dotavto import check
     rows = conn.execute("""SELECT l.id, l.source_id, s.title, l.external_id, l.phone_hash IS NOT NULL,
                                   COALESCE(l.extra, '{}'::jsonb) ? 'chk' OR l.published_at > now() - interval '3 days',
-                                  l.photos, l.extra->'eids', COALESCE((l.extra->>'pt')::bigint, 0) < extract(epoch FROM now()) - 36000
+                                  l.photos, l.extra->'eids', COALESCE((l.extra->>'pt')::bigint, 0) < extract(epoch FROM now()) - 36000, l.price_amount, l.price_currency
                            FROM listings l JOIN sources s ON s.id = l.source_id
                            WHERE s.kind = 'telegram' AND s.enabled AND l.status = 'active' AND l.published_at > now() - interval '90 days'
                              AND (NOT %s OR COALESCE((l.extra->>'chk')::bigint, 0) < extract(epoch FROM now()) - 5400)
@@ -422,7 +424,7 @@ def cmd_check(conn, new: bool = False, limit: int = 60000):
         bad[sid] = len(ids) > 10 and sum(res[i][0] == "gone" for i in ids) > 0.8 * len(ids)
     off = Counter()
     for lid, sid, _, ext, had_phone, fresh, *_ in rows:
-        v, target, _ = res[lid]
+        v, target, *_ = res[lid]
         if target:
             off["продано по ответу"] += db.mark_sold(conn, sid, str(target), "reply")
         if v in ("ok", "unknown") or v == "gone" and bad[sid] or v == "nophone" and not had_phone:
@@ -434,9 +436,23 @@ def cmd_check(conn, new: bool = False, limit: int = 60000):
     done = [i for i, (v, *_) in res.items() if v == "ok"]
     conn.execute("UPDATE listings SET extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('chk', extract(epoch FROM now())::bigint) WHERE id = ANY(%s)", (done,))
     renewed = _renew(conn, [(r[0], r[2], r[6], r[7], res[r[0]][2]) for r in rows if r[8] and res[r[0]][0] == "ok"])
+    off["цена изменилась"] = _reprice(conn, [(r[1], r[3], r[10], r[11], res[r[0]][3]) for r in rows if res[r[0]][0] == "ok" and res[r[0]][3]])
     conn.commit()
     print(f"ссылки на фото обновлены: {renewed}")
     print(f"проверено {len(rows)}: {dict(c)}; снято с витрины: {dict(off)}")
+
+
+def _reprice(conn, rows: list[tuple]) -> int:
+    """Продавец поправил цену в старом посте: разбираем пост заново. rows: [(источник, номер поста, цена, валюта, пост)]."""
+    usd_rate, n = fx.usd_rate(conn), 0
+    for sid, ext, was, cur, post in rows:
+        if was is None or (now := tg._price(post.text))[0] is None or now[1] != cur or float(now[0]) == float(was):
+            continue
+        post.photos = []  # фото обновляет _renew, пустой список в базе ничего не стирает
+        d = tg.extract(post)
+        if d and d["external_id"] == ext and d["price_amount"] and not d["no_contact"] and d["status"] == "active":
+            n += db.upsert_listing(conn, sid, d, usd_rate) == "updated"
+    return n
 
 
 def _renew(conn, rows: list[tuple]) -> int:
@@ -620,7 +636,7 @@ def cmd_reparse(conn):
         if st == "removed":  # прежний разбор не признал объявлением, нынешний признал
             conn.execute("UPDATE listings SET extra = extra - 'removed_reason' WHERE id=%s", (lid,))
         d["phone_hash"] = d["phone_hash"] or ph
-        c[db.upsert_listing(conn, sid, d, usd_rate)] += 1
+        c[db.upsert_listing(conn, sid, d, usd_rate, by="parser")] += 1
     conn.commit()
     print("перепарсено:", c)
 

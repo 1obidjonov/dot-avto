@@ -108,6 +108,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   rail("video", t("С видео"), q({ vid: 1 }), (c) => !!c.rv && month(c), "new", t("продавец показывает машину и рассказывает о ней"));
   banner("market");
   rail("deals", t("Дешевле рынка"), q({ low: 1, sort: "deal" }), (c) => deal(c) && week(c), "deal", t("на 10% и больше ниже похожих"));
+  rail("down", t("Подешевели"), q({ dn: 1 }), (c) => !!c.dn, "new", t("продавцы снизили цену за последний месяц"));
   out.push({ kind: "cols", key: "cols", title: t("Иномарки"), cols: colStats(items) });
   rail("clean", t("Чистая краска"), q({ pz: 1 }), (c) => !!c.pz && week(c), "new", t("без окрашенных деталей — со слов продавца"));
   out.push({ kind: "models", key: "models", title: t("Популярные модели"), models: models.slice(0, 12) });

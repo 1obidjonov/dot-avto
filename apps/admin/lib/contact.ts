@@ -66,6 +66,11 @@ async function post(p: string): Promise<string | null> {
 }
 const one = async (p: string) => { if (p.startsWith("a-bozor.uz/")) return abozor(p.split("/")[1]); const h = await post(p); return h == null ? null : parse(h, p.split("/")[0]); };
 
+/** Текст открытого поста: человек прислал боту ссылку, а в нашей базе такого поста нет. */
+export async function postText(p: string): Promise<string | null> {
+  const h = postOk(p) && !p.startsWith("a-bozor") ? await post(p) : null, m = h?.match(/class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+  return m ? text(m[1]) : null;
+}
 /** Машина бывает в нескольких каналах: берём первый пост с контактом. Хоть где-то написали «продано» — продана. */
 export async function contact(posts: string[]): Promise<Contact | null> {
   const all = await Promise.all(posts.map(one)), got = all.filter((x) => x != null);

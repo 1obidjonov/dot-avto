@@ -15,4 +15,11 @@ for (const it of items) {
   (parts.get(k) ?? parts.set(k, []).get(k)).push(c);
 }
 for (const [k, a] of parts) writeFileSync(`${out}/${k}.json`, JSON.stringify(a));
+// пост канала → машина: сервер находит по нему объявление, которое переслали боту (apps/admin/lib/check.ts)
+const posts = {};
+for (const { id, url, also = [], rvs = [] } of items) for (const u of [...rvs.map(([p]) => p), ...also.map((a) => a.url), url]) {
+  const [, ch, n] = /(?:^|t\.me\/)(\w+)\/(\d+)$/.exec(u ?? "") ?? [];
+  if (ch) (posts[ch.toLowerCase()] ??= {})[n] = id;
+}
+writeFileSync("public/data/posts.json", JSON.stringify(posts));
 console.log(`shards: ${items.length} машин → ${parts.size} файлов`);

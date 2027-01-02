@@ -11,6 +11,9 @@ import { parse, parseAbozor, parsePhotos, parseRound, postOk } from "../lib/cont
 import { kind } from "../lib/ads.ts";
 import { opOk } from "../lib/mine.ts";
 import { check, recheck, tidy } from "../../web/lib/ad.ts";
+import { answer, history } from "../lib/answer.ts";
+import { type Car, marketIndex } from "../../web/lib/data.ts";
+import { worth } from "../../web/lib/worth.ts";
 import { hotp, newSecret, seal, totpStep, unseal } from "../lib/crypto.ts";
 
 const R: Rates = { usdUzs: 11838.92, brvUzs: 440_000, delivery: 2100, days: [30, 45] };
@@ -160,4 +163,31 @@ test("фото: верим началу файла, а не названию", (
 });
 test("синхронизация: принимаем только известные записи", () => {
   assert.deepEqual([{ k: "fav", id: "1", v: { at: 1 }, t: 1 }, { k: "fav", id: "1", v: {}, t: 1 }, { k: "set", id: "cur", v: "eur", t: 1 }, { k: "set", id: "cur", v: "uzs", t: 1 }, { k: "x", id: "1", v: null, t: 1 }].map(opOk), [true, false, false, true, false]);
+});
+
+const ago = (d: number) => new Date(Date.now() - d * 864e5).toISOString();
+const car = (p: Partial<Car>): Car => ({ id: 1, src: "a", t: "", mk: "Chevrolet", md: "Gentra", y: 2022, km: 60_000, p: 10_500, f: null, tr: "manual", e: null, rg: null, ct: null, ph: [], d: ago(1), n: 1, ...p });
+const park = Array.from({ length: 30 }, (_, i) => car({ id: 100 + i, p: 10_000 + i * 50, km: 40_000 + i * 2000 }));
+const flat = (r: ReturnType<typeof answer>) => ({ ...r, letter: { ...r.letter, text: r.letter.text.replace(/\u00a0/g, " ") } });
+const ask = (c: Car, more = {}) => flat(answer("ru", "https://s", { c, rate: 12_000, m: marketIndex(park)(c), w: worth(park, { mk: c.mk, md: c.md, y: c.y!, km: c.km }), ...more }));
+test("проверка объявления: цена в рынке, дорого, подозрительно дёшево, первый взнос", () => {
+  const say = (p: Partial<Car>, more = {}) => ask(car(p), more);
+  assert.deepEqual([10_700, 13_000, 9_000, 5_000].map((p) => say({ p }).verdict), ["mid", "high", "low", "odd"]);
+  assert.match(say({ p: 5_000 }).letter.text, /Не отправляйте предоплату/);
+  assert.match(say({ p: 13_000 }).letter.text, /Дороже рынка на \d+%: обычно просят 10 \d00 \$/u);
+  const part = flat(answer("ru", "https://s", { c: car({ p: 3_000, x: { rs: 1, pay: [24, 300, "$"] } }), rate: 12_000, m: null, w: null, usual: 10_700 }));
+  assert.equal(part.verdict, "part");
+  assert.match(part.letter.text, /это первый взнос[\s\S]*Осталось 24 мес\. по 300 \$\.[\s\S]*около 10 200 \$[\s\S]*обычно стоит 10 700/u);
+});
+test("проверка объявления: чужой текст не ломает разметку, ссылки ведут на наш сайт", () => {
+  const { letter } = answer("uz", "https://s", { c: car({ mk: "", md: "", t: "<b>&", p: null, y: null }), rate: 0, m: null, w: null });
+  assert.ok(letter.text.includes("&lt;b&gt;&amp;") && !/[А-Яа-я]/.test(letter.text), letter.text);
+  assert.ok(letter.rows.flat().every((b) => b.url.startsWith("https://s/") && b.url.includes("l=uz")));
+});
+test("проверка объявления: где ещё висит и как менялась цена", () => {
+  const twin = car({ src: "a", d: ago(1), fd: ago(20), also: [{ src: "b", url: "", p: 10_200, d: ago(3) }, { src: "c", url: "", p: 11_000, d: ago(20) }] });
+  const h = history(car({ id: 0, src: "a" }), twin);
+  assert.deepEqual([h.others, h.less?.src, h.was, h.days], [2, "b", null, 20]);
+  const old = history(car({}), car({ also: [{ src: "b", url: "", p: 10_200, d: ago(40) }, { src: "c", url: "", p: 11_000, d: ago(50) }] }));
+  assert.deepEqual([old.less, old.was], [undefined, 11_000]);
 });

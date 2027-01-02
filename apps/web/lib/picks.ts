@@ -15,7 +15,7 @@ export type Pick =
   | { kind: "pulse"; key: string }
   | { kind: "banner"; key: string; id: BannerId };
 export type ColStat = { key: string; title: string; n: number; med: number; top: [string, number][]; href: string };
-export type BannerId = "market" | "save" | "one" | "account" | "sell";
+export type BannerId = "market" | "check" | "save" | "one" | "account" | "sell";
 
 export const BUDGETS: { label: string; from?: number; to?: number }[] = [
   { label: "до 5 000", to: 5000 }, { label: "5–10 тыс.", from: 5000, to: 10000 }, { label: "10–15 тыс.", from: 10000, to: 15000 },
@@ -104,6 +104,7 @@ export function buildPicks(items: Car[], market: Mkt, recentIds: number[], withA
   const models = modelStats(items);
   const day = pool.filter((c) => ageDays(c.d) <= 1).length;
   rail("fresh", t("Свежие"), q({ age: 1 }), () => true, "new", day ? t("за сутки — {n}", { n: day }) : undefined);
+  banner("check");
   rail("video", t("С видео"), q({ vid: 1 }), (c) => !!c.rv && month(c), "new", t("продавец показывает машину и рассказывает о ней"));
   banner("market");
   rail("deals", t("Дешевле рынка"), q({ low: 1, sort: "deal" }), (c) => deal(c) && week(c), "deal", t("на 10% и больше ниже похожих"));

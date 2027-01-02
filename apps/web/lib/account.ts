@@ -4,6 +4,8 @@ import type { AdIn, MyAd } from "./ad";
 
 export const API = (process.env.NEXT_PUBLIC_API ?? process.env.NEXT_PUBLIC_IMPORT_API ?? "").replace(/\/$/, "");
 export const DOT = (process.env.NEXT_PUBLIC_DOT_ID || "https://dot-id.vercel.app").replace(/\/$/, "");
+/** Общий бот dot, сразу на проверке объявления. */
+export const CHECK_BOT = "https://t.me/dotofficial_bot?start=check";
 export const accountsOn = API !== "";
 
 export type Kind = "fav" | "recent" | "search" | "set";

@@ -116,3 +116,17 @@ export const isLow = (diff: number | undefined) => diff != null && diff <= LOW &
 /** Объявлению больше полутора месяцев или о машине сказали «уже продана»: скорее всего, её нет. Такие стоят ниже остальных. */
 export const STALE = 45;
 export const isStale = (c: Pick<Car, "d" | "sm">) => !!c.sm || ageDays(c.d) > STALE;
+/** Одна оценка цены на весь сайт: на карточке, у цены и в блоке рынка процент и слова одинаковые. */
+export function verdict(diff: number): { kind: "low" | "mid" | "odd" | ""; text: string; big: string; n: number } {
+  const n = Math.abs(Math.round(diff * 100));
+  if (diff <= ODD) return { kind: "odd", text: "слишком дёшево", big: "Ниже рынка на", n };
+  if (diff <= LOW) return { kind: "low", text: "ниже рынка на {n}%", big: "Ниже рынка на", n };
+  if (diff > 0 && n >= 10) return { kind: "", text: "выше рынка на {n}%", big: "Выше рынка на", n };
+  return { kind: "mid", text: "в рынке", big: "Цена в рынке", n };
+}
+
+/** Цена не вся: сколько осталось и сколько выйдет всего. n — месяцев (0 — остаток одной суммой), m — сумма, cur — сумы или доллары. */
+export function owed(c: Pick<Car, "p" | "x">, rate: number) {
+  const [n, m, cur] = c.x?.pay ?? [0, 0, "s"], usd = cur === "s" ? (rate ? m / rate : 0) : m;
+  return { n, m, cur, all: c.p && usd ? Math.round((c.p + (n || 1) * usd) / 100) * 100 : 0 };
+}

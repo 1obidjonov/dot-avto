@@ -1,6 +1,6 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isOwn, isRs, rsKind, isSite, marketIndex, place, plural } from "@/lib/data";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { CarCard, HOT, MarketMark, Price } from "../ui";
@@ -18,9 +18,8 @@ const original = (s: string) => s.replace(EMOJI, "").split("\n").map((l) => l.re
 /** В ленту карточек «похожих» — облегчённая машина, как в listings.json. */
 /** Цена не вся: что именно назвали, сколько ещё платить и сколько выйдет всего. */
 function Owed({ c, rate }: { c: Car; rate: number }) {
-  const debt = rsKind(c) === 2, [n, m, cur] = c.x?.pay ?? [0, 0, "s"], usd = cur === "s" ? (rate ? m / rate : 0) : m;
+  const debt = rsKind(c) === 2, { n, m, cur, all } = owed(c, rate);
   const sum = cur === "$" ? `${fmt(m)} $` : m >= 1e6 ? `${(m / 1e6).toFixed(2).replace(/0$/, "").replace(/\.0$/, "").replace(".", ",")} ${t("млн сум")}` : `${fmt(m)} ${t("сум")}`;
-  const all = c.p && usd ? Math.round((c.p + (n || 1) * usd) / 100) * 100 : 0;
   return (
     <div className="owed">
       <span className="mk rs"><i />{t(debt ? "плюс остаток кредита" : "это первый взнос")}</span>

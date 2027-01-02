@@ -373,3 +373,8 @@
 .ad-no .chips { gap: 8px; }
 .a-kv .ad-id { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 .a-kv .ad-id small { display: block; margin: 2px 0 0; font-size: 13px; color: var(--dim-strong); }
+/* проверки объявлений в боте */
+.a-note { margin: -12px 0 0; max-width: 62ch; }
+.a-checks { display: grid; gap: 40px; align-items: start; }
+.a-box { display: grid; gap: 12px; align-content: start; }
+@media (min-width: 900px) { .a-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; } }

@@ -771,6 +771,14 @@ b.acc, .num-m.acc { color: var(--acc); }
 .ban-p { margin: 0; max-width: 46ch; color: var(--dim); }
 .ban .btn { margin-top: 8px; }
 .ban-art { display: grid; gap: 14px; align-content: center; justify-items: start; min-width: 0; }
+/* переписка с ботом: вопрос справа, ответ слева */
+.talk { width: 100%; max-width: 360px; gap: 10px; }
+.talk p { margin: 0; padding: 14px 18px; border-radius: var(--radius-panel) var(--radius-panel) var(--radius-panel) 6px; background: var(--bg); font-size: 14px; line-height: 1.45; color: var(--dim-strong); transition: transform 0.3s var(--ease); }
+.talk p b { display: block; font-weight: 500; font-size: 15.5px; color: var(--fg); }
+.talk .talk-q { justify-self: end; border-radius: var(--radius-panel) var(--radius-panel) 6px var(--radius-panel); background: var(--fg); color: var(--bg); }
+.talk .talk-q b { color: inherit; }
+.ban:hover .talk .talk-q { transform: translateX(-4px); }
+.ban:hover .talk p:not(.talk-q) { transform: translateX(4px); }
 .ban .dotbar { width: 100%; gap: 6px; }
 .ban .dotbar i { max-width: 16px; }
 .ban-scale { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: var(--dim); }

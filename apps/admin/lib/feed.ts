@@ -28,6 +28,17 @@ export async function feed(ms = 600_000): Promise<Feed> {
   return { updated: b.updated, items, dict: b.dict, rate, byId: new Map(items.map((c) => [c.id, c])), market: marketIndex(items) };
 }
 
+// пост канала → машина; файл собирает сайт (apps/web/scripts/shards.mjs)
+let idx: { v: string; m: Record<string, Record<string, number>> } | null = null;
+/** Машина по посту «канал/123». У альбома человек пересылает любое из фото: смотрим и несколько номеров назад, но тогда exact = false. */
+export async function posts(p: string): Promise<{ id: number; exact: boolean } | null> {
+  const v = base?.updated ?? "", [ch, n] = p.toLowerCase().split("/");
+  if (idx?.v !== v) { const m = await get("/data/posts.json").catch(() => null); if (m) idx = { v, m }; }
+  const of = idx?.m[ch];
+  for (let i = 0; of && i < 10; i++) if (of[Number(n) - i]) return { id: of[Number(n) - i], exact: !i };
+  return null;
+}
+
 /** Подробности машины из файлов сайта: все фото и другие каналы. */
 export async function full(id: number): Promise<Car | null> {
   try {

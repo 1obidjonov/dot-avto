@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type Car, LOW, fmt, plural } from "@/lib/data";
+import { CHECK_BOT } from "@/lib/account";
 import type { Feed } from "@/lib/feed";
 import { probe } from "@/lib/photo";
 import { BUDGETS, type BannerId, type ColStat, type ModelStat, budgetHref, homeStats, modelStats, priceBins } from "@/lib/picks";
@@ -194,6 +195,23 @@ export function Pulse({ feed, st }: { feed: Feed; st: Stats }) {
   );
 }
 
+/** Проверка объявления в общем боте dot: на главной и на странице цены. */
+export function CheckBanner() {
+  return (
+    <section className="ban">
+      <div className="ban-t">
+        <p className="ban-h">{t("Проверим любое объявление")}</p>
+        <p className="sm ban-p">{t("Перешлите боту пост из канала или скриншот с любого сайта. Он скажет, нормальная ли цена, вся ли она, где ещё висит эта машина и на чём торговаться.")}</p>
+        <a href={CHECK_BOT} target="_blank" rel="noreferrer" className="btn">{t("Проверить в Telegram")}</a>
+      </div>
+      <div className="ban-art talk" aria-hidden>
+        <p className="talk-q"><b>Cobalt 2023</b>{fmt(45000)} {t("км")}<br />11 000 $</p>
+        <p><b>{t("Дороже рынка на {n}%", { n: 9 })}</b>{t("Висит ещё в {n} каналах", { n: 3 })}<br />{t("Продаётся уже {n} {u}.", { n: 24, u: plural(24, "день", "дня", "дней") })}</p>
+      </div>
+    </section>
+  );
+}
+
 /** Свои баннеры между подборками. Место под рекламу партнёров — тот же блок. */
 export function Banner({ id, st }: { id: BannerId; st: Stats }) {
   if (id === "market") return (
@@ -206,6 +224,7 @@ export function Banner({ id, st }: { id: BannerId; st: Stats }) {
       <MarketPlay />
     </section>
   );
+  if (id === "check") return <CheckBanner />;
   if (id === "save") return (
     <section className="ban">
       <div className="ban-t">

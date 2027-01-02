@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { neat, worth } from "@/lib/worth";
 import { DotHisto, DotLoader, Glyph } from "../dots";
 import { Count } from "../field";
+import { CheckBanner } from "../home";
 import { Pick } from "../pick";
 import { CarScene } from "../scene";
 import { ModelPick } from "../sell/model";
@@ -60,5 +61,6 @@ export default function PricePage() {
         <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("С чем сравнили")}</h2><span className="sm dim">{t("Самые близкие по году и пробегу")}</span></div><Link className="link" href={`/market/?${new URLSearchParams({ mk: q.mk, md: q.md })}`}>{t("Весь рынок модели")}<Glyph name="right" s="xs" /></Link></div>
         <div className="rail">{w.near.slice(0, 10).map((c, i) => <CarCard key={c.id} c={c} m={feed.market(c)} rate={feed.rate} i={i} />)}</div>
       </section>}
+      <CheckBanner />
     </main>);
 }

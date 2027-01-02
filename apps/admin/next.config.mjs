@@ -7,7 +7,7 @@ export default {
   trailingSlash: true,
   poweredByHeader: false,
   experimental: { externalDir: true },
-  outputFileTracingIncludes: { "/pub/og/[id]": ["./og/*"] }, // шрифты и знак для картинок к ссылкам
+  outputFileTracingIncludes: { "/pub/og/[id]": ["./og/*"], "/pub/check": ["./bin/**/*"] }, // шрифты и знак для картинок к ссылкам; чтение присланных объявлений (scripts/engine.mjs)
   outputFileTracingRoot: new URL("../..", import.meta.url).pathname,
   headers: async () => [{ source: "/:path*", headers: [
     { key: "Content-Security-Policy", value: csp }, { key: "X-Frame-Options", value: "DENY" }, { key: "X-Content-Type-Options", value: "nosniff" },

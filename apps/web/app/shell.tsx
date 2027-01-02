@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { DOT, accountsOn, callOf } from "@/lib/account";
+import { CHECK_BOT, DOT, accountsOn, callOf } from "@/lib/account";
 import { Glyph, type GlyphName } from "./dots";
 import { Brand, Face, Tips, Toaster } from "./ui";
 
@@ -106,7 +106,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 const FOOT: { h: string; links: [string, string][] }[] = [
   { h: "каталог", links: [["Все машины", "/cars/"], ["Свежие за сутки", "/cars/?age=1"], ["Дешевле рынка", "/cars/?low=1&sort=deal"], ["Чистая краска", "/cars/?pz=1"], ["Почти новые", "/cars/?yFrom=2023&kmTo=30000"]] },
   { h: "модели", links: [["Gentra", "/cars/?md=Gentra"], ["Cobalt", "/cars/?md=Cobalt"], ["Nexia", "/cars/?md=Nexia"], ["Spark", "/cars/?md=Spark"], ["Malibu", "/cars/?md=Malibu"], ["Tracker", "/cars/?md=Tracker"], ["Цены по моделям", "/cena/"]] },
-  { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Мои объявления", "/my/"], ["Подать объявление", "/sell/"], ["Сколько стоит моя", "/price/"], ["Профиль", "/me/"]] },
+  { h: "ваше", links: [["Избранное", "/saved/"], ["Поиски", "/searches/"], ["Мои объявления", "/my/"], ["Подать объявление", "/sell/"], ["Сколько стоит моя", "/price/"], ["Проверить объявление", CHECK_BOT], ["Профиль", "/me/"]] },
 ];
 const FAMILY: [string, string][] = [["dot notes", "https://dot-notes-silk.vercel.app"], ["dot browser", "https://getdotbrowser.vercel.app"], ["dot forms", "https://dot-forms.vercel.app"], ["dot ID", DOT]];
 

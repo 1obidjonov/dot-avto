@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Car, type Market, LOW, ODD, isLow, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs, rsKind } from "@/lib/data";
+import { type Car, type Market, isLow, verdict, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs, rsKind } from "@/lib/data";
 import { heal, known, photoOf } from "@/lib/photo";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
@@ -37,14 +37,7 @@ export function NoPhoto({ big = false }: { big?: boolean }) {
   return <div className={`ph-empty ${big ? "big" : ""}`}><CarMark /><span className="lbl">{t("нет фото")}</span></div>;
 }
 
-/** Одна оценка цены на весь сайт: на карточке, у цены и в блоке рынка процент и слова одинаковые. */
-export function verdict(diff: number): { kind: "low" | "mid" | "odd" | ""; text: string; big: string; n: number } {
-  const n = Math.abs(Math.round(diff * 100));
-  if (diff <= ODD) return { kind: "odd", text: "слишком дёшево", big: "Ниже рынка на", n };
-  if (diff <= LOW) return { kind: "low", text: "ниже рынка на {n}%", big: "Ниже рынка на", n };
-  if (diff > 0 && n >= 10) return { kind: "", text: "выше рынка на {n}%", big: "Выше рынка на", n };
-  return { kind: "mid", text: "в рынке", big: "Цена в рынке", n };
-}
+export { verdict };
 
 /** Цена относительно рынка: красная точка — только у «ниже рынка». */
 export function MarketMark({ m }: { m: Market }) {

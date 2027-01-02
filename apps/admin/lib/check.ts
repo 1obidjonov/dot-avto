@@ -1,6 +1,6 @@
 // Проверка объявления, которое человек прислал боту dot: что за машина, вся ли цена, нормальная ли она, где ещё висит, на чём торговаться.
 // Чужие сайты не открываем: по ссылке OLX и A-bozor ищем машину в своей ленте, остальное человек присылает скриншотом. Пост Telegram ищем в своей базе, а нет — читаем его открытый виджет.
-import { type Car, OTHER_MODEL, isRs } from "@/lib/data";
+import { type Car, OTHER_MODEL, counts, isRs } from "@/lib/data";
 import { extId } from "@/lib/ext";
 import { matcher, EMPTY } from "@/lib/filters";
 import { model, paintGap } from "@/lib/insight";
@@ -34,7 +34,7 @@ export function twinOf(c: Car, items: Car[]): Car | null {
 }
 
 async function facts(c: Car, f: Feed, o: { twin?: Car | null; same?: boolean; sold?: boolean; brief?: boolean }) {
-  const near = f.items.filter((x) => x.mk === c.mk && x.md === c.md && c.y && x.y && Math.abs(x.y - c.y) <= 1 && x.id !== o.twin?.id && !isRs(x));
+  const near = f.items.filter((x) => x.mk === c.mk && x.md === c.md && c.y && x.y && Math.abs(x.y - c.y) <= 1 && x.id !== o.twin?.id && counts(x));
   const part = isRs(c), m = part ? null : f.market(c), q = { mk: c.mk, md: c.md, y: c.y ?? 0, skip: o.twin?.id ?? c.id };
   const w = c.y && !part ? worth(f.items, { ...q, km: c.km, tr: c.tr ?? undefined }) : null;
   // дешевле и при этом не хуже: не старше, с тем же или меньшим пробегом; те же условия у ссылки в каталог
@@ -83,7 +83,7 @@ export async function look(a: Ask): Promise<{ kind: string; reply: Reply | null;
     return { kind, reply: null };
   }
   const { ok: _, sold, x, ...rd } = ad;
-  const near = f.items.filter((i) => i.mk === ad.mk && i.md === ad.md && ad.y && i.y && Math.abs(i.y - ad.y) <= 1 && i.p && !isRs(i)).map((i) => i.p!);
+  const near = f.items.filter((i) => i.mk === ad.mk && i.md === ad.md && ad.y && i.y && Math.abs(i.y - ad.y) <= 1 && counts(i)).map((i) => i.p!);
   const c: Car = { id: 0, src: a.post?.split("/")[0] ?? "", t: "", ph: [], d: null, n: 1, ...rd, x };
   c.x = await judge(ad, near, f.rate);
   const hit = twinOf(c, f.items), big = hit ? await full(hit.id) : null, twin = hit ? { ...hit, kw: big?.kw, also: [...(big?.also ?? []), ...(hit.also ?? [])], x: big?.x } : null;

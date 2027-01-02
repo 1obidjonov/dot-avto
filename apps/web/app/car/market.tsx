@@ -7,7 +7,7 @@ import { t, tv } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, LOW, ODD, type Market as TMarket, TRANS, ago, fmt, fmtKm, fuelLabel, isRs, place, plural, usual } from "@/lib/data";
+import { type Car, LOW, ODD, type Market as TMarket, TRANS, ago, fmt, fmtKm, fuelLabel, counts, isRs, place, plural, usual } from "@/lib/data";
 import { DotHisto } from "../dots";
 import { Pick } from "../pick";
 import { verdict } from "../ui";
@@ -28,7 +28,7 @@ type Sort = "p" | "km" | "y";
 
 /** Похожие: та же модель, год ± span, без рассрочек. Цены в 2,5 раза ниже или выше обычной — почти всегда ошибка в объявлении. */
 export function peersOf(c: Car, items: Car[], span: Span = 1) {
-  const raw = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && !isRs(y) && (span === 99 || (y.y && c.y && Math.abs(y.y - c.y) <= span)));
+  const raw = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && counts(y) && (span === 99 || (y.y && c.y && Math.abs(y.y - c.y) <= span)));
   if (!raw.length) return raw;
   const med = median([...raw.map((y) => y.p!), ...(c.p && !isRs(c) ? [c.p] : [])]);
   return raw.filter((y) => y.p! > med / 2.5 && y.p! < med * 2.5);
@@ -36,7 +36,7 @@ export function peersOf(c: Car, items: Car[], span: Span = 1) {
 
 /** Вся модель в продаже. Ошибки в цене отсекаем по своему году: старая машина вдвое дешевле новой — это не ошибка. */
 export function modelOf(mk: string, md: string, items: Car[]) {
-  const raw = items.filter((y) => y.mk === mk && y.md === md && y.p && !isRs(y));
+  const raw = items.filter((y) => y.mk === mk && y.md === md && counts(y));
   if (!raw.length) return raw;
   const all = median(raw.map((y) => y.p!)), by = new Map<number, number[]>();
   for (const y of raw) if (y.y) (by.get(y.y) ?? by.set(y.y, []).get(y.y)!).push(y.p!);

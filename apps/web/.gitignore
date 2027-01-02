@@ -5,3 +5,6 @@ next-env.d.ts
 public/data/car/
 public/data/posts.json
 public/version.json
+full.json
+public/data/
+public/rv/

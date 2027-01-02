@@ -11,7 +11,7 @@ def ad(i=1, d="2027-01-02T11:00:00+05:00", usd=9000, title="Cobalt", terms="Пр
          "fuel_type": "Газ/Бензин", "terms_of_sale": terms} | p
     return {"id": i, "title": title, "description": "SEKRET +998901234567", "category": {"id": 983}, "status": "active", "searchReason": reason, "createdTime": "2026-12-20T10:00:00+05:00",
             "lastRefreshTime": d, "price": {"regularPrice": {"value": round(usd * 12121.3), "currencyCode": "UZS"}}, "contact": {"name": "ISM"}, "user": {"name": "ISM"}, "photos": ["FOTO"],
-            "location": {"cityName": "Ташкент", "cityNormalizedName": "tashkent", "regionName": "Ташкентская область", "regionNormalizedName": "toshkent-oblast"},
+            "location": {"cityName": "Ташкент", "cityNormalizedName": "tashkent", "regionName": "Ташкентская область ", "regionNormalizedName": "toshkent-oblast"},
             "params": [{"key": k, "value": v} for k, v in p.items()]}
 
 

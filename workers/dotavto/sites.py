@@ -198,7 +198,7 @@ class Olx:
         num = lambda k: int(x) if (x := re.sub(r"\D", "", p.get(k, ""))) else None  # noqa: E731
         cc = num("motor_engine_size")
         drv, fuel = p.get("drive_type", "").lower(), p.get("fuel_type")
-        reg = "Ташкент" if loc.get("cityName") == "Ташкент" else REGION.get(loc.get("regionName") or "")  # город у OLX внутри области
+        reg = "Ташкент" if loc.get("cityName") == "Ташкент" else REGION.get((loc.get("regionName") or "").strip())  # город у OLX внутри области; у трёх областей пробел на конце
         row["ok"] = fact(cat.get("name"), p.get("model") or "Другая", p.get("generation_by_model"), num("motor_year"), num("motor_mileage"), round(usd / 10) * 10,
                          f=self.FUEL.get(fuel or ""), tr="manual" if p.get("transmission_type", "").startswith("Механ") else "automatic" if p.get("transmission_type") else None,
                          e=round(cc / 1000, 1) if cc and 600 <= cc <= 8000 and fuel not in ("Электро", "Электричество") else None, cl=color(p.get("color")), dr=DRIVE.get(drv), b=BODY.get(p.get("car_body", "")),
@@ -236,7 +236,7 @@ class Olx:
 # ---------- A-bozor ----------
 
 class Abozor:
-    code, root, pages = "a-bozor.uz", "https://a-bozor.uz", 250
+    code, root, pages, pause = "a-bozor.uz", "https://a-bozor.uz", 250, 4.0  # после 300 страниц с обычной паузой ответили «слишком часто»
     _CHUNK = re.compile(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', re.S)
     FUEL = {"Бензин": "petrol", "Бензин-Метан": "methane_petrol", "Бензин-Пропан": "gas_petrol", "Газ": "gas_petrol", "Электр": "electric",
             "Электро": "electric", "Гибрид": "hybrid", "Дизель": "diesel", "Дизель-Метан": "diesel"}
@@ -316,6 +316,9 @@ def walk(site, web: Web, ads: dict, key: str, since: int, c: Counter, end: float
         if got is None:
             return None
         rows, total, last = got
+        if site.code == "a-bozor.uz" and not since and last > 50 and key and "/" not in key:
+            site.st.setdefault("full", []).append(key)  # большая марка: сразу по моделям, чтобы остановка на полпути не стоила всего прочитанного
+            return None
         for r in rows:
             seen[r["id"]] = r
         own = [r["d"] for r in rows if not r["top"]]
@@ -350,7 +353,7 @@ def walk(site, web: Web, ads: dict, key: str, since: int, c: Counter, end: float
 
 
 def collect(site, ads: dict, st: dict, minutes: float) -> Counter:
-    web, c, t0 = Web(), Counter(), time.time()
+    web, c, t0 = Web(getattr(site, "pause", PAUSE)), Counter(), time.time()
     at = st.setdefault("at", {})      # раздел -> [когда смотрели, когда читали целиком]
     now = int(t0 // 60)
     try:
@@ -408,7 +411,8 @@ def twin(c: dict) -> tuple | None:
 
 def build(state: dict, feed: list[dict]) -> dict:
     """Лента площадок без машин, которые уже есть у нас из Telegram: к тем добавляем ссылку."""
-    rows = [{k: v for k, v in x.items() if k not in ("w", "z")} | {"id": BASE_ID[s] + int(i), "src": s} for s in BASE_ID for i, x in state["ads"].get(s, {}).items()]
+    slug = {"andizhanskaya-oblast": "Андижан", "namanganskaya-oblast": "Наманган", "dzhizakskaya-oblast": "Джизак"}  # собранное до правки с пробелом
+    rows = [{k: v for k, v in x.items() if k not in ("w", "z")} | {"rg": x.get("rg") or slug.get((x.get("w") or [None, None])[1])} | {"id": BASE_ID[s] + int(i), "src": s} for s in BASE_ID for i, x in state["ads"].get(s, {}).items()]
     bodies: dict = defaultdict(Counter)
     hist, now = {}, int(time.time() // 60)
     for r in rows:

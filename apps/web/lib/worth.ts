@@ -1,6 +1,6 @@
 // Сколько стоит машина: смотрим, за сколько продают такие же, и приводим их цены к нашему году и пробегу.
 // Чистый расчёт без React: им пользуются калькулятор «Сколько стоит моя машина» и страницы моделей.
-import { type Car, OTHER_MODEL, isRs } from "./data";
+import { type Car, OTHER_MODEL, counts } from "./data";
 
 export type Worth = { mid: number; lo: number; hi: number; n: number; prices: number[]; near: Car[]; span: number; sure: boolean };
 const MIN = 6;
@@ -13,7 +13,7 @@ export const neat = (p: number) => (p < 10_000 ? Math.round(p / 50) * 50 : Math.
 /** Машины этой модели с ценой, без рассрочек и явных ошибок (в 2,5 раза мимо обычной для своего года). */
 export function sane(items: Car[], mk: string, md: string) {
   if (md === OTHER_MODEL) return [];
-  const all = items.filter((c) => c.mk === mk && c.md === md && c.p && c.y && !isRs(c)), by = new Map<number, number[]>();
+  const all = items.filter((c) => c.mk === mk && c.md === md && c.y && counts(c)), by = new Map<number, number[]>();
   for (const c of all) for (const d of [-1, 0, 1]) (by.get(c.y! + d) ?? by.set(c.y! + d, []).get(c.y! + d)!).push(c.p!);
   const med = new Map([...by].map(([y, a]) => [y, mid(a)]));
   return all.filter((c) => { const m = med.get(c.y!)!; return c.p! > m / 2 && c.p! < m * 2; });

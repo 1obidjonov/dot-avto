@@ -73,7 +73,7 @@ export function sorter(sort: string, market: ReturnType<typeof marketIndex>) {
   const by: Record<string, (c: Car) => number> = {
     // поданные у нас — выше собранных (решение владельца); дальше по дням, внутри дня сначала машины с фото и номером, потом ссылки
     // на площадки: иначе их тысячи закрыли бы всё остальное
-    new: (c) => { const m = mins(c); return (c.sm ? -1e9 : 0) + (isOwn(c.id) ? 1e8 : 0) + Math.floor(m / 1440) * 3000 + (isExt(c.id) ? 0 : 1500) + (m % 1440); },
+    new: (c) => { const m = mins(c); return (c.sm ? -1e9 : c.old ? -5e8 : 0) + (isOwn(c.id) ? 1e8 : 0) + Math.floor(m / 1440) * 3000 + (isExt(c.id) ? 0 : 1500) + (m % 1440); },
     cheap: (c) => -(c.p ?? 1e9),
     dear: (c) => c.p ?? 0,
     year: (c) => (c.y ?? 0) * 1e8 + mins(c),

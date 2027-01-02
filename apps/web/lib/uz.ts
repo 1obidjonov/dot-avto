@@ -120,6 +120,8 @@ export const UZ: Record<string, string> = {
   "На этом номере {n} {u}: похоже на перекупа или салон": "Bu raqamda {n} ta maşina: vositaçi yoki salonga öxşaydi",
   "На этом номере {n} {u}": "Bu raqamda {n} ta maşina",
   "Крашеные такие дешевле чистых примерно на {n}%.": "Böyalgan şundaylar tozasidan taxminan {n}% arzon.",
+  "месяца": "oy",
+  "месяцев": "oy",
   "Смотреть на {s}": "{s} saytida köriş",
   "Фото на {s}": "Surat {s}’da",
   "Фото, описание и номер продавца — на {s}.": "Surat, tavsif va sotuvçi raqami — {s} saytida.",

@@ -16,7 +16,7 @@ export type Car = {
   also?: { src: string; url: string; p: number | null; d: string | null }[];  // та же машина в других каналах
   x?: Details;
   // короткие поля ленты для фильтров
-  cl?: string; ps?: number; pz?: 1; /** крашена */ pk?: 1; /** сколько машин продают с этого номера */ sl?: number; gs?: string; rs?: 1 | 2; tg?: 1; ob?: 1; kr?: 1; dr?: string;
+  cl?: string; ps?: number; pz?: 1; /** крашена */ pk?: 1; /** сколько машин продают с этого номера */ sl?: number; /** висит на площадке больше трёх месяцев */ old?: 1; gs?: string; rs?: 1 | 2; tg?: 1; ob?: 1; kr?: 1; dr?: string;
   // круглое видео: в ленте — секунды, на странице машины — посты с видео, расшифровка и что взято на слух
   rv?: number; rvs?: [post: string, sec: number][]; say?: string; hd?: ("y" | "km" | "p" | "f" | "tr")[];
   sm?: 1;  // покупатели отметили «уже продана»
@@ -108,10 +108,12 @@ export function usual(sorted: number[]) {
   return { median: prices[Math.floor(prices.length / 2)], prices };
 }
 
+/** Идёт ли машина в цены рынка: не первый взнос и не давно забытое объявление площадки. Любой расчёт цен — только по таким. */
+export const counts = (c: Car) => !!c.p && !c.old && !isRs(c);
 /** Рынок: обычная цена той же модели ±1 год (вместе с самой машиной). Нужно минимум 8 машин; «другая модель» не сравнивается. */
 export function marketIndex(items: Car[]) {
   const by = new Map<string, number[]>();
-  for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL && !isRs(c)) {
+  for (const c of items) if (c.p && c.y && c.md !== OTHER_MODEL && counts(c)) {
     const k = `${c.mk}|${c.md}|${c.y}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c.p);
   }
@@ -136,7 +138,7 @@ export const ODD = -0.4;  // ещё дешевле — почти всегда �
 export const isLow = (diff: number | undefined) => diff != null && diff <= LOW && diff > ODD;
 /** Объявлению больше полутора месяцев или о машине сказали «уже продана»: скорее всего, её нет. Такие стоят ниже остальных. */
 export const STALE = 45;
-export const isStale = (c: Pick<Car, "d" | "sm">) => !!c.sm || ageDays(c.d) > STALE;
+export const isStale = (c: Pick<Car, "d" | "sm" | "old">) => !!c.sm || !!c.old || ageDays(c.d) > STALE;
 /** Одна оценка цены на весь сайт: на карточке, у цены и в блоке рынка процент и слова одинаковые. */
 export function verdict(diff: number): { kind: "low" | "mid" | "odd" | ""; text: string; big: string; n: number } {
   const n = Math.abs(Math.round(diff * 100));

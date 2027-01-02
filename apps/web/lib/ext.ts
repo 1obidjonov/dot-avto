@@ -30,8 +30,11 @@ export const blurOf = (c: Pick<Car, "b" | "cl">) => `/blur/${BODY[c.b ?? ""] ?? 
 export type Also = NonNullable<Car["also"]>;
 export type SitesFile = Packed & { also: Record<string, [id: number, p: number, d: number][]>; body: Record<string, string>; hist?: Record<string, [number, number][]> };
 /** Дополняем машины площадок тем, что не возим в файле: ссылкой и кузовом. */
+/** Объявления, которые висят дольше трёх месяцев: площадка поднимает их сама, а цена в них старая (на OLX — на треть выше живых). */
+const OLD = 90 * 864e5;
 export function dress(items: Car[], f: SitesFile): { items: Car[]; also: Map<number, Also> } {
-  for (const c of items) { c.url = extUrl(c.id); c.b = f.body[`${c.mk}|${c.md}`]; c.n = 1; const h = f.hist?.[c.id]; if (h) c.hs = h; }
+  const edge = new Date(Date.now() - OLD).toISOString();
+  for (const c of items) { if (c.fd && c.fd < edge) c.old = 1; c.url = extUrl(c.id); c.b = f.body[`${c.mk}|${c.md}`]; c.n = 1; const h = f.hist?.[c.id]; if (h) c.hs = h; }
   const iso = (m: number) => new Date(m * 60_000).toISOString();
   return { items, also: new Map(Object.entries(f.also).map(([id, xs]) => [Number(id), xs.map(([x, p, d]) => ({ src: of(x)?.src ?? "", url: extUrl(x) ?? "", p, d: iso(d) }))])) };
 }

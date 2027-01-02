@@ -1,6 +1,6 @@
 // Лента сайта на сервере: с ней сравниваем цены — машин из Китая и объявлений, поданных у нас.
 import { readFile } from "node:fs/promises";
-import type { Car } from "../../web/lib/data.ts";
+import { type Car, counts } from "../../web/lib/data.ts";
 import { get } from "./files.ts";
 import { type SitesFile, dress } from "../../web/lib/ext.ts";
 import { unpack } from "../../web/lib/pack.ts";
@@ -18,7 +18,7 @@ let kept: { at: number; by: Map<string, number[]> } | null = null;
 export async function usualPrice(c: { mk: string; md: string; y: number }): Promise<{ med: number; n: number } | null> {
   if (!kept || Date.now() - kept.at > 30 * 60_000) {
     const by = new Map<string, number[]>();
-    for (const x of await listings().catch(() => [] as Car[])) if (x.p && x.y && !x.rs) { const k = `${x.mk}|${x.md}|${x.y}`; by.set(k, [...(by.get(k) ?? []), x.p]); }
+    for (const x of await listings().catch(() => [] as Car[])) if (x.y && counts(x)) { const k = `${x.mk}|${x.md}|${x.y}`; by.set(k, [...(by.get(k) ?? []), x.p!]); }
     if (by.size) kept = { at: Date.now(), by }; else return null;
   }
   const ps = [-1, 0, 1].flatMap((d) => kept!.by.get(`${c.mk}|${c.md}|${c.y + d}`) ?? []).sort((a, b) => a - b);

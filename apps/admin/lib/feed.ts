@@ -7,13 +7,13 @@ import { unpack } from "@/lib/pack";
 import type { Dict } from "@/lib/search";
 import { rows, toPublic, visible } from "./ads";
 import { sql } from "./db";
+import { SITE, get } from "./files";
 import { marks } from "./sold";
 
-export const SITE = (process.env.SITE_URL || (process.env.SITE_ORIGINS ?? "").split(",")[0]?.trim() || "https://dotavto.vercel.app").replace(/\/$/, "");
+export { SITE };
 type Base = { at: number; updated: string; items: Car[]; dict: Dict | null };
 export type Feed = { updated: string; items: Car[]; dict: Dict | null; rate: number; byId: Map<number, Car>; market: ReturnType<typeof marketIndex> };
 let base: Base | null = null, wait: Promise<Base> | null = null;
-const get = async (path: string) => { const r = await fetch(SITE + path, { headers: { "x-dot": "avto" }, signal: AbortSignal.timeout(15_000), cache: "no-store" }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
 
 async function pull(): Promise<Base> {
   const [d, s, dict] = await Promise.all([get("/data/listings.json"), get("/data/sites.json").catch(() => null) as Promise<SitesFile | null>, get("/data/search.json").catch(() => null)]);

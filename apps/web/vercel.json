@@ -5,7 +5,7 @@
       "claude/**": false
     }
   },
-  "buildCommand": "node scripts/shards.mjs && next build",
+  "buildCommand": "node scripts/data.mjs && next build",
   "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"main\" ]; then exit 1; else exit 0; fi",
   "redirects": [
     {
@@ -26,7 +26,36 @@
       "permanent": false
     },
     {
+      "source": "/live/:path*",
+      "missing": [
+        {
+          "type": "header",
+          "key": "x-dot",
+          "value": "avto"
+        },
+        {
+          "type": "header",
+          "key": "sec-fetch-site",
+          "value": "same-origin"
+        }
+      ],
+      "destination": "/legal/terms/",
+      "permanent": false
+    },
+    {
       "source": "/data/:path*",
+      "has": [
+        {
+          "type": "header",
+          "key": "sec-fetch-site",
+          "value": "cross-site"
+        }
+      ],
+      "destination": "/legal/terms/",
+      "permanent": false
+    },
+    {
+      "source": "/live/:path*",
       "has": [
         {
           "type": "header",
@@ -114,6 +143,18 @@
     {
       "source": "/og/:id(\\d+).png",
       "destination": "https://dot-avto-admin.vercel.app/pub/og/:id/"
+    },
+    {
+      "source": "/live/data/:path*",
+      "destination": "https://raw.githubusercontent.com/1obidjonov/dot-avto/data/data/:path*"
+    },
+    {
+      "source": "/rv/:path*",
+      "destination": "https://raw.githubusercontent.com/1obidjonov/dot-avto/data/rv/:path*"
+    },
+    {
+      "source": "/version.json",
+      "destination": "https://raw.githubusercontent.com/1obidjonov/dot-avto/data/version.json"
     }
   ],
   "headers": [
@@ -136,6 +177,49 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/live/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "max-age=120, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/version.json",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "max-age=60"
+        }
+      ]
+    },
+    {
+      "source": "/rv/(.*)",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "max-age=86400"
         }
       ]
     }

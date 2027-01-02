@@ -1,8 +1,10 @@
-// Перед сборкой: full.json → public/data/car/<id/100>.json — подробности машин частями по 100.
+// После сбора (перед отправкой в ветку data): full.json → public/data/car/<id/100>.json — подробности машин частями по 100.
 // Страница /car/?id= берёт только свою часть (≈150 КБ) вместо отдельной страницы на каждую машину.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 const { items, updated, pre = [] } = JSON.parse(readFileSync("full.json", "utf8"));
+// сборки, которая раньше отсекла бы испорченный файл, на этом пути нет — проверяем здесь
+if (items.length < 1000 || JSON.parse(readFileSync("public/data/listings.json", "utf8")).n !== items.length) throw new Error(`лента подозрительная: ${items.length} машин, на сайт не отправляем`);
 const out = "public/data/car";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -22,5 +24,5 @@ for (const { id, url, also = [], rvs = [] } of items) for (const u of [...rvs.ma
   if (ch) (posts[ch.toLowerCase()] ??= {})[n] = id;
 }
 writeFileSync("public/data/posts.json", JSON.stringify(posts));
-writeFileSync("public/version.json", JSON.stringify({ updated })); // сборщик ждёт по нему, когда сайт обновится
+writeFileSync("public/version.json", JSON.stringify({ updated })); // открытая дата обновления
 console.log(`shards: ${items.length} машин → ${parts.size} файлов`);

@@ -54,6 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
+      - run: .github/data.sh pull
       - uses: astral-sh/setup-uv@v6
       - uses: actions/cache/restore@v4
         id: db
@@ -73,21 +74,20 @@ jobs:
         run: mkdir -p state && docker exec ${{ job.services.postgres.id }} pg_dump -U postgres -Fc dotavto > state/db.dump && ls -lh state
       - uses: actions/cache/save@v4
         with: { path: state/db.dump, key: "dotavto-db-${{ github.run_id }}" }
-      - name: commit
+      - name: to site
         run: |
-          git config user.name "dot.avto bot"
-          git config user.email "noreply@anthropic.com"
-          git add apps/web/full.json apps/web/public/data/listings.json apps/web/public/data/search.json
-          mkdir -p apps/web/public/rv && git add -A apps/web/public/rv  # обложки круглых видео: проданные уходят
-          # пока шёл сбор, в main могли попасть данные прошлого запуска — при конфликте берём свежие (наши)
-          git diff --cached --quiet || { git commit -qm "data: обновление объявлений" && for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push && break; sleep 5; done; }
-      # сайт обновляется пару минут: ждём свежие данные, потом бот dot пишет тем, кто сохранил поиск или ждёт снижения цены
-      - name: telegram alerts
+          (cd apps/web && node scripts/shards.mjs)
+          .github/data.sh push data/listings.json data/search.json data/posts.json data/car rv version.json
+      # страницы цен и карта сайта собираются при выкладке: раз в сутки обновляем и их
+      - name: daily rebuild
         continue-on-error: true
         run: |
-          want=$(python3 -c "import json; print(json.load(open('apps/web/public/data/listings.json'))['updated'])")
-          for i in $(seq 30); do
-            got=$(curl -fsS -m 30 https://dotavto.vercel.app/data/listings.json | python3 -c "import json,sys; print(json.load(sys.stdin)['updated'])" || true)
-            [ "$got" = "$want" ] && break; sleep 15
-          done
-          curl -sS -m 280 -X POST https://dot-avto-admin.vercel.app/pub/alerts/
+          day=$(date -u +%F)
+          [ "$(cat apps/web/built.txt 2>/dev/null)" = "$day" ] && exit 0
+          git config user.name "dot.avto bot"; git config user.email "noreply@anthropic.com"
+          echo "$day" > apps/web/built.txt && git add apps/web/built.txt && git commit -qm "Сайт: страницы цен за $day"
+          for i in 1 2 3; do git pull -q --rebase --autostash origin main && git push -q && break; sleep 5; done
+      # GitHub держит прошлый файл до пяти минут; потом бот dot пишет тем, кто сохранил поиск или ждёт снижения цены
+      - name: telegram alerts
+        continue-on-error: true
+        run: sleep 330; curl -sS -m 280 -X POST https://dot-avto-admin.vercel.app/pub/alerts/

@@ -1,5 +1,5 @@
 # OLX и A-bozor: факты о машинах и ссылки на объявления (workers/dotavto/sites.py). Отдельно от Telegram: сбой здесь ленту каналов не трогает.
-# Состояние — один файл в кэше Actions, на сайт идёт apps/web/public/data/sites.json.
+# Состояние — один файл в кэше Actions, на сайт идёт data/sites.json в ветке data (.github/data.sh).
 name: sites
 on:
   schedule: [{ cron: "41 1,5,9,13,17,21 * * *" }]
@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
+      - run: .github/data.sh pull
       - uses: astral-sh/setup-uv@v6
       - uses: actions/cache/restore@v4
         with: { path: state/sites.json.gz, key: "dotavto-sites-${{ github.run_id }}", restore-keys: dotavto-sites- }
@@ -22,9 +23,5 @@ jobs:
         run: uv run python -m dotavto.sites --minutes ${{ inputs.minutes || 45 }}
       - uses: actions/cache/save@v4
         with: { path: state/sites.json.gz, key: "dotavto-sites-${{ github.run_id }}" }
-      - name: commit
-        run: |
-          git config user.name "dot.avto bot"
-          git config user.email "noreply@anthropic.com"
-          git add apps/web/public/data/sites.json
-          git diff --cached --quiet || { git commit -qm "data: машины с площадок" && for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push && break; sleep 5; done; }
+      - name: to site
+        run: .github/data.sh push data/sites.json

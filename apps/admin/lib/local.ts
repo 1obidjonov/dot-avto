@@ -1,12 +1,12 @@
 // Лента сайта на сервере: с ней сравниваем цены — машин из Китая и объявлений, поданных у нас.
 import { readFile } from "node:fs/promises";
 import type { Car } from "../../web/lib/data.ts";
+import { get } from "./files.ts";
 import { type SitesFile, dress } from "../../web/lib/ext.ts";
 import { unpack } from "../../web/lib/pack.ts";
 
 const open = async (src: string) => {
-  const raw = /^https?:/.test(src) ? await fetch(src, { headers: { "x-dot": "avto" }, signal: AbortSignal.timeout(20_000) }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }) : JSON.parse(await readFile(src, "utf8"));
-  return raw;
+  return /^https?:/.test(src) ? get(`/data/${src.split("/").pop()}`) : JSON.parse(await readFile(src, "utf8"));
 };
 export async function listings(): Promise<Car[]> {
   const src = process.env.MARKET_JSON || "../web/public/data/listings.json";

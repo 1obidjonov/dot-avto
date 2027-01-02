@@ -2,8 +2,9 @@
 import { t } from "@/lib/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { type Car, carName, fmt, isOwn } from "@/lib/data";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { extCar } from "@/lib/ext";
+import { type Car, carName, fmt, isExt, isOwn } from "@/lib/data";
 import { loadFeed, useFeed } from "@/lib/feed";
 import { pull } from "@/lib/pull";
 import { ownCar } from "@/lib/own";
@@ -30,14 +31,20 @@ function Car_() {
     if (!Number.isFinite(id) || id <= 0) { setC(null); return; }
     let live = true;
     if (isOwn(id)) loadFeed().then((f) => ownCar(id, f.rate)).then((x) => { if (live) setC(x); }).catch(() => { if (live) setC(null); });
+    else if (isExt(id)) return;  // такая машина вся в ленте
     else shard(id).then((m) => { if (live) setC(m.get(id) ?? null); });
     return () => { live = false; };
   }, [id]);
   useEffect(() => {
-    if (c) document.title = `${carName(c)}${c.y ? ` ${c.y}` : ""}${c.p ? ` — ${fmt(c.p)} $` : ""} · dot.avto`;
-  }, [c]);
+    const x = c ?? (isExt(id) ? feed?.byId.get(id) : null);
+    if (x) document.title = `${carName(x)}${x.y ? ` ${x.y}` : ""}${x.p ? ` — ${fmt(x.p)} $` : ""} · dot.avto`;
+  }, [c, id, feed]);
 
-  if (c === undefined || (c && !feed)) return <CarSkeleton />;
+  const ext = isExt(id) ? feed?.byId.get(id) : undefined, more = feed?.also.get(id);
+  const shown = useMemo(() => (ext ? extCar(ext) : c && more ? { ...c, also: [...(c.also ?? []), ...more] } : c), [ext, c, more]);
+  if (isExt(id) && ext && shown) return <CarView key={id} c={shown} items={feed!.data.items} market={feed!.market} rate={feed!.rate} />;
+  if (isExt(id) && !feed?.full) return <CarSkeleton />;
+  if (!isExt(id) && c === undefined || (c && !feed)) return <CarSkeleton />;
   if (!c || !feed || feed.gone.has(c.id)) return (
     <main className="wrap" style={{ maxWidth: 560 }}>
       <section className="blank" style={{ marginTop: 32 }}>
@@ -48,7 +55,7 @@ function Car_() {
       </section>
     </main>
   );
-  return <CarView c={c} items={feed.data.items} market={feed.market} rate={feed.rate} />;
+  return <CarView c={shown!} items={feed.data.items} market={feed.market} rate={feed.rate} />;
 }
 
 export default function CarPage() {

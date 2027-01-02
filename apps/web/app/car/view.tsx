@@ -1,9 +1,10 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
+import { type Car, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isExt, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
-import { CarCard, HOT, MarketMark, Price } from "../ui";
+import { siteName } from "@/lib/ext";
+import { CarCard, SiteShot, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
 import { useContact } from "@/lib/contact";
 import { Honest } from "./honest";
@@ -70,15 +71,15 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
   if (x.kredit) terms.push(["cal", "Кредит или рассрочка", "возможны"]);
   if (x.gen) terms.push(["doc", "Генеральная доверенность", "оформит"]);
 
-  const own = isOwn(c.id), sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
+  const own = isOwn(c.id), ext = isExt(c.id), sources = [{ src: c.src, url: c.url!, p: c.p, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? ""));
   const prices = [...new Set(sources.map((s) => s.p).filter(Boolean))] as number[];
   const onSale = c.fd ? Math.floor(ageDays(c.fd)) : 0;
   const similar = c.md === OTHER_MODEL ? [] : items
     .filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && (!c.y || !y.y || Math.abs(y.y - c.y) <= 1))
     .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
-    .slice(0, 8).map((y) => (isOwn(y.id) ? y : lite(y)));
+    .slice(0, 8).map((y) => (isOwn(y.id) || isExt(y.id) ? y : lite(y)));
   const full = original(c.tx ?? "");
-  const me = own ? { ...lite(c), ph: c.ph.slice(0, 1).map((u) => `${u}s/`) } : lite(c);
+  const me = ext ? c : own ? { ...lite(c), ph: c.ph.slice(0, 1).map((u) => `${u}s/`) } : lite(c);
   // длиннее — это уже не пометка к цене, а всё объявление одной строкой: оно есть в описании
   const note = c.pn && c.pn.length <= 80 ? clean(c.pn).replace(/\$|сум|so.?m|(?<!\p{L})(?:nar[xh]i?|нархи?|цена|narxlari)(?!\p{L})[\s:–-]*/giu, "").trim() : "";
 
@@ -88,7 +89,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
       <div className="crumbs"><Back /><span className="sm dim">{ago(c.d)}</span></div>
 
       <div className="cp">
-        <div className="c-gal">{only ? <Round posts={vids} cover={c.ph[0]} alt={`${name} ${c.y ?? ""}`} />
+        <div className="c-gal">{ext ? <SiteShot c={c} big /> : only ? <Round posts={vids} cover={c.ph[0]} alt={`${name} ${c.y ?? ""}`} />
           : <><Gallery photos={c.ph} alt={`${name} ${c.y ?? ""}`} />{vids.length > 0 && <Round posts={vids} alt={`${name} ${c.y ?? ""}`} />}</>}</div>
 
           <section className={`panel pc c-price ${m && m.diff <= HOT && !isRs(c) ? "glow once lit" : ""}`} id="price-card">
@@ -100,8 +101,8 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
             {ear("p") && <p className="sm dim" style={{ margin: "-8px 0 0" }}>{t("Цену назвали в видео, уточните её у продавца.")}</p>}
             {isRs(c) && <Owed c={c} rate={rate} />}
             {(x.torg || note && !isRs(c)) && <span className="sm dim" style={{ marginTop: -8 }}>{[x.torg ? t("Торг уместен") : "", isRs(c) ? "" : note].filter(Boolean).join(" · ")}</span>}
-            <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url} />} />
-            <Phones k={contact} site={sources.find((s) => isSite(s.src))?.src} />
+            <Actions c={me} title={`${name} ${c.y ?? ""}`} main={<Call k={contact} url={c.url} site={ext ? c.src : undefined} />} />
+            {ext ? <p className="sm dim" style={{ margin: 0 }}>{t("Фото, описание и номер продавца — на {s}.", { s: siteName(c.src) })}</p> : <Phones k={contact} site={sources.find((s) => isSite(s.src))?.src} />}
             {m && (
               <div className="mkt">
                 <div className="verdict"><MarketMark m={m} /><span className="mono dim">{t("обычно {p} $", { p: fmt(m.median) })}</span></div>
@@ -141,7 +142,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               </div>
             </section></Reveal>)}
 
-          {!(c.say && full.length < 40) && <Reveal><section>
+          {!ext && !(c.say && full.length < 40) && <Reveal><section>
             <div className="sec-h"><h2 className="h2">{t("Описание продавца")}</h2></div>
             <div className="panel">
               {full ? <p className="quote full">{full}</p> : <p className="sm dim" style={{ margin: 0 }}>{t("Продавец не добавил описания.")}</p>}
@@ -170,7 +171,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
               {sources.map((s) => (
                 <a key={s.url} href={s.url} target="_blank" rel="noopener">
                   <span className="tl" />
-                  <span style={{ display: "grid", gap: 4 }}><span className="mono">{isSite(s.src) ? s.src : `t.me/${s.src}`}</span><span className="xs dim">{ago(s.d)}</span></span>
+                  <span style={{ display: "grid", gap: 4 }}><span className="mono">{isSite(s.src) ? siteName(s.src) : `t.me/${s.src}`}</span><span className="xs dim">{ago(s.d)}</span></span>
                   <span style={{ display: "flex", alignItems: "center", gap: 12 }}>{s.p && <span className="p tnum">{fmt(s.p)} $</span>}<Glyph name="ext" s="sm" /></span>
                 </a>))}
             </div></>}
@@ -193,7 +194,7 @@ export function CarView({ c, items, market, rate }: { c: Car; items: Car[]; mark
           <div className="hscroll">{similar.map((s, i) => <CarCard key={s.id} c={s} m={market(s)} rate={rate} i={i} />)}</div>
         </section>)}
 
-      <BuyBar c={me} call={<Call k={contact} url={c.url} short />} rate={rate} />
+      <BuyBar c={me} call={<Call k={contact} url={c.url} short site={ext ? c.src : undefined} />} rate={rate} />
     </main>
   );
 }

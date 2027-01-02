@@ -1,4 +1,5 @@
 "use client";
+import { siteName } from "@/lib/ext";
 import { getLang, t } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -110,7 +111,8 @@ function Share({ url, title, onClose }: { url: string; title: string; onClose: (
 }
 
 /** Главная кнопка: позвонить продавцу. Номера нет или узнать не вышло — открыть исходное объявление. */
-export function Call({ k, url, short, tab }: { k: Contact | null | undefined; url?: string; short?: boolean; tab?: number }) {
+export function Call({ k, url, short, tab, site }: { site?: string; k: Contact | null | undefined; url?: string; short?: boolean; tab?: number }) {
+  if (site) return <a className="btn" href={url} target="_blank" rel="noopener" tabIndex={tab}><span>{t("Смотреть на {s}", { s: siteName(site) })}</span><Glyph name="ext" s="sm" /></a>;
   if (k === undefined) return <span className="btn wait" role="status" aria-label={t("Узнаём номер")}>{t("Позвонить")}<DotLoader /></span>;
   if (k?.phones.length) return <a className="btn" href={`tel:${k.phones[0].n}`} tabIndex={tab}>{t("Позвонить")}<Glyph name="phone" s="sm" /></a>;
   if (k?.tg) return <a className="btn" href={`https://t.me/${k.tg}`} target="_blank" rel="noopener" tabIndex={tab}>{t("Написать")}<Glyph name="ext" s="sm" /></a>;
@@ -120,7 +122,7 @@ export function Call({ k, url, short, tab }: { k: Contact | null | undefined; ur
 }
 /** Все номера продавца строками или честно: продано, объявление сняли. */
 export function Phones({ k, site }: { k: Contact | null | undefined; site?: string }) {
-  if (k !== undefined && (!k || k.state === "none") && site) return <p className="sm dim" style={{ margin: 0 }}>{t("Номер продавца — на {s}.", { s: site })}</p>;
+  if (k !== undefined && (!k || k.state === "none") && site) return <p className="sm dim" style={{ margin: 0 }}>{t("Номер продавца — на {s}.", { s: siteName(site) })}</p>;
   if (!k || k.state === "none") return null;
   if (k.state !== "ok") return <p className="tel-off"><b>{t("Похоже, машина продана")}</b><span className="sm dim">{k.state === "sold" ? t("Продавец отметил это в своём объявлении.") : t("Продавец снял объявление.")}</span></p>;
   return (

@@ -1,7 +1,8 @@
 // Страницы «сколько стоит модель» для поиска: собираются вместе с сайтом из той же ленты. /cena/… — по-русски, /narxi/… — по-узбекски.
 import "server-only";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { type Car, type Data, carName } from "./data";
+import { type SitesFile, dress } from "./ext";
 import { type Packed, unpack } from "./pack";
 import { type Worth, neat, sane, worth } from "./worth";
 
@@ -18,6 +19,7 @@ export function prices() {
   if (all) return all;
   const read = (f: string) => JSON.parse(readFileSync(`${process.cwd()}/public/data/${f}`, "utf8"));
   const d = unpack(read("listings.json") as Data | Packed), keys = new Map<string, [string, string]>();
+  if (existsSync(`${process.cwd()}/public/data/sites.json`)) { const s = read("sites.json") as SitesFile; d.items = [...d.items, ...dress(unpack(s).items, s).items]; } // те же машины, что в каталоге: иначе цены разойдутся
   for (const c of d.items) if (c.mk && c.md) keys.set(`${c.mk}|${c.md}`, [c.mk, c.md]);
   const models = [...keys.values()].flatMap(([mk, md]): Model[] => {
     const cars = sane(d.items, mk, md), name = carName({ mk, md, t: "" }), slug = slugOf(name);

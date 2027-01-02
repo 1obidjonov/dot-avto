@@ -126,7 +126,9 @@ const BINS = 28;
 
 export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set: Set; items: Car[]; market: Mk; imp?: boolean }) {
   // счётчики вариантов: для каждого фильтра — по выборке без него самого
-  const facet = (skip: FKey | FKey[]) => items.filter(matcher(f, market, skip));
+  // фильтр не тронут — выборка без него та же самая: общая на всех, а не отдельный проход по ленте
+  const same = useMemo(() => items.filter(matcher(f, market)), [items, f, market]);
+  const facet = (skip: FKey | FKey[]) => [skip].flat().every((k) => k !== "rs" && f[k] === EMPTY[k]) ? same : items.filter(matcher(f, market, skip));
   const makes = useMemo(() => [...countBy(facet(["mk", "xmk", "md"]), (c) => c.mk)].sort((a, b) => b[1] - a[1]), [items, f, market]);
   const one = brands(f.mk).length === 1 ? f.mk : "";
   const models = useMemo(() => !one ? [] : [...countBy(facet("md").filter((c) => c.mk === one), (c) => (c.md === OTHER_MODEL ? null : c.md))].sort((a, b) => b[1] - a[1]), [items, f, market]);

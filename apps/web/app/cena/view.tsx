@@ -20,7 +20,7 @@ const typed = (L: Lang, s: string) => (L === "uz" ? s.replace(/[şçöğŞÇÖĞ
 export function meta(L: Lang, x: P): Metadata {
   const { m, y, w, cars } = of(x), p = num(w?.mid ?? m?.p ?? 0), { car, year } = x;
   const title = typed(L, m ? say(L, y ? "{x} {y}: цена {p} $" : "{x}: цена от {a} до {b} $", { x: m.name, y, p, a: num(m.lo), b: num(m.hi) }) : say(L, "Цены на машины в Узбекистане"));
-  const description = typed(L, m ? say(L, "Обычно просят {p} $. Сравнили {n} объявлений из Telegram-каналов Узбекистана: цены по годам и пробегу, машины в продаже.", { p, n: cars.length }) : say(L, "Сколько стоят популярные машины в Узбекистане: обычная цена по моделям и годам. Обновляем каждый день."));
+  const description = typed(L, m ? say(L, "Обычно просят {p} $. Сравнили {n} объявлений Узбекистана: цены по годам и пробегу, машины в продаже.", { p, n: cars.length }) : say(L, "Сколько стоят популярные машины в Узбекистане: обычная цена по моделям и годам. Обновляем каждый день."));
   const url = SITE + path(L, car, year);
   return { title, description, robots: { index: true, follow: true }, openGraph: { title, description, url, siteName: "dot.avto", images: [`${SITE}/og.png`] },
     alternates: { canonical: url, languages: { ru: SITE + path("ru", car, year), uz: SITE + path("uz", car, year) } } };

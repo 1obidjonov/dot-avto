@@ -1,5 +1,6 @@
 // Ответ бота на присланное объявление. Только слова: сами факты собирает check.ts.
-import { type Car, type Market, ageDays, carName, owed, rsKind, verdict } from "@/lib/data";
+import { siteName } from "@/lib/ext";
+import { type Car, type Market, ageDays, carName, isSite, owed, rsKind, verdict } from "@/lib/data";
 import { EMPTY, type F, toQuery } from "@/lib/filters";
 import { type Worth, neat } from "@/lib/worth";
 import type { Letter } from "./letters";
@@ -66,7 +67,7 @@ export function answer(L: Lang, site: string, a: Facts): { letter: Letter; verdi
   if (h && a.twin) {
     if (!a.same) where.push(s("Похоже, эта же машина уже есть у нас."));
     if (h.others) where.push(s("Та же машина ещё в {n} {u}.", { n: h.others, u: many(L, h.others, "канале", "каналах", "каналах") }));
-    if (h.less) where.push(s("В t.me/{s} её продают за {p} $.", { s: esc(h.less.src), p: num(h.less.p!) }));
+    if (h.less) where.push(isSite(h.less.src) ? s("На {s} её продают за {p} $.", { s: siteName(h.less.src), p: num(h.less.p!) }) : s("В t.me/{s} её продают за {p} $.", { s: esc(h.less.src), p: num(h.less.p!) }));
     else if (h.was) where.push(s("Сначала просили {a} $, сейчас {b} $.", { a: num(neat(h.was)), b: num((c.p ?? a.twin.p)!) }));
   }
   if (!a.sold) {

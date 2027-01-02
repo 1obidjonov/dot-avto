@@ -1252,3 +1252,9 @@ a.u { text-decoration: underline; text-underline-offset: 3px; }
 .mine-b:hover { color: var(--fg); }
 .f-legal { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 40px; font-size: 14px; }
 @media (min-width: 900px) { .lgl section { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 40px; padding-top: 28px; } }
+/* машина с площадки: размытая картинка и кнопка на исходное объявление */
+.site-sh { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--card); }
+.site-sh img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.site-sh .tag.go { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; font-size: 13.5px; cursor: pointer; }
+.site-sh.big { position: relative; aspect-ratio: 16 / 10; border-radius: var(--radius-panel); }
+.site-sh.big .btn { position: relative; }

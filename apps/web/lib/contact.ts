@@ -9,8 +9,8 @@ export type Contact = { state: "ok" | "sold" | "gone" | "none"; phones: { n: str
 /** undefined — ещё грузится, null — узнать не вышло: ведём в исходное объявление. */
 export function useContact(c: Car): Contact | null | undefined {
   const [r, setR] = useState<Contact | null>();
-  const p = [{ url: c.url, d: c.d }, ...(c.also ?? [])].sort((a, b) => (b.d ?? "").localeCompare(a.d ?? "")).slice(0, 3)
-    .map((s) => { const u = s.url ?? "", ab = u.match(/a-bozor\.uz\/.*-(\d+)$/); return ab ? `a-bozor.uz/${ab[1]}` : u.match(/t\.me\/(\w+\/\d+)/)?.[1]; }).filter(Boolean).join(",");
+  const p = [{ url: c.url, d: c.d }, ...(c.also ?? [])].filter((s) => s.url?.includes("t.me/")).sort((a, b) => (b.d ?? "").localeCompare(a.d ?? "")).slice(0, 3)
+    .map((s) => (s.url ?? "").match(/t\.me\/(\w+\/\d+)/)?.[1]).filter(Boolean).join(",");  // на площадки за номером не ходим
   const ask = isOwn(c.id) ? `ad=${c.id}` : p && `p=${p}`;
   useEffect(() => {
     if (!IAPI || !ask) { setR(null); return; }

@@ -47,11 +47,11 @@ const RU: Record<DocId, Doc> = {
   sources: {
     title: "Источники", lead: "Коротко: откуда берутся машины на сайте и как убрать своё объявление.",
     parts: [
-      { h: "Откуда объявления", li: ["Открытые Telegram-каналы и группы о продаже машин.", "Объявления, которые продавцы подали прямо на dot.avto.", "Раздел «Из Китая» — каталог партнёра, с его разрешения."] },
-      { h: "Как показываем", p: ["Одну машину из разных каналов собираем в одну карточку и у каждой ставим ссылку на исходный пост. Сравнение с рынком, история цены и одинаковые объявления — наша работа."] },
+      { h: "Откуда объявления", li: ["Открытые Telegram-каналы и группы о продаже машин.", "Сайты OLX и A-bozor: оттуда только сведения о машине и ссылка на объявление. Фото, описание, имя и телефон продавца мы с них не берём.", "Объявления, которые продавцы подали прямо на dot.avto.", "Раздел «Из Китая» — каталог партнёра, с его разрешения."] },
+      { h: "Как показываем", p: ["Одну машину из разных каналов собираем в одну карточку и у каждой ставим ссылку на исходное объявление. Если фото осталось на другом сайте, вместо него стоит размытый рисунок: это не снимок самой машины. Сравнение с рынком, история цены и одинаковые объявления — наша работа."] },
       { h: "Если это ваше объявление", p: ["Продали машину, не хотите быть на сайте или нашли ошибку — попросите убрать. Ответим за три рабочих дня. Убранная машина не вернётся, даже если канал выложит её снова."] },
       { h: "Если это ваши фото или видео", p: ["Права на них остаются у вас. Напишите, где они у нас показаны, и мы их уберём."] },
-      { h: "Если это ваш канал", p: ["Напишите нам, если хотите убрать канал из поиска или, наоборот, добавить его."] },
+      { h: "Если это ваш канал или сайт", p: ["Напишите нам, если хотите убрать его из поиска, добавить или договориться о другом порядке работы."] },
       { h: "Торговые знаки", p: ["Названия марок и моделей принадлежат их владельцам. Мы называем их только затем, чтобы было понятно, какая машина продаётся."] },
     ],
   },
@@ -92,11 +92,11 @@ const UZ: Record<DocId, Doc> = {
   sources: {
     title: "Manbalar", lead: "Qisqasi: saytdagi maşinalar qayerdan olinadi va öz e’loningizni qanday olib taşlaş mumkin.",
     parts: [
-      { h: "E’lonlar qayerdan", li: ["Maşina sotiş haqidagi oçiq Telegram kanallari va guruhlari.", "Sotuvçilar bevosita dot.avto’ga bergan e’lonlar.", "«Xitoydan» bölimi — hamkor katalogi, uning ruxsati bilan."] },
-      { h: "Qanday körsatamiz", p: ["Turli kanallardagi bitta maşinani bitta kartoçkaga yiğamiz va har birida asl postga havola qöyamiz. Bozor bilan taqqoslaş, narx tarixi va bir xil e’lonlarni topiş — bizning işimiz."] },
+      { h: "E’lonlar qayerdan", li: ["Maşina sotiş haqidagi oçiq Telegram kanallari va guruhlari.", "OLX va A-bozor saytlari: u yerdan faqat maşina haqidagi ma’lumot va e’longa havola. Surat, tavsif, sotuvçi ismi va telefonini olmaymiz.", "Sotuvçilar bevosita dot.avto’ga bergan e’lonlar.", "«Xitoydan» bölimi — hamkor katalogi, uning ruxsati bilan."] },
+      { h: "Qanday körsatamiz", p: ["Turli kanallardagi bitta maşinani bitta kartoçkaga yiğamiz va har birida asl e’longa havola qöyamiz. Surat boşqa saytda qolgan bölsa, örnida xira rasm turadi: bu maşinaning öz surati emas. Bozor bilan taqqoslaş, narx tarixi va bir xil e’lonlarni topiş — bizning işimiz."] },
       { h: "Agar bu sizning e’loningiz bölsa", p: ["Maşinani sotgan bölsangiz, saytda turişini istamasangiz yoki xato topsangiz — olib taşlaşni sorang. Uç iş kunida javob beramiz. Olib taşlangan maşina kanal uni qayta çiqarsa ham qaytmaydi."] },
       { h: "Agar bu sizning surat yoki videongiz bölsa", p: ["Ularga huquq sizda qoladi. Bizda qayerda körsatilganini yozing, olib taşlaymiz."] },
-      { h: "Agar bu sizning kanalingiz bölsa", p: ["Kanalni qidiruvdan olib taşlaş yoki, aksinça, qöşişni istasangiz, bizga yozing."] },
+      { h: "Agar bu sizning kanalingiz yoki saytingiz bölsa", p: ["Uni qidiruvdan olib taşlaş, qöşiş yoki boşqaça işlaş haqida kelişişni istasangiz, bizga yozing."] },
       { h: "Savdo belgilari", p: ["Marka va model nomlari ularning egalariga tegişli. Qaysi maşina sotilayotgani tuşunarli bölişi uçungina ularni yozamiz."] },
     ],
   },

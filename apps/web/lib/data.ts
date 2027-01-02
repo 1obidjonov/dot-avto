@@ -24,6 +24,7 @@ export type Car = {
   b?: string; pl?: 1; top?: boolean; m?: Market;
 };
 export { isOwn } from "./ad";
+export { isExt } from "./ext";
 /** Страница машины: у машин из Китая — своя. */
 export const isImp = (id: number) => id < 0;
 export const carHref = (id: number) => (isImp(id) ? `/import/car/?id=${-id}` : `/car/?id=${id}`);
@@ -95,8 +96,8 @@ export function marketIndex(items: Car[]) {
     const k = `${c.mk}|${c.md}|${c.y}`;
     (by.get(k) ?? by.set(k, []).get(k)!).push(c.p);
   }
-  const cache = new Map<string, ReturnType<typeof usual>>();
-  return (c: Car): Market => {
+  const cache = new Map<string, ReturnType<typeof usual>>(), kept = new WeakMap<Car, { m: Market }>();
+  const of = (c: Car): Market => {
     if (!c.p || !c.y || c.md === OTHER_MODEL || isRs(c)) return null;
     const key = `${c.mk}|${c.md}|${c.y}`;
     let u = cache.get(key);
@@ -108,6 +109,7 @@ export function marketIndex(items: Car[]) {
     if (prices.length < 8) return null;
     return { median: med, diff: (c.p - med) / med, count: prices.length, prices };
   };
+  return (c: Car): Market => { let x = kept.get(c); if (!x) kept.set(c, x = { m: of(c) }); return x.m; };
 }
 
 export const LOW = -0.1;  // «ниже рынка» — на 10% и больше

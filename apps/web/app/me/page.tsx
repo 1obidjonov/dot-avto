@@ -124,7 +124,7 @@ export default function Me() {
       </section>
       {a && !a.expired && <section className="me-set"><h2 className="h2">{t("Данные")}</h2>
         <div className="me-row"><span>{t("Удалить мои данные")}<small>{t("Объявления, избранное, поиски и история. Аккаунт dot ID останется.")}</small></span><button className="btn ghost sm" onClick={() => setAsk(true)}>{t("Удалить")}</button></div></section>}
-      <p className="sm dim me-abt">{t("dot.avto собирает объявления о продаже машин из Telegram-каналов и групп Узбекистана и принимает их от самих продавцов. Мы не продаём машины: номер берём из объявления, и если продавец его удалит, он пропадёт и у нас.")}</p>
+      <p className="sm dim me-abt">{t("dot.avto собирает объявления о продаже машин из Telegram-каналов, групп и сайтов Узбекистана и принимает их от самих продавцов. Мы не продаём машины: номер берём из объявления, и если продавец его удалит, он пропадёт и у нас.")}</p>
       {ask && a && <Wipe a={a} ads={mine.ads?.length ?? 0} onClose={() => setAsk(false)} />}
     </main>
   );

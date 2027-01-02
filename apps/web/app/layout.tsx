@@ -4,7 +4,7 @@ import { Shell } from "./shell";
 
 export const metadata: Metadata = {
   title: { default: "dot.avto — все машины Узбекистана в одной ленте", template: "%s · dot.avto" },
-  description: "Объявления о продаже авто из Telegram-каналов и групп Узбекистана. Одна машина — одна карточка, цена относительно рынка.",
+  description: "Объявления о продаже авто из Telegram-каналов, групп и сайтов Узбекистана. Одна машина — одна карточка, цена относительно рынка.",
   metadataBase: new URL("https://dotavto.vercel.app"),
   openGraph: { siteName: "dot.avto", images: ["/og.png"] },
   robots: { index: false, follow: false }, // демо закрыто от поиска

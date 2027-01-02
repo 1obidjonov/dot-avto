@@ -2,6 +2,7 @@
 import { type Car, marketIndex } from "@/lib/data";
 import { toCar } from "@/lib/own";
 import { marked } from "@/lib/marks";
+import { type SitesFile, dress } from "@/lib/ext";
 import { unpack } from "@/lib/pack";
 import type { Dict } from "@/lib/search";
 import { rows, toPublic, visible } from "./ads";
@@ -15,9 +16,10 @@ let base: Base | null = null, wait: Promise<Base> | null = null;
 const get = async (path: string) => { const r = await fetch(SITE + path, { headers: { "x-dot": "avto" }, signal: AbortSignal.timeout(15_000), cache: "no-store" }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); };
 
 async function pull(): Promise<Base> {
-  const [d, dict] = await Promise.all([get("/data/listings.json"), get("/data/search.json").catch(() => null)]);
-  const x = unpack(d);
-  return (base = { at: Date.now(), updated: x.updated, items: x.items, dict });
+  const [d, s, dict] = await Promise.all([get("/data/listings.json"), get("/data/sites.json").catch(() => null) as Promise<SitesFile | null>, get("/data/search.json").catch(() => null)]);
+  const x = unpack(d), y = s ? dress(unpack(s).items, s) : null;
+  if (y) for (const c of x.items) { const a = y.also.get(c.id); if (a) c.also = a; }
+  return (base = { at: Date.now(), updated: x.updated, items: y ? [...x.items, ...y.items] : x.items, dict });
 }
 /** ms — насколько старая лента годится. Не ответил сайт — отдаём ту, что есть. */
 export async function feed(ms = 600_000): Promise<Feed> {

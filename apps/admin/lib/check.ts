@@ -1,6 +1,7 @@
 // Проверка объявления, которое человек прислал боту dot: что за машина, вся ли цена, нормальная ли она, где ещё висит, на чём торговаться.
-// Чужие сайты не открываем: OLX и Avtoelon человек присылает скриншотом. Пост Telegram ищем в своей базе, а нет — читаем его открытый виджет.
+// Чужие сайты не открываем: по ссылке OLX и A-bozor ищем машину в своей ленте, остальное человек присылает скриншотом. Пост Telegram ищем в своей базе, а нет — читаем его открытый виджет.
 import { type Car, OTHER_MODEL, isRs } from "@/lib/data";
+import { extId } from "@/lib/ext";
 import { matcher, EMPTY } from "@/lib/filters";
 import { worth } from "@/lib/worth";
 import { answer } from "./answer";
@@ -48,15 +49,15 @@ const EX = "Кобальт 2023 10500$";
 /** Понять, что прислали, и ответить. null — это не про машину: бот покажет своё меню. */
 export async function look(a: Ask): Promise<{ kind: string; reply: Reply | null; c?: Car; verdict?: string; known?: boolean }> {
   const f = await feed(), L = a.lang, t = (a.text ?? "").slice(0, 6000), no = (res: string, s: string, p?: Record<string, string>): { kind: string; reply: Reply } => ({ kind, reply: { res, text: say(L, s, p), rows: [] } });
-  const own = OWN.exec(t), link = POST.exec(t), post = a.post && postOk(a.post) ? a.post : link ? `${link[1]}/${link[2]}` : "";
+  const own = OWN.exec(t), site = extId(t), link = POST.exec(t), post = a.post && postOk(a.post) ? a.post : link ? `${link[1]}/${link[2]}` : "";
   const rest = t.replace(POST, " ").replace(OWN, " ").replace(SITES, " ").trim();
   let kind = a.post ? "post" : own || link || (SITES.test(t) && rest.length < 15) ? "link" : a.photos?.length ? "photo" : a.video ? "video" : "text";
   // 1. объявление, которое у нас уже есть
-  const at = own ? { id: Number(own[1]), exact: true } : post ? await posts(post) : null, mine = at ? f.byId.get(at.id) : null;
+  const at = own ? { id: Number(own[1]), exact: true } : site ? { id: site, exact: true } : post ? await posts(post) : null, mine = at ? f.byId.get(at.id) : null;
   let ad: Read = { ok: false, why: "none" };
   if (rest.length > 2) ad = await readAd(rest, f.rate);
   if (mine && at && (at.exact ? !ad.ok || ad.md === mine.md : ad.ok && ad.md === mine.md && ad.y === mine.y && (!ad.p || ad.p === mine.p))) {
-    const big = (await full(mine.id)) ?? mine, c: Car = { ...mine, also: big.also, x: { ...big.x, ...(mine.rs ? { rs: mine.rs } : {}) }, hd: big.hd };
+    const big = (await full(mine.id)) ?? mine, c: Car = { ...mine, also: big === mine ? mine.also : [...(big.also ?? []), ...(mine.also ?? [])], x: { ...big.x, ...(mine.rs ? { rs: mine.rs } : {}) }, hd: big.hd };
     const r = answer(L, SITE, await facts(c, f, { twin: c, same: true }));
     return { kind, reply: { ...r.letter, res: "ok" }, c, verdict: r.verdict, known: true };
   }
@@ -84,7 +85,7 @@ export async function look(a: Ask): Promise<{ kind: string; reply: Reply | null;
   const near = f.items.filter((i) => i.mk === ad.mk && i.md === ad.md && ad.y && i.y && Math.abs(i.y - ad.y) <= 1 && i.p && !isRs(i)).map((i) => i.p!);
   const c: Car = { id: 0, src: a.post?.split("/")[0] ?? "", t: "", ph: [], d: null, n: 1, ...rd, x };
   c.x = await judge(ad, near, f.rate);
-  const hit = twinOf(c, f.items), big = hit ? await full(hit.id) : null, twin = hit ? { ...hit, also: big?.also, x: big?.x } : null;
+  const hit = twinOf(c, f.items), big = hit ? await full(hit.id) : null, twin = hit ? { ...hit, also: [...(big?.also ?? []), ...(hit.also ?? [])], x: big?.x } : null;
   const r = answer(L, SITE, await facts(c, f, { twin, sold, brief: kind === "text" && brief(rest) }));
   return { kind, reply: { ...r.letter, res: "ok" }, c, verdict: r.verdict, known: !!twin };
 }

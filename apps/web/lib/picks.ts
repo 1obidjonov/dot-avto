@@ -1,5 +1,5 @@
 // Главная: подборки из ленты. Чистые функции — без React, всё считается на устройстве из listings.json.
-import { type Car, ODD, OTHER_MODEL, ageDays, fmt, isLow, isOwn, isRs, marketIndex } from "./data";
+import { type Car, ODD, OTHER_MODEL, ageDays, fmt, isExt, isLow, isOwn, isRs, marketIndex } from "./data";
 import { COLS, colFilter, colTest } from "./collections";
 import { t } from "./i18n";
 import { accountsOn } from "./account";
@@ -56,9 +56,9 @@ export function homeStats(items: Car[], market: Mkt) {
   const live = items.filter((c) => !isRs(c));
   return {
     total: items.length,
-    day: items.filter((c) => ageDays(c.d) <= 1).length,
+    day: items.filter((c) => ageDays(isExt(c.id) ? c.fd : c.d) <= 1).length,
     low: live.filter((c) => isLow(market(c)?.diff)).length,
-    sources: new Set(items.filter((c) => !isOwn(c.id)).map((c) => c.src)).size,
+    sources: new Set(items.filter((c) => !isOwn(c.id) && !isExt(c.id)).map((c) => c.src)).size,
     budgets: BUDGETS.map((b) => live.filter((c) => inBudget(c, b)).length),
   };
 }

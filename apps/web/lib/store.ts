@@ -4,6 +4,7 @@
 // и уходит на сервер (POST /v1/sync, docs/api/account.md), а изменения с других устройств приходят обратно.
 // У каждой записи есть время, у машины — снимок карточки на момент сохранения (цена, фото, заголовок),
 // чтобы показать изменение цены и машины, которые уже продали.
+import { blurOf, isExt } from "./ext";
 import { useSyncExternalStore } from "react";
 import type { Car } from "./data";
 import { type Kind, type Op, type User, ApiError, accountsOn, api } from "./account";
@@ -83,7 +84,7 @@ const getServer = () => INIT;
 /** Всё состояние; на сервере и в первом кадре — пустое, затем подхватывается из устройства. */
 export const useStore = () => useSyncExternalStore(subscribe, get, getServer);
 
-export const snap = (c: Car): Snap => ({ id: c.id, t: c.t, p: c.p, ph: c.ph[0] ?? null, y: c.y, km: c.km, rg: c.rg, at: Date.now() });
+export const snap = (c: Car): Snap => ({ id: c.id, t: c.t, p: c.p, ph: c.ph[0] ?? (isExt(c.id) ? blurOf(c) : null), y: c.y, km: c.km, rg: c.rg, at: Date.now() });
 
 const put = (k: Kind, id: string | number, v: unknown, t = Date.now()): Op => ({ k, id: String(id), v, t });
 const del = (k: Kind, id: string | number): Op => put(k, id, null);

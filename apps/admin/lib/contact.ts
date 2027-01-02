@@ -39,24 +39,9 @@ export function parse(html: string, channel: string): Contact | null {
   return phones.length || tg ? { state: "ok", phones: phones.slice(0, 4), tg } : { state: "none", phones: [] };
 }
 
-/** Страница A-bozor -> контакты. Свой номер сайт прячет, берём только тот, что продавец сам написал в описании. */
-export function parseAbozor(html: string, id: string): Contact | null {
-  const flat = [...html.matchAll(/self\.__next_f\.push\(\[1,"([\s\S]*?)"\]\)/g)].map((m) => { try { return JSON.parse(`"${m[1]}"`) as string; } catch { return ""; } }).join("");
-  const from = flat.indexOf(`{"id":${id},"is_top"`), at = from < 0 ? -1 : flat.indexOf('"description":', from);
-  if (at < 0) return null;
-  const m = flat.slice(at + 14).match(/^"(?:[^"\\]|\\.)*"/), text = m ? (JSON.parse(m[0]) as string) : "";
-  const nums = [...new Set((text.match(PHONE) ?? []).map((p) => "+998" + p.replace(/\D/g, "").slice(-9)))];
-  return nums.length ? { state: "ok", phones: nums.slice(0, 4).map((n) => ({ n })) } : { state: "none", phones: [] };
-}
 
-/** «канал/123» — публичный пост Telegram, «a-bozor.uz/123» — объявление A-bozor; никаких других адресов. */
-export const postOk = (p: string) => /^(?:[A-Za-z]\w{3,31}|a-bozor\.uz)\/\d{1,10}$/.test(p);
-async function abozor(id: string): Promise<Contact | null> {
-  try {
-    const r = await fetch(`https://a-bozor.uz/ru/auto/x-${id}`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(7000), cache: "no-store" });
-    return r.status === 404 ? { state: "gone", phones: [] } : r.ok ? parseAbozor(await r.text(), id) : null;
-  } catch { return null; }
-}
+/** «канал/123» — публичный пост Telegram; никаких других адресов. */
+export const postOk = (p: string) => /^[A-Za-z]\w{3,31}\/\d{1,10}$/.test(p);
 
 async function post(p: string): Promise<string | null> {
   try {
@@ -64,11 +49,11 @@ async function post(p: string): Promise<string | null> {
     return r.ok ? await r.text() : null;
   } catch { return null; }
 }
-const one = async (p: string) => { if (p.startsWith("a-bozor.uz/")) return abozor(p.split("/")[1]); const h = await post(p); return h == null ? null : parse(h, p.split("/")[0]); };
+const one = async (p: string) => { const h = await post(p); return h == null ? null : parse(h, p.split("/")[0]); };
 
 /** Текст открытого поста: человек прислал боту ссылку, а в нашей базе такого поста нет. */
 export async function postText(p: string): Promise<string | null> {
-  const h = postOk(p) && !p.startsWith("a-bozor") ? await post(p) : null, m = h?.match(/class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
+  const h = postOk(p) ? await post(p) : null, m = h?.match(/class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/);
   return m ? text(m[1]) : null;
 }
 /** Машина бывает в нескольких каналах: берём первый пост с контактом. Хоть где-то написали «продано» — продана. */

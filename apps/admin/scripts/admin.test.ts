@@ -7,7 +7,8 @@ import { evRange } from "../../web/lib/import/ev-range.ts";
 import { type Rates, banOf, canImport, turnkey } from "../../web/lib/import/types.ts";
 
 import { clearanceBrv } from "../../web/lib/import/customs.ts";
-import { parse, parseAbozor, parsePhotos, parseRound, postOk } from "../lib/contact.ts";
+import { extId, extUrl, isExt } from "../../web/lib/ext.ts";
+import { parse, parsePhotos, parseRound, postOk } from "../lib/contact.ts";
 import { kind } from "../lib/ads.ts";
 import { opOk } from "../lib/mine.ts";
 import { check, recheck, tidy } from "../../web/lib/ad.ts";
@@ -130,13 +131,15 @@ test("круглое видео: файл и обложка", () => {
   assert.deepEqual(parseRound(html), { src: "https://cdn4.telesco.pe/file/a.mp4?token=x&y=1", th: "t.jpg" });
   assert.equal(parseRound('<video class="tgme_widget_message_video" src="https://x/a.mp4">'), null);
 });
-test("A-bozor: номер берём только из описания продавца этой машины", () => {
-  const page = (...cars: [number, string | null][]) => cars.map(([id, d]) => `<script>self.__next_f.push([1,${JSON.stringify(`{"id":${id},"is_top":false,"core_car":{"description":${JSON.stringify(d)},"photos":[]}}`)}])</script>`).join("");
-  const two = page([7, "сосед +998 91 000 00 02"], [8, "holati \"zo'r\"\nТел 90 000-00-01"], [9, null]);
-  assert.deepEqual(parseAbozor(two, "8"), { state: "ok", phones: [{ n: "+998900000001" }] });
-  assert.equal(parseAbozor(two, "9")?.state, "none");
-  assert.equal(parseAbozor(two, "10"), null);
-  assert.ok(postOk("a-bozor.uz/123") && !postOk("b-bozor.uz/123") && !postOk("a-bozor.uz/1/2"));
+test("площадки: ссылка на объявление и номер машины у нас переводятся туда и обратно", () => {
+  const id = extId("смотри https://www.olx.uz/d/obyavlenie/damaz-2020-sotiladi-ID3XL5b.html?reason=x")!;
+  assert.equal(id, 158_571_349);
+  assert.equal(extUrl(id), "https://www.olx.uz/d/obyavlenie/ID3XL5b.html");
+  assert.equal(extId(extUrl(id)!), id);
+  assert.equal(extId("https://a-bozor.uz/ru/auto/chevrolet-cobalt-2757995"), 802_757_995);
+  assert.equal(extId("https://a-bozor.uz/auto/x-2757995"), 802_757_995);
+  assert.equal(extId("https://avtoelon.uz/a/show/7828769"), null);
+  assert.ok(isExt(id) && !isExt(14_000) && !isExt(1_000_000_001));
 });
 
 const AD = { mk: "Chevrolet", md: "Gentra", y: 2020, km: 85000, price: 11800, cur: "usd", f: "gas_petrol", tr: "automatic", e: 1.5, rg: "Ташкент", name: "Али", phone: "+998 90 123 45 67", ph: ["a".repeat(22)] };

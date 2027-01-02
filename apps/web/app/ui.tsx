@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Car, type Market, isLow, verdict, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs, rsKind } from "@/lib/data";
+import { isExt, type Car, type Market, isLow, verdict, place, TRANS, ago, ageDays, carHref, carName, isImp, isOwn, fmt, fmtKm, fmtUzs, fuelLabel, plural, isRs, rsKind } from "@/lib/data";
+import { blurOf, siteName } from "@/lib/ext";
 import { heal, known, photoOf } from "@/lib/photo";
 import { store, useStore } from "@/lib/store";
 import { CarMark, Glyph } from "./dots";
@@ -107,8 +108,19 @@ const lightOnce = (el: HTMLElement | null) => {
   lightIO.observe(el);
 };
 
+/** Машина с площадки: чужого фото у нас нет, вместо него размытая картинка и кнопка на исходное объявление. */
+export function SiteShot({ c, big }: { c: Car; big?: boolean }) {
+  const go = <><span>{t(big ? "Смотреть на {s}" : "Фото на {s}", { s: siteName(c.src) })}</span><Glyph name="ext" s={big ? "sm" : "xs"} /></>;
+  return (
+    <div className={`site-sh ${big ? "big" : ""}`}>
+      <img src={blurOf(c)} alt="" loading="lazy" decoding="async" className="ok" />
+      {big ? <a className="btn" href={c.url} target="_blank" rel="noopener">{go}</a>
+        : <button type="button" className="tag go" onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.open(c.url, "_blank", "noopener"); }}>{go}</button>}
+    </div>);
+}
+
 export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car; m: Market; rate: number; i?: number; seen?: boolean; onNoPhoto?: () => void }) {
-  const fresh = ageDays(c.d) < 1;
+  const ext = isExt(c.id), fresh = ageDays(ext ? c.fd : c.d) < 1;
   const pc = c.pc ?? c.ph.length;
   const router = useRouter();
   const warm = () => router.prefetch(carHref(c.id));  // подгружаем страницу при наведении или касании — открытие мгновенное
@@ -117,7 +129,7 @@ export function CarCard({ c, m, rate, i = 0, seen = false, onNoPhoto }: { c: Car
     <Link ref={hot ? lightOnce : undefined} href={carHref(c.id)} prefetch={false} onPointerEnter={warm} onTouchStart={warm}
       className={`card ${seen ? "seen" : ""} ${hot ? "glow once" : ""}`} style={{ ["--i" as string]: i % 12 }}>
       <div className="ph">
-        <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} onFail={onNoPhoto} />
+        {ext ? <SiteShot c={c} /> : <Photo src={c.ph[0]} alt={`${carName(c)} ${c.y ?? ""}`} eager={i < 4} onFail={onNoPhoto} />}
         <div className="top-l">{fresh && !(seen && isOwn(c.id)) && <span className="tag new">{t("новое")}</span>}{isOwn(c.id) && <span className="tag">{t("от продавца")}</span>}{seen && <span className="tag">{t("просмотрено")}</span>}</div>
         {(pc > 1 || !!c.rv) && <div className="bot-l">{!!c.rv && <span className="tag vid"><Glyph name="play" s="xs" />{c.rv > 1 ? secFmt(c.rv) : t("видео")}</span>}{pc > 1 && <span className="tag">{t("{n} фото", { n: pc })}</span>}</div>}
       </div>

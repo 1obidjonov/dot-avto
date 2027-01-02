@@ -332,7 +332,8 @@ def walk(site, web: Web, ads: dict, key: str, since: int, c: Counter, end: float
             ads.pop(k, None)
             continue
         c["new" if k not in ads else "same"] += 1
-        ads[k] = r["ok"] | {"w": r["w"], "z": start}
+        # A-bozor говорит только, когда объявление подняли: первой датой остаётся та, с которой мы его увидели
+        ads[k] = r["ok"] | {"fd": min(r["ok"]["fd"], ads.get(k, r["ok"])["fd"]), "w": r["w"], "z": start}
     # было у нас, должно было встретиться и не встретилось — сняли
     if not done or len(seen) >= 0.8 * total:
         for k in [k for k, x in ads.items() if x["z"] < start and ok(x["w"]) and (done or x["d"] > low)]:

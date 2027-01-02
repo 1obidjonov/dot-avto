@@ -1,5 +1,5 @@
 from dotavto import check
-from dotavto.history import DAY, chain, drop, passport, usual_days
+from dotavto.history import DAY, chain, drop, passport, sellers, usual_days
 
 T = 30_000_000
 
@@ -60,3 +60,9 @@ def test_read_keeps_the_post():
     v, _, post = check.read(html.format(""), "k")
     assert v == "ok" and post.id == 7 and check.verdict(html.format(""), "k") == ("ok", None)
     assert check.read(html.format(" …"), "k")[2] is None     # текст обрезан: цену по нему не сверяем
+
+
+def test_cars_of_one_seller():
+    cars = [{"id": i, "d": f"2026-12-0{i}"} for i in (1, 2, 3, 4)]
+    sellers(cars, {1: "a", 2: "a", 3: "a", 4: "b"})
+    assert [(c["sl"], c["so"]) for c in cars] == [(3, [3, 2]), (3, [3, 1]), (3, [2, 1]), (1, [])]

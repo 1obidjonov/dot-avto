@@ -1,7 +1,7 @@
 "use client";
 import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, isLow, OTHER_MODEL, fmt, marketIndex, isRs } from "@/lib/data";
+import { type Car, isLow, OTHER_MODEL, fmt, marketIndex, isPrivate, isRs } from "@/lib/data";
 import { COLS, colFilter, colOf } from "@/lib/collections";
 import { AGES, EMPTY, type F, type FKey, FUEL_GROUPS, brands, matcher } from "@/lib/filters";
 import { norm } from "@/lib/search";
@@ -140,9 +140,9 @@ export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set:
   const priced = useMemo(() => facet(["pFrom", "pTo"]).filter((c) => c.p), [items, f, market]);
   const flags = useMemo(() => {
     const out: Record<string, number> = {};
-    for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "vid", "pl", "dn"] as FKey[]) {
+    for (const k of ["low", "rs", "pz", "tg", "ob", "kr", "dr", "photo", "vid", "pl", "dn", "pv"] as FKey[]) {
       const xs = facet(k);
-      out[k] = xs.filter((c) => k === "low" ? isLow(market(c)?.diff) : k === "photo" ? c.ph.length > 0 : k === "vid" ? !!c.rv : k === "rs" ? isRs(c) : !!c[k as "pz"]).length;
+      out[k] = xs.filter((c) => k === "low" ? isLow(market(c)?.diff) : k === "photo" ? c.ph.length > 0 : k === "vid" ? !!c.rv : k === "rs" ? isRs(c) : k === "pv" ? isPrivate(c) : !!c[k as "pz"]).length;
     }
     return out;
   }, [items, f, market]);
@@ -273,6 +273,7 @@ export function FilterPanel({ f, set, items, market, imp = false }: { f: F; set:
         {!imp && <Switch on={f.dn} label={t("Подешевели")} count={flags.dn} onToggle={() => tog("dn")} glyph="down" />}
         {imp ? <Switch on={f.pl} label={t("Зарядка от розетки")} count={flags.pl} onToggle={() => tog("pl")} /> : <>
           <Switch on={f.pz} label={t("Чистая краска")} count={flags.pz} onToggle={() => tog("pz")} glyph="drop" />
+          <Switch on={f.pv} label={t("Частники, без перекупов")} count={flags.pv} onToggle={() => tog("pv")} glyph="user" />
           <Switch on={f.tg} label={t("Торг уместен")} count={flags.tg} onToggle={() => tog("tg")} />
           <Switch on={f.kr} label={t("Возможен кредит")} count={flags.kr} onToggle={() => tog("kr")} />
           <Switch on={f.rs} label={t("Первый взнос или кредит")} count={flags.rs} onToggle={() => tog("rs")} />

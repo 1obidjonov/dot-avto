@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import { isLow, carName, plural } from "@/lib/data";
 import { useFeed } from "@/lib/feed";
 import { DotLoader, Glyph } from "../dots";
+import { Regions } from "../car/more";
 import { Market, ModelMarket, modelOf, peersOf } from "../car/market";
 
 // Большой рынок модели. /market/?id=123 — все такие же машины рядом с этой; /market/?mk=&md= — вся модель (вход из каталога).
@@ -30,6 +31,7 @@ function Market_() {
         </div></div>
         {n > 0 ? <ModelMarket mk={mk} md={md} items={feed.data.items} deal={(y) => isLow(feed.market(y)?.diff)} yFrom={yf} yTo={yt} />
           : <Link href="/cars/" className="btn">{t("Открыть каталог")}</Link>}
+        <Regions mk={mk} md={md} items={feed.data.items} />
       </main>
     );
   }

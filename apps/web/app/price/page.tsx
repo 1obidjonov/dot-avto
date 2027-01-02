@@ -1,5 +1,6 @@
 "use client";
 // «Сколько стоит моя машина»: модель, год, пробег — и сразу цена. Без входа. Дальше — подать объявление с этими же данными.
+import { MorePrice } from "../car/more";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { TRANSM } from "@/lib/ad";
@@ -57,6 +58,7 @@ export default function PricePage() {
             <p>{!q.md ? t("Выберите модель") : !q.y ? t("Теперь год выпуска") : t("Таких машин сейчас почти нет в продаже, честно назвать цену не можем.")}</p>{q.md && q.y && feed ? <Link className="btn" href={`/cars/?${new URLSearchParams({ mk: q.mk, md: q.md })}`}>{t("Смотреть {x}", { x: name })}</Link> : null}</div>}
         </section>
       </div>
+      {w && feed && <section className="pick"><div className="sec-h"><h2 className="h2">{t("Что будет с ценой")}</h2></div><MorePrice c={{ mk: q.mk, md: q.md, y: q.y, p: w.mid }} items={feed.data.items} /></section>}
       {w && feed && <section className="pick pv-n">
         <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("С чем сравнили")}</h2><span className="sm dim">{t("Самые близкие по году и пробегу")}</span></div><Link className="link" href={`/market/?${new URLSearchParams({ mk: q.mk, md: q.md })}`}>{t("Весь рынок модели")}<Glyph name="right" s="xs" /></Link></div>
         <div className="rail">{w.near.slice(0, 10).map((c, i) => <CarCard key={c.id} c={c} m={feed.market(c)} rate={feed.rate} i={i} />)}</div>

@@ -136,6 +136,7 @@ def speed(conn) -> dict[str, list[int]]:
 def attach(conn, items: list[dict], usd: float) -> None:
     """Дописываем паспорт машинам экспорта."""
     now, rows = int(datetime.now(timezone.utc).timestamp() // 60), load(conn, [i["id"] for i in items], usd)
+    phone: dict[int, str] = {}
     for it in items:
         xs = rows.get(it["id"], [])
         main = next((r for r in xs if r["url"] == it["url"]), None)
@@ -144,3 +145,18 @@ def attach(conn, items: list[dict], usd: float) -> None:
         got = passport(main, xs, now, None if it["x"].get("rs") else it["p"], it["km"])
         it["fd"] = datetime.fromtimestamp(got.pop("fd") * 60, timezone.utc).isoformat()
         it.update(got)
+        if main["ph"]:
+            phone[it["id"]] = main["ph"]
+    sellers(items, phone)
+
+
+def sellers(items: list[dict], phone: dict[int, str]) -> None:
+    """Сколько машин продают с одного номера: sl — всего, so — остальные, свежие первыми. Сам номер и его код в файлы не идут."""
+    by = defaultdict(list)
+    for it in sorted(items, key=lambda i: i["d"] or "", reverse=True):
+        if it["id"] in phone:
+            by[phone[it["id"]]].append(it["id"])
+    for it in items:
+        if it["id"] in phone:
+            ids = by[phone[it["id"]]]
+            it["sl"], it["so"] = len(ids), [i for i in ids if i != it["id"]][:12]

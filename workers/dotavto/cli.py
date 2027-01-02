@@ -328,7 +328,7 @@ def cmd_export(conn, out: str):
         if f.name not in used:
             f.unlink()  # машина продана или снята — обложка не нужна
     # в ленту — только то, что нужно фильтрам и карточке
-    lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") in ("чистая", "без окраса") else None,  # noqa: E731
+    lite = lambda x: {k: v for k, v in {"cl": x.get("cl"), "ps": x.get("posn"), "pz": 1 if x.get("paint") in ("чистая", "без окраса") else None, "pk": 1 if str(x.get("paint")).startswith("крашен") else None,  # noqa: E731
                                         "gs": x.get("gas"), "tg": x.get("torg"), "ob": x.get("obmen"), "kr": x.get("kredit"), "rs": x.get("rs"),
                                         "dr": x.get("drive")}.items() if v}
     thumb = {it["id"]: t for it in items if (t := it.pop("th"))}  # карточке хватает миниатюры, полное фото — на странице машины
@@ -338,7 +338,7 @@ def cmd_export(conn, out: str):
                             Path(path).write_text(json.dumps({"updated": updated, "sold7": sold7} | o, ensure_ascii=False, separators=(",", ":"))))
     dump(Path(out) / "full.json", {"pre": PRE, "items": [{k: v for k, v in it.items() if v not in (None, "", [], {})} | {"ph": [_short(u) for u in it["ph"]]} for it in items]})
     dump(Path(out) / "public/data/listings.json", _pack(
-        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "pn", "rvs", "say", "hd", "hs", "bf", "kw")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
+        [{k: v for k, v in it.items() if k not in ("tx", "pt", "url", "also", "x", "pn", "rvs", "say", "hd", "hs", "bf", "kw", "so")} | {"ph": [thumb[it["id"]]] if it["id"] in thumb else it["ph"][:1], "pc": len(it["ph"])} | lite(it["x"])
          for it in items]) | {"sell": sell})
     _search_dict(conn, Path(out) / "public/data/search.json")
     size = lambda f: (Path(out) / f).stat().st_size // 1024  # noqa: E731

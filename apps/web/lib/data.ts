@@ -16,7 +16,7 @@ export type Car = {
   also?: { src: string; url: string; p: number | null; d: string | null }[];  // та же машина в других каналах
   x?: Details;
   // короткие поля ленты для фильтров
-  cl?: string; ps?: number; pz?: 1; gs?: string; rs?: 1 | 2; tg?: 1; ob?: 1; kr?: 1; dr?: string;
+  cl?: string; ps?: number; pz?: 1; /** крашена */ pk?: 1; /** сколько машин продают с этого номера */ sl?: number; gs?: string; rs?: 1 | 2; tg?: 1; ob?: 1; kr?: 1; dr?: string;
   // круглое видео: в ленте — секунды, на странице машины — посты с видео, расшифровка и что взято на слух
   rv?: number; rvs?: [post: string, sec: number][]; say?: string; hd?: ("y" | "km" | "p" | "f" | "tr")[];
   sm?: 1;  // покупатели отметили «уже продана»
@@ -24,9 +24,10 @@ export type Car = {
   b?: string; pl?: 1; top?: boolean; m?: Market;
   // паспорт машины (workers/dotavto/history.py), время — в минутах: на сколько подешевела за последний месяц, ступеньки цены,
   // прежняя продажа и другой пробег из её же объявлений
-  dn?: number; hs?: [at: number, p: number][]; bf?: [at: number, p: number | null, km: number | null]; kw?: [at: number, km: number];
+  so?: number[]; dn?: number; hs?: [at: number, p: number][]; bf?: [at: number, p: number | null, km: number | null]; kw?: [at: number, km: number];
 };
-export { isOwn } from "./ad";
+import { isOwn } from "./ad";
+export { isOwn };
 export { isExt } from "./ext";
 /** Страница машины: у машин из Китая — своя. */
 export const isImp = (id: number) => id < 0;
@@ -42,6 +43,8 @@ export const dayOf = (x: Date) => {
   const far = Math.abs(Date.now() - x.getTime()) > 180 * 864e5;
   return getLang() === "uz" ? `${far ? `${x.getFullYear()}-yil ` : ""}${x.getDate()}-${UZ_M[x.getMonth()]}` : x.toLocaleDateString("ru-RU", { day: "numeric", month: "long", ...(far ? { year: "numeric" } : {}) }).replace(" г.", "");
 };
+/** Похоже на частника: с номера продают одну-две машины или человек подал объявление у нас. */
+export const isPrivate = (c: Car) => isOwn(c.id) || !!c.sl && c.sl <= 2;
 /** Обычный пробег такой же машины этого года; мало машин — не судим. */
 export const kmUsual = (c: Car, items: Car[]) => {
   const a = items.filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.y === c.y && y.km).map((y) => y.km!).sort((x, y) => x - y);

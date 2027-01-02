@@ -1,6 +1,6 @@
 import { t, tv } from "@/lib/i18n";
 // Страница машины: подробности из своей части public/data/car/*.json, рынок и похожие — из общей ленты.
-import { type Car, type Data, kmUsual, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isExt, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
+import { type Car, type Data, ODD, kmUsual, OTHER_MODEL, TRANS, ago, ageDays, carName, fmt, fmtKm, fuelLabel, isExt, isOwn, isRs, rsKind, isSite, marketIndex, owed, place, plural } from "@/lib/data";
 import { DotScale, Glyph, type GlyphName, MarketBar } from "../dots";
 import { Reveal } from "../field";
 import { siteName } from "@/lib/ext";
@@ -8,6 +8,7 @@ import { CarCard, SiteShot, HOT, MarketMark, Price } from "../ui";
 import { MarketSimple } from "./market";
 import { useContact } from "@/lib/contact";
 import { Story } from "./story";
+import { MorePrice } from "./more";
 import { Honest } from "./honest";
 import { Round, Said } from "./round";
 import { photoOf } from "@/lib/photo";
@@ -76,6 +77,7 @@ export function CarView({ c, items, market, rate, sell }: { sell?: Data["sell"];
   const prices = [...new Set(sources.map((s) => s.p).filter(Boolean))] as number[];
   const onSale = c.fd ? Math.floor(ageDays(c.fd)) : 0;
   const live = items.find((y) => y.id === c.id), dn = live?.dn ?? c.dn;
+  const same = (c.so ?? []).flatMap((id) => items.find((y) => y.id === id) ?? []);
   const similar = c.md === OTHER_MODEL ? [] : items
     .filter((y) => y.id !== c.id && y.mk === c.mk && y.md === c.md && y.p && (!c.y || !y.y || Math.abs(y.y - c.y) <= 1))
     .sort((a, b) => Math.abs((a.p ?? 0) - (c.p ?? 0)) - Math.abs((b.p ?? 0) - (c.p ?? 0)))
@@ -163,6 +165,12 @@ export function CarView({ c, items, market, rate, sell }: { sell?: Data["sell"];
               <MarketSimple c={c} m={m} />
             </section></Reveal>)}
 
+          {m && c.p && m.diff > ODD && !isRs(c) && (
+            <Reveal><section>
+              <div className="sec-h"><h2 className="h2">{t("Что будет с ценой")}</h2></div>
+              <MorePrice c={{ mk: c.mk, md: c.md, y: c.y, p: c.p, rg: c.rg, paint: c.pz || x.paint === "чистая" || x.paint === "без окраса" ? "clean" : x.paint?.startsWith("крашен") ? "dyed" : undefined }} items={items} />
+            </section></Reveal>)}
+
           <Story c={c} dn={dn} days={onSale} sell={sell?.[`${c.mk}|${c.md}`]} />
 
           <Reveal><section>
@@ -191,6 +199,12 @@ export function CarView({ c, items, market, rate, sell }: { sell?: Data["sell"];
           </section>
         </div>
       </div>
+
+      {same.length > 0 && (
+        <section aria-label={t("Ещё с этого номера")}>
+          <div className="sec-h"><div className="sec-t"><h2 className="h2">{t("Ещё с этого номера")}</h2><span className="sm dim">{t((c.sl ?? 0) > 2 ? "На этом номере {n} {u}: похоже на перекупа или салон" : "На этом номере {n} {u}", { n: c.sl ?? 0, u: plural(c.sl ?? 0, "машина", "машины", "машин") })}</span></div></div>
+          <div className="hscroll">{same.map((s, i) => <CarCard key={s.id} c={s} m={market(s)} rate={rate} i={i} />)}</div>
+        </section>)}
 
       {similar.length > 0 && (
         <section aria-label={t("Похожие машины")}>

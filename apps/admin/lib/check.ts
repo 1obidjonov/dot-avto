@@ -3,6 +3,7 @@
 import { type Car, OTHER_MODEL, isRs } from "@/lib/data";
 import { extId } from "@/lib/ext";
 import { matcher, EMPTY } from "@/lib/filters";
+import { model, paintGap } from "@/lib/insight";
 import { worth } from "@/lib/worth";
 import { answer } from "./answer";
 import { postOk, postText } from "./contact";
@@ -38,7 +39,7 @@ async function facts(c: Car, f: Feed, o: { twin?: Car | null; same?: boolean; so
   const w = c.y && !part ? worth(f.items, { ...q, km: c.km, tr: c.tr ?? undefined }) : null;
   // дешевле и при этом не хуже: не старше, с тем же или меньшим пробегом; те же условия у ссылки в каталог
   const better = c.p && c.y && !part ? { ...EMPTY, mk: c.mk, md: c.md, yFrom: String(c.y), pTo: String(Math.floor(c.p * 0.98)), kmTo: c.km ? String(c.km) : "", tr: c.tr ?? "", sort: "deal" } : null;
-  return { c, rate: f.rate, m, w, usual: part && c.y ? worth(f.items, q)?.mid : null, ...o,
+  return { c, rate: f.rate, dyed: c.p && !part && /^крашен/.test(c.x?.paint ?? "") ? paintGap(model(f.items, c.mk, c.md))?.part : null, m, w, usual: part && c.y ? worth(f.items, q)?.mid : null, ...o,
     kmUsual: c.y ? (() => { const k = near.filter((x) => x.y === c.y && x.km).map((x) => x.km!); return k.length >= 8 ? mid(k) : null; })() : null,
     better, cheaper: better ? f.items.filter(matcher(better, f.market)).length : 0 };
 }

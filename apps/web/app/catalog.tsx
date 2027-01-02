@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { accountsOn } from "@/lib/account";
 import { searchExamples, t } from "@/lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Car, isLow, OTHER_MODEL, fmt, plural, isRs } from "@/lib/data";
+import { type Car, isLow, OTHER_MODEL, fmt, plural, isPrivate, isRs } from "@/lib/data";
 import { type Feed } from "@/lib/feed";
 import { EMPTY, type F, type FKey, IMP_Q, SORTS, activeCount, activeLabels, describe, fromQuery, matcher, sorter, toQuery } from "@/lib/filters";
 import { dropTokens, parseQuery, restScore, suggest } from "@/lib/search";
@@ -93,6 +93,8 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
     }
     return [...m.values()].sort((a, b) => b.n - a.n);
   }, [items]);
+  const manCount = useMemo(() => items.some((c) => c.sl) ? items.filter((c) => isPrivate(c) && !isRs(c)).length : 0, [items]);
+  const tgCount = useMemo(() => items.filter((c) => c.tg && !isRs(c)).length, [items]);
   const downCount = useMemo(() => items.filter((c) => c.dn && !isRs(c)).length, [items]);
   const lowCount = useMemo(() => items.filter((c) => isLow(market(c)?.diff)).length, [items, market]);
 
@@ -190,6 +192,8 @@ export function Catalog({ feed, imp = false }: { feed: Feed | null | undefined; 
               <div className="chips scroll" style={{ margin: 0, padding: 0 }}>
                 <button className={`chip ${f.low ? "on" : ""}`} onClick={() => set({ low: !f.low })}><Glyph name="percent" s="sm" />{t("Ниже рынка")}<span className="c">{fmt(lowCount)}</span></button>
                 {downCount > 0 && <button className={`chip ${f.dn ? "on" : ""}`} onClick={() => set({ dn: !f.dn })}>{t("Подешевели")}<span className="c">{fmt(downCount)}</span></button>}
+                {manCount > 0 && <button className={`chip ${f.pv ? "on" : ""}`} onClick={() => set({ pv: !f.pv })}>{t("Частники")}<span className="c">{fmt(manCount)}</span></button>}
+                {tgCount > 0 && <button className={`chip ${f.tg ? "on" : ""}`} onClick={() => set({ tg: !f.tg })}>{t("Торг уместен")}<span className="c">{fmt(tgCount)}</span></button>}
                 {COLS.filter((c) => !imp || (c.key !== "ino" && colFilter(c, items).mk)).map((c) => { const on = col === c.title; return (
                   <button key={c.key} className={`chip ${on ? "on" : ""}`} data-tip={t(c.sub)} onClick={() => set(on ? { mk: "", xmk: "", md: "" } : colFilter(c, items))}>{t(c.title)}</button>); })}
                 {popular.slice(0, 9).map((p) => (

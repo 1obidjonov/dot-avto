@@ -2,7 +2,6 @@
 
   migrate                          применить db/migrations
   tg <ch1,ch2,...> [--pages N]     собрать каналы (N страниц по ~20 постов назад)
-  site [--full]                    сайты объявлений (A-bozor): новые и снятые; --full — весь каталог
   export [--out DIR]               JSON для витрины (DIR/full.json + DIR/public/data/listings.json)
   stats                            короткая сводка по базе
 """
@@ -122,55 +121,6 @@ def cmd_tgapi(conn, groups: list[str], days: int):
         _ingest(conn, sid, g, [posts], usd_rate, strict=True)
         time.sleep(2)
     c.disconnect()
-
-
-def cmd_site(conn, full: bool = False, every: int = 20, max_checks: int = 1500):
-    """A-bozor: новые объявления и снятые с сайта. Раз в `every` часов — весь каталог: так видны правки цены."""
-    from dotavto.sources import abozor as ab
-    usd_rate = fx.usd_rate(conn)
-    sid = db.source_id(conn, ab.CODE, "site", ab.CODE)
-    cur = conn.execute("SELECT cursor FROM sources WHERE id=%s", (sid,)).fetchone()[0]
-    full = full or time.time() - cur.get("full", 0) > every * 3600
-    had = dict(conn.execute("SELECT external_id, published_at FROM listings WHERE source_id=%s AND status='active'", (sid,)).fetchall())
-    run = conn.execute("INSERT INTO ingest_runs (source_id) VALUES (%s) RETURNING id", (sid,)).fetchone()[0]
-    c, seen, t0 = Counter(), set(), time.time()
-
-    def save(objs):
-        with conn.transaction():
-            for o in objs:
-                if o["id"] in seen:
-                    continue
-                seen.add(o["id"])
-                try:
-                    with conn.transaction():
-                        d = ab.extract(o)
-                        c[db.upsert_listing(conn, sid, d | {"revive": True}, usd_rate) if d else "skipped"] += 1
-                except Exception as e:  # noqa: BLE001 — одно кривое объявление не валит прогон
-                    c["errors"] += 1
-                    print(f"  {ab.CODE}/{o['id']}: {type(e).__name__}: {e}")
-
-    with ab.client() as http:
-        for objs in ab.everything(http) if full else ab.recent(http, had):
-            save(objs)
-        live = ab.live_ids(http)
-        # карта сайта отстаёт или урезана — по ней ничего не снимаем
-        if len(live) < 0.5 * len(had):
-            print(f"  {ab.CODE}: в карте сайта {len(live)} объявлений, у нас {len(had)} — снятые не ищу")
-        else:
-            # при полном обходе спрашиваем про всё, чего не было в каталоге: в карте остаются и просроченные
-            lost = [int(x) for x in had if int(x) not in seen and (full or int(x) not in live)][:max_checks]
-            off = {x: v for x, v in ab.states(http, lost).items() if v != "active"}
-            # массовая пропажа — скорее сбой сайта, чем продажи
-            if len(off) > max(300, 0.3 * len(had)):
-                print(f"  {ab.CODE}: пропало сразу {len(off)} из {len(had)} — похоже на сбой, не снимаю")
-            else:
-                c["off"] = sum(db.mark_sold(conn, sid, str(x), *(("deleted", "sold") if v == "gone" else ("expired", "removed"))) for x, v in off.items())
-    if full and len(seen) > 0.8 * len(live):
-        conn.execute("UPDATE sources SET cursor = cursor || %s WHERE id=%s", (Jsonb({"full": int(t0)}), sid))
-    conn.execute("UPDATE ingest_runs SET finished_at=now(), fetched=%s, created=%s, updated=%s, skipped=%s, errors=%s WHERE id=%s",
-                 (len(seen), c["created"], c["updated"], c["skipped"], c["errors"], run))
-    print(f"{ab.CODE}: {'весь каталог' if full else 'новые'}, объявлений {len(seen)} из {len(live)}, новых {c['created']}, обновлено {c['updated']}, "
-          f"пропущено {c['skipped']}, ошибок {c['errors']}, снято {c['off']}; {time.time() - t0:.0f} с")
 
 
 def cmd_discover(conn, out_dir: str):
@@ -696,8 +646,6 @@ def main():
     p.add_argument("--days", type=int, default=90)
     p = sub.add_parser("check")
     p.add_argument("--new", action="store_true")
-    p = sub.add_parser("site")
-    p.add_argument("--full", action="store_true")
     p = sub.add_parser("photos")
     p.add_argument("--sites", type=int, default=4000)
     sub.add_parser("embeds")
@@ -723,8 +671,6 @@ def main():
         cmd_tgapi(conn, [g for g in a.groups.split(",") if g], a.days)
     elif a.cmd == "check":
         cmd_check(conn, a.new)
-    elif a.cmd == "site":
-        cmd_site(conn, a.full)
     elif a.cmd == "photos":
         cmd_photos(conn, sites=a.sites)
     elif a.cmd == "rounds":
